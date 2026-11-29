@@ -992,8 +992,12 @@ jobs:
       # se a timeline mexe; chama /llm/chat e verifica que a IA devolve a
       # resposta certa em vez de um placeholder.
       # ---------------------------------------------------------------------
+      # `always()` e não só o input: no run 46291479350 o smoke falhou por um
+      # título desactualizado e o teste profundo — a parte que mais interessa —
+      # ficou `skipped`. O diagnóstico completo vale mais do que parar no
+      # primeiro sintoma; o job continua vermelho no fim.
       - name: Teste profundo (ecrãs vs API, IAs, timeline)
-        if: ${{ inputs.teste_profundo }}
+        if: ${{ always() && inputs.teste_profundo }}
         env:
           API_TOKEN: token-do-emulador
         run: |

@@ -70,7 +70,12 @@ tirar_ecra() {  # $1 = nome
 # de ecrã: no primeiro ensaio saíram 4 screenshots iguais e só o md5 o revelou.
 titulo_da_aba() {
   case "$1" in
-    "Ao Vivo")    echo "TERMINAL DE OPERAÇÕES" ;;
+    # A aba abriu com duas vistas: «✨ Timeline» (por omissão) e
+    # «⌨ Terminal». O smoke procurava só o título do terminal antigo, e
+    # por isso passou a falhar exactamente quando a timeline ficou pronta.
+    # Aceita qualquer um dos dois: o que se está a confirmar é que o toque
+    # mudou de ecrã, não qual das vistas está escolhida.
+    "Ao Vivo")    echo "TERMINAL DE OPERAÇÕES\|✨ Timeline" ;;
     # Textos lidos do código dos ecrãs (não inventados): cada aba tem um
     # título fixo que existe mesmo que os dados estejam vazios.
     "Aprovar")    echo "MESA DE APROVAÇÕES" ;;
