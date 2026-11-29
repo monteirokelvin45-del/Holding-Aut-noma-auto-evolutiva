@@ -52,6 +52,8 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import com.automaton.holding.data.TimelineViewModel
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -100,8 +102,17 @@ class MainActivity : FragmentActivity() {
         setContent {
             AutomatonHoldingTheme {
                 val viewModel: HoldingViewModel = viewModel()
+                val contexto = LocalContext.current
+                // A timeline tem ViewModel próprio: o estado dela muda a cada
+                // evento e não deve fazer recompor o ecrã inteiro da app.
+                val timelineVm: TimelineViewModel = viewModel(
+                    factory = TimelineViewModel.factory(
+                        contexto, viewModel.apiPartilhado,
+                    )
+                )
                 HoldingApp(
                     viewModel = viewModel,
+                    timelineVm = timelineVm,
                     biometrics = biometrics,
                     activity = this,
                 )
@@ -114,9 +125,17 @@ class MainActivity : FragmentActivity() {
 @Composable
 fun HoldingApp(
     viewModel: HoldingViewModel,
+    timelineVm: TimelineViewModel,
     biometrics: BiometricAuthManager,
     activity: FragmentActivity,
 ) {
+    // A timeline liga-se quando o ecrã aparece e desliga quando sai: uma
+    // ligação WS esquecida em segundo plano gasta bateria sem ninguém ver.
+    val missao by timelineVm.missao.collectAsState()
+    val timelineLigada by timelineVm.ligado.collectAsState()
+    val timelineErro by timelineVm.erro.collectAsState()
+    val eventoExpandido by timelineVm.expandido.collectAsState()
+    LaunchedEffect(Unit) { timelineVm.ligar() }
     val status by viewModel.status.collectAsState()
     val treasury by viewModel.treasury.collectAsState()
     val paypal by viewModel.paypal.collectAsState()
@@ -341,6 +360,12 @@ fun HoldingApp(
                     onClear = viewModel::clearEvents,
                     onRunCycle = viewModel::runCycle,
                     busy = busyAction == "cycle",
+                    timeline = missao,
+                    timelineLigada = timelineLigada,
+                    timelineErro = timelineErro,
+                    eventoExpandido = eventoExpandido,
+                    onExpandirEvento = timelineVm::alternarExpansao,
+                    onRefreshTimeline = timelineVm::refresh,
                 )
 
                 HoldingTab.APPROVALS -> ApprovalDeckScreen(

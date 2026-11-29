@@ -1,5 +1,15 @@
 package com.automaton.holding.ui.screens
 
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.style.TextAlign
+import com.automaton.holding.data.Mission
+import com.automaton.holding.ui.theme.HoldingsColors
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -53,8 +63,98 @@ import java.time.format.DateTimeFormatter
  * Mostra o Chain-of-Thought publicado pelo backend (eventos), o estado do
  * kill switch, o orçamento diário e o número de aprovações pendentes.
  */
+/**
+ * Aba 1 com duas vistas: ✨ Timeline (nova, por omissão) e Terminal (a de
+ * sempre, intacta).
+ *
+ * O terminal não foi tocado — foi só renomeado para [LiveOpsTerminal] e
+ * passou a ser chamado por baixo do toggle. Um APK que já use a app não
+ * nota diferença nenhuma no que o terminal mostra.
+ */
 @Composable
 fun LiveOpsScreen(
+    events: List<LiveEvent>,
+    status: SystemStatusResponse?,
+    onClear: () -> Unit,
+    onRunCycle: () -> Unit,
+    busy: Boolean,
+    timeline: Mission,
+    timelineLigada: Boolean,
+    timelineErro: String?,
+    eventoExpandido: String?,
+    onExpandirEvento: (String) -> Unit,
+    onRefreshTimeline: () -> Unit,
+) {
+    var vista by rememberSaveable { mutableStateOf("timeline") }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        // ---- segmented control
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Segmento(
+                texto = "✨ Timeline",
+                seleccionado = vista == "timeline",
+                modifier = Modifier.weight(1f),
+            ) { vista = "timeline" }
+            Segmento(
+                texto = "⌨ Terminal",
+                seleccionado = vista == "terminal",
+                modifier = Modifier.weight(1f),
+            ) { vista = "terminal" }
+        }
+
+        if (vista == "timeline") {
+            AgentsTimelineScreen(
+                missao = timeline,
+                ligado = timelineLigada,
+                erro = timelineErro,
+                expandido = eventoExpandido,
+                onExpandir = onExpandirEvento,
+                onRefresh = onRefreshTimeline,
+            )
+        } else {
+            LiveOpsTerminal(
+                events = events,
+                status = status,
+                onClear = onClear,
+                onRunCycle = onRunCycle,
+                busy = busy,
+            )
+        }
+    }
+}
+
+@Composable
+private fun Segmento(
+    texto: String,
+    seleccionado: Boolean,
+    modifier: Modifier = Modifier,
+    onEscolher: () -> Unit,
+) {
+    Surface(
+        color = if (seleccionado) HoldingsColors.Accent.copy(alpha = 0.18f)
+        else HoldingsColors.Surface,
+        shape = RoundedCornerShape(10.dp),
+        modifier = modifier.clickable(onClick = onEscolher),
+    ) {
+        Text(
+            text = texto,
+            fontSize = 12.sp,
+            fontWeight = if (seleccionado) FontWeight.Bold else FontWeight.Normal,
+            color = if (seleccionado) HoldingsColors.Accent else HoldingsColors.TextMuted,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(vertical = 9.dp),
+        )
+    }
+}
+
+/** O terminal original, sem alterações de comportamento. */
+@Composable
+private fun LiveOpsTerminal(
     events: List<LiveEvent>,
     status: SystemStatusResponse?,
     onClear: () -> Unit,

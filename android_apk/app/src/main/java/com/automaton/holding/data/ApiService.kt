@@ -640,6 +640,58 @@ class ApiService(
             json.decodeFromString(SystemStatusResponse.serializer(), text)
         }
 
+    // ------------------------------------------------------------ timeline
+    /** Missão completa: fases, eventos e totais. */
+    suspend fun timelineCurrent(): Mission =
+        execute(requestBuilder("/api/timeline/current").get().build()) { text ->
+            json.decodeFromString(Mission.serializer(), text)
+        }.getOrThrow()
+
+    /** Só o stepper — mais leve para o polling de 3 s. */
+    suspend fun timelineFases(): TimelinePhasesResponse =
+        execute(requestBuilder("/api/timeline/fases").get().build()) { text ->
+            json.decodeFromString(TimelinePhasesResponse.serializer(), text)
+        }.getOrThrow()
+
+    /**
+     * Stream da timeline (`/ws/timeline`). Espelha [liveEvents] mas aponta
+     * para outra rota e devolve [TimelineMessage].
+     */
+    fun timelineStream(): Flow<TimelineMessage> = callbackFlow {
+        val wsUrl = baseUrl
+            .replaceFirst("https://", "wss://")
+            .replaceFirst("http://", "ws://") + "/ws/timeline"
+        val builder = Request.Builder().url(wsUrl)
+        if (token.isNotBlank()) builder.header("X-Automaton-Token", token)
+
+        val listener = object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) {
+                Log.i(TAG, "WS timeline ligado a $wsUrl")
+            }
+
+            override fun onMessage(webSocket: WebSocket, text: String) {
+                try {
+                    trySend(json.decodeFromString(TimelineMessage.serializer(), text))
+                } catch (error: Exception) {
+                    // Um heartbeat ou um tipo novo não pode fechar o stream.
+                    Log.w(TAG, "Mensagem de timeline ilegível: ${error.message}")
+                }
+            }
+
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                Log.w(TAG, "WS timeline falhou: ${t.message}")
+                close(t)
+            }
+
+            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                close()
+            }
+        }
+
+        val socket = client.newWebSocket(builder.build(), listener)
+        awaitClose { socket.close(1000, "cliente saiu") }
+    }
+
     // ---------------------------------------------------------- tesouraria
     suspend fun getTreasury(): Result<TreasuryResponse> =
         execute(requestBuilder("/treasury").get().build()) { text ->

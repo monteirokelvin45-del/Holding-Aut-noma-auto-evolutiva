@@ -53,6 +53,14 @@ class HoldingViewModel(application: Application) : AndroidViewModel(application)
         token = EndpointSettings.lerToken(contexto),
     )
 
+    /**
+     * O mesmo [ApiService] para o [TimelineViewModel]. Um segundo cliente
+     * HTTP seria um segundo WebSocket e uma segunda cópia do token — e a
+     * timeline ficaria dessincronizada quando o utilizador mudasse de
+     * endereço no ecrã de ligação.
+     */
+    val apiPartilhado: ApiService get() = api
+
     /** Endereço actualmente em uso (mostrado no ecrã de ligação). */
     private val _endpoint = MutableStateFlow(api.endpointAtual())
     val endpoint: StateFlow<String> = _endpoint.asStateFlow()
