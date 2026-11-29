@@ -167,6 +167,9 @@ class Settings:
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "llama3.2:3b"
     ollama_enabled: bool = False
+    #: Anunciar o endereço do backend em UDP broadcast (o APK encontra-o
+    #: sozinho em vez de o utilizador escrever o IP à mão).
+    letreiro_activo: bool = True
 
     #: GitHub Models fica DESLIGADO por omissão. Medido no runner: o host
     #: devolve `200 text/plain "OK"` a tudo (modelo inexistente, caminho
@@ -480,6 +483,7 @@ def _build_settings() -> Settings:
         ollama_base_url=env_str("OLLAMA_BASE_URL", "http://localhost:11434"),
         ollama_model=env_str("OLLAMA_MODEL", "llama3.2:3b"),
         ollama_enabled=env_bool("OLLAMA_ENABLED", False),
+        letreiro_activo=env_bool("LETREIRO_ACTIVO", True),
         llm_sem_chave_ativo=env_bool("LLM_SEM_CHAVE_ATIVO", False),
         local_gguf_path=_gguf_configurado(),
         local_gguf_ctx=env_int("LOCAL_GGUF_CTX", 2048),

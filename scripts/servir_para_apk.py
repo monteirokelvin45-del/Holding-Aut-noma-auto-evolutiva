@@ -154,13 +154,18 @@ def arrancar_tunel(porta: int) -> tuple:
 # ==========================================================================
 # Servidor
 # ==========================================================================
-def arrancar_backend(porta: int, token: str) -> subprocess.Popen:
+def arrancar_backend(porta: int, token: str, url_anunciada: str = "") -> subprocess.Popen:
     ambiente = {
         **os.environ,
         "API_ACCESS_TOKEN": token,
         # PYTHONPATH para que `backend.main` seja importável a partir da raiz
         "PYTHONPATH": str(RAIZ),
+        "PORT": str(porta),
     }
+    if url_anunciada:
+        # O APK recebe ESTE endereço pelo letreiro UDP. Quando há túnel, é o
+        # URL público — que funciona mesmo com o telefone em dados móveis.
+        ambiente["LETREIRO_URL"] = url_anunciada
     comando = [
         sys.executable,
         "-m",
@@ -226,11 +231,42 @@ def main() -> int:
     print()
     print("  No APK: toque no ícone de ligação e escreva o endereço e o token.")
     print("  A app guarda-os; não é preciso recompilar o APK.")
+    print()
+    # O caso mais comum não é «falta um túnel»: é o telefone estar em dados
+    # móveis. A solução mais simples não precisa de servidor nenhum —
+    # o telefone passa a ser a rede.
+    if not ip_publico_util(ip):
+        print("  TELEMÓVEL EM DADOS MÓVEIS? O túnel não é a única saída:")
+        print("    1. ligue o HOTSPOT do telemóvel;")
+        print("    2. ligue o computador a esse hotspot;")
+        print("    3. volte a correr este script — o IP passa a ser alcançável")
+        print("       pelo telemóvel, porque a rede agora é dele.")
+        print("  USB tethering também serve, e é mais estável.")
+        print()
 
     if args.sem_arrancar:
         return 0
 
-    backend = arrancar_backend(args.porta, token)
+    # A ordem importa: o backend anuncia o URL no letreiro ao arrancar, por
+    # isso o túnel tem de existir primeiro. Ao contrário, o APK receberia o
+    # IP da LAN — inútil num telemóvel em dados móveis.
+    tunel_proc = None
+    url_publico = ""
+    if args.tunel:
+        print("\n  A abrir túnel (cloudflared)...")
+        tunel_proc, resultado = arrancar_tunel(args.porta)
+        if tunel_proc is None:
+            print(f"  Túnel indisponível: {resultado}")
+            if ip_publico_util(ip):
+                print("  (o modo local continua: telefone na mesma Wi-Fi)")
+            else:
+                print("  ERRO: sem túnel E sem rede local, o telemóvel não alcança nada.")
+                return 2
+        else:
+            url_publico = resultado
+            print(f"  URL público: {url_publico}")
+
+    backend = arrancar_backend(args.porta, token, url_anunciada=url_publico)
     if not esperar_servidor(args.porta):
         print("\n  ERRO: o backend não respondeu em 40 s.")
         print("  Veja o erro acima. Causa comum: módulo em falta.")
@@ -239,18 +275,14 @@ def main() -> int:
 
     print("\n  Backend a responder. Ctrl+C para parar.")
 
-    tunel_proc = None
-    if args.tunel:
-        print("  A abrir túnel...")
-        tunel_proc, url = arrancar_tunel(args.porta)
-        if tunel_proc is None:
-            print(f"  Túnel indisponível: {url}")
-            print("  (o modo local continua a funcionar na mesma Wi-Fi)")
-        else:
-            print(f"\n  URL público (funciona em qualquer rede, HTTPS): {url}")
-            bloco = qr_terminal(url)
-            if bloco:
-                print(bloco)
+    # Mostrar o que o APK vai receber pelo letreiro
+    if url_publico:
+        bloco = qr_terminal(url_publico)
+        if bloco:
+            print(bloco)
+        print("  Escreva este URL no APK (funciona em Wi-Fi ou 4G).")
+    else:
+        print("  O APK na mesma Wi-Fi descobre o endereço sozinho (letreiro UDP).")
 
     try:
         while backend.poll() is None:

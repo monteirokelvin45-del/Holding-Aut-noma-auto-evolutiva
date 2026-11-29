@@ -61,6 +61,7 @@ from .core.shared_memory import shared_memory
 from .core.vault_store import VAULT_FILES, vault
 from .finance.cfo_treasury import cfo
 from .core import agent_tools as guardas_ferramentas
+from .core.letreiro import letreiro
 from .finance import cfo_tools
 from .finance.paypal_cobranca import paypal_cobranca
 from .finance.payout_bridge import PayoutRequest, payout_bridge
@@ -116,9 +117,17 @@ async def lifespan(app: FastAPI):
         message="Backend da holding iniciado.",
         payload={"env": settings.app_env, "daily_cap_usd": settings.daily_spend_cap_usd},
     )
+    # O letreiro anuncia o endereço em UDP broadcast para o APK se ligar sem
+    # o utilizador escrever nada. Falhar aqui não impede o backend de servir.
+    if settings.letreiro_activo:
+        letreiro.iniciar()
+    else:
+        log.info("Letreiro UDP desligado (LETREIRO_ACTIVO=false)")
+
     try:
         yield
     finally:
+        letreiro.parar()
         telegram_client.stop_polling()
         llm_tracer.flush()
         log.info("Backend encerrado.")
@@ -447,6 +456,19 @@ def _websocket_disponivel() -> bool:
         except ImportError:
             return False
     return True
+
+
+@app.get("/letreiro", tags=["sistema"])
+def letreiro_estado() -> Dict[str, Any]:
+    """O backend anuncia-se na rede? Com que endereço?
+
+    Serve para responder em dois segundos à pergunta «porque é que o APK
+    não encontra o servidor?». Se `activo=false`, o APK tem de ser
+    configurado à mão.
+    """
+    from .core.letreiro import url_anunciado
+
+    return {**letreiro.estado(), "url_detectada": url_anunciado()}
 
 
 @app.get("/system/status", tags=["sistema"])
