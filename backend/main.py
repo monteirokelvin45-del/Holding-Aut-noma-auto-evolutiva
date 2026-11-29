@@ -12,6 +12,7 @@ Execução:
 from __future__ import annotations
 
 import asyncio
+import time
 import contextlib
 import json
 from contextlib import asynccontextmanager
@@ -62,6 +63,7 @@ from .core.vault_store import VAULT_FILES, vault
 from .finance.cfo_treasury import cfo
 from .core import agent_tools as guardas_ferramentas
 from .core.letreiro import letreiro
+from .core.mission_timeline import mission_timeline
 from .finance import cfo_tools
 from .finance.paypal_cobranca import paypal_cobranca
 from .finance.payout_bridge import PayoutRequest, payout_bridge
@@ -123,6 +125,12 @@ async def lifespan(app: FastAPI):
         letreiro.iniciar()
     else:
         log.info("Letreiro UDP desligado (LETREIRO_ACTIVO=false)")
+    # A timeline alimenta-se do bus. Carregar primeiro a última missão do
+    # disco faz o APK abrir com histórico em vez de um ecrã vazio quando o
+    # backend acabou de arrancar.
+    if mission_timeline.carregar():
+        log.info("Timeline: missão anterior recuperada (%s)", mission_timeline.mission_id)
+    mission_timeline.ligar_ao_bus()
 
     try:
         yield
@@ -1578,6 +1586,100 @@ def root() -> str:
 def vault_files() -> Dict[str, Any]:
     return {"files": vault.list_files(), "expected": list(VAULT_FILES),
             "health": vault.health()}
+
+
+# ===========================================================================
+# TIMELINE — a missão como linha do tempo
+#
+# O /ws/live (aba «Ao Vivo» → terminal) continua exactamente como estava: é o
+# protocolo que o APK já instalado usa. Estas rotas são aditivas.
+# ===========================================================================
+
+
+@app.get("/api/timeline/current", tags=["timeline"])
+def timeline_current() -> Dict[str, Any]:
+    """Missão actual completa: fases, progresso, eventos e totais.
+
+    Funciona offline no APK: se o backend não responder, a app mostra o que
+    guardou em disco. Aqui a resposta é sempre a verdade do momento.
+    """
+    return mission_timeline.snapshot()
+
+
+@app.get("/api/timeline/fases", tags=["timeline"])
+def timeline_fases() -> Dict[str, Any]:
+    """Só o stepper. Mais leve para o polling de 3 s do telemóvel."""
+    return {
+        "mission_id": mission_timeline.mission_id,
+        "progresso": mission_timeline.progresso_global(),
+        "fases": mission_timeline.fases(),
+    }
+
+
+@app.websocket("/ws/timeline")
+async def websocket_timeline(websocket: WebSocket) -> None:
+    """Um evento por mudança, com throttle de 2/s.
+
+    Porque throttle: uma fase que produz um e-book pode emitir dezenas de
+    eventos em segundos. Enviar todos gasta bateria do telemóvel e não
+    acrescenta informação — o que interessa é o último estado de cada fase.
+    Agrupar é mais honesto do que fingir que são 80 marcos distintos.
+    """
+    await websocket.accept()
+    fila = event_bus.subscribe()
+
+    async def _desligar() -> None:
+        await websocket.receive()
+
+    tarefa_desligar = asyncio.create_task(_desligar())
+    ultimo_envio = 0.0
+    INTERVALO_MIN = 0.5  # 2 por segundo
+
+    try:
+        await websocket.send_json(
+            {"type": "timeline_snapshot", "payload": mission_timeline.snapshot()}
+        )
+        while True:
+            receber = asyncio.create_task(fila.get())
+            concluidas, _ = await asyncio.wait(
+                {receber, tarefa_desligar},
+                timeout=settings.ws_heartbeat_seconds,
+                return_when=asyncio.FIRST_COMPLETED,
+            )
+            if tarefa_desligar in concluidas:
+                receber.cancel()
+                break
+            if receber not in concluidas:
+                # heartbeats também são limitados: mantêm a ligação viva, não
+                # despejam dados.
+                agora = time.monotonic()
+                if agora - ultimo_envio >= INTERVALO_MIN:
+                    await websocket.send_json({"type": "heartbeat", "payload": {}})
+                    ultimo_envio = agora
+                continue
+
+            evento = receber.result()
+            evento_tl = mission_timeline.registar_do_bus(evento)
+            if evento_tl is None:
+                continue
+            agora = time.monotonic()
+            if agora - ultimo_envio < INTERVALO_MIN:
+                continue
+            ultimo_envio = agora
+            await websocket.send_json(
+                {
+                    "type": "timeline_event",
+                    "payload": evento_tl.to_dict(),
+                    "fases": mission_timeline.fases(),
+                    "progresso": mission_timeline.progresso_global(),
+                }
+            )
+    except (WebSocketDisconnect, RuntimeError):
+        pass
+    finally:
+        tarefa_desligar.cancel()
+        event_bus.unsubscribe(fila)
+        log.info("Cliente da timeline desligado.")
 
 
 if __name__ == "__main__":  # pragma: no cover

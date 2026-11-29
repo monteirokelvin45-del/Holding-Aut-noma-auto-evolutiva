@@ -30,8 +30,14 @@ _SECRET_PATTERNS = [
     re.compile(r"(sk-[A-Za-z0-9_\-]{8,})"),
     re.compile(r"(Bearer\s+[A-Za-z0-9._\-]{8,})", re.IGNORECASE),
     re.compile(r"(\b[A-Za-z0-9]{32,}\b)"),
+    # Chave e valor num par `chave=valor`, `chave: valor`, `"chave": "valor"`
+    # ou `'chave': 'valor'`. A versão anterior só aceitava a chave sem aspas,
+    # e por isso deixava passar o caso mais comum de todos: um `dict` do
+    # Python impresso com `str()`, que sai com aspas simples à volta da chave.
+    # Medido antes da correcção: `{'api_key': 'chave-secreta'}` passava intacto.
     re.compile(
-        r"((?:api[_-]?key|token|secret|password|senha|authorization)\s*[=:]\s*)"
+        r"((?:api[_-]?key|token|secret|password|senha|authorization)"
+        r"['\"]?\s*[=:]\s*)"
         r"(['\"]?)([^\s'\"]{4,})\2",
         re.IGNORECASE,
     ),
