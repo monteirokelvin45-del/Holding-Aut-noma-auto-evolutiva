@@ -145,6 +145,31 @@ echo "==============================================================="
 } > /tmp/ligacao.env
 cat /tmp/ligacao.env
 
+# Publicar o URL IMEDIATAMENTE, não só no fim.
+# Defeito corrigido: a primeira versão só gravava o ramo no fim do run, o que
+# obrigava a esperar os minutos todos para saber o endereço. Um endereço que
+# só se conhece no fim não serve para nada — o utilizador quer ligar-se já.
+if [ -n "${GITHUB_REPOSITORY:-}" ] && [ -n "${GH_TOKEN:-}" ]; then
+  (
+    cd /tmp && rm -rf pub_estado && mkdir pub_estado && cd pub_estado
+    git init -q -b estado-servidor
+    {
+      echo "# Ligação ao APK"
+      echo
+      echo "Endereço: $URL_PUBLICO"
+      echo
+      echo "Token: $TOKEN_ENTREGA"
+      echo
+      echo "Válido até: $(date -u -d "+$MINUTOS minutes" +%H:%MZ 2>/dev/null || echo "$MINUTOS min")"
+    } > README.md
+    git add -A
+    git -c user.email=ci@automaton -c user.name=ci commit -q -m "ligacao $URL_PUBLICO" || true
+    git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" estado-servidor >/dev/null 2>&1 \
+      && echo "URL publicado no ramo estado-servidor" \
+      || echo "AVISO: não consegui publicar o URL no ramo (o resumo do run continua a ter)"
+  ) &
+fi
+
 # QR no terminal, se houver biblioteca (útil para digitalizar com a câmara)
 python3 - <<PY 2>/dev/null || true
 try:
