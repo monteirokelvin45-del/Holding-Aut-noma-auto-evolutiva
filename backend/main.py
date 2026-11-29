@@ -96,6 +96,14 @@ async def lifespan(app: FastAPI):
         if settings.telegram_polling_enabled:
             telegram_client.start_polling()
 
+    if not _websocket_disponivel():
+        log.error(
+            "SEM WEBSOCKET: /ws/live vai responder 404 e a aba «Ao Vivo» do "
+            "APK fica em pausa. Falta o pacote `websockets` — instale "
+            "`uvicorn[standard]` (é o que o requirements.txt pede). Este "
+            "erro não aparece no /health e passou despercebido uma vez."
+        )
+
     log.warning(
         "Automaton Holding API online | env=%s | cap diário=$%.2f | kill=%s",
         settings.app_env,
@@ -388,6 +396,10 @@ def health() -> Dict[str, Any]:
         "service": "automaton-holding-api",
         "version": "1.0.0",
         "env": settings.app_env,
+        # Sem isto, um `uvicorn` instalado sem `websockets` dá 404 no
+        # /ws/live e a aba «Ao Vivo» do APK mostra um erro que parece de
+        # rede. Um campo no /health torna o problema visível em 2 segundos.
+        "websocket_disponivel": _websocket_disponivel(),
         "started_at": STARTED_AT,
         "now": utcnow_iso(),
         "kill_switch": kill_switch.status(),
@@ -413,6 +425,28 @@ def health() -> Dict[str, Any]:
             "allowed_chats": len(telegram_client.allowed),
         },
     }
+
+
+def _websocket_disponivel() -> bool:
+    """O servidor consegue aceitar /ws/live?
+
+    Isto quase passou despercebido: `uvicorn` sem `[standard]` (ou sem o
+    pacote `websockets`) responde **404** ao `/ws/live` — não 500, não um
+    erro claro. O APK mostra «stream em pausa» e o utilizador pensa que é a
+    rede. Medido: 19/20 passos do `device_sim.py` passavam e o único que
+    falhava era este, com `HTTP 404`.
+
+    Com `uvicorn[standard]==0.34.0` (que é o que o requirements.txt pede)
+    vem o `websockets` e o stream funciona: 20/20.
+    """
+    try:
+        import websockets  # noqa: F401
+    except ImportError:
+        try:
+            import wsproto  # noqa: F401
+        except ImportError:
+            return False
+    return True
 
 
 @app.get("/system/status", tags=["sistema"])
