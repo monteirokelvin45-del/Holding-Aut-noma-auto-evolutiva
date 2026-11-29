@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-28T13:27:00+00:00",
+  "updated_at": "2026-11-29T13:46:40+00:00",
   "kill_policy": {
     "min_traction_days": 7,
     "min_views_in_traction_window": 200,
@@ -4718,6 +4718,897 @@
         "title": "Guia prático de freelancing para jovens de Maputo"
       },
       "at": "2026-11-28T13:27:00+00:00"
+    },
+    {
+      "squad_id": "teste",
+      "agent_id": "teste",
+      "content_type": "video_short",
+      "content_hash": "len96",
+      "verdict": {
+        "score": 72.45,
+        "passed": false,
+        "content_type": "video_short",
+        "axes": {
+          "hook": 64.75,
+          "clarity": 73.75,
+          "technical": 75.1,
+          "compliance": 87.25
+        },
+        "points": {
+          "hook": 16.19,
+          "clarity": 18.44,
+          "technical": 18.77,
+          "compliance": 21.81
+        },
+        "axis_labels": {
+          "hook": "Gancho / Retenção Inicial",
+          "clarity": "Potencial de Monetização / SEO",
+          "technical": "Qualidade Técnica / Áudio / Código",
+          "compliance": "Segurança de Direitos de Autor"
+        },
+        "axis_max_points": 25.0,
+        "findings": [
+          "Guião com 4 palavras: demasiado curto para um short.",
+          "Conteúdo muito curto para avaliar clareza.",
+          "Ação clara e direta: jovem calculando juros compostos em um banco.",
+          "Numeros confirmados: 1000 e 1050 mostram cálculos precisos.",
+          "Ação natural e sem complexidade: jovem se sente satisfeito com a resposta."
+        ],
+        "critical_findings": [],
+        "suggestions": [
+          "Expandir o guião para 60-200 palavras de fala.",
+          "Abrir com gancho explícito (pergunta, número ou promessa concreta) para segurar os 3 primeiros segundos.",
+          "Fechar com CTA claro (seguir/comentar/link na bio).",
+          "Falta uma chamada à acção explícita.",
+          "Adicionar uma explicação sobre o impacto do juros para melhorar a clareza."
+        ],
+        "engine": "hybrid:local_gguf+objective",
+        "attempts": 1,
+        "evaluated_at": "2026-11-29T13:38:06+00:00"
+      },
+      "metadata": {},
+      "at": "2026-11-29T13:38:06+00:00"
+    },
+    {
+      "squad_id": "teste",
+      "agent_id": "teste",
+      "content_type": "video_short",
+      "content_hash": "len202",
+      "verdict": {
+        "score": 78.36,
+        "passed": false,
+        "content_type": "video_short",
+        "axes": {
+          "hook": 74.65,
+          "clarity": 82.8,
+          "technical": 71.5,
+          "compliance": 90.0
+        },
+        "points": {
+          "hook": 18.66,
+          "clarity": 20.7,
+          "technical": 17.88,
+          "compliance": 22.5
+        },
+        "axis_labels": {
+          "hook": "Gancho / Retenção Inicial",
+          "clarity": "Potencial de Monetização / SEO",
+          "technical": "Qualidade Técnica / Áudio / Código",
+          "compliance": "Segurança de Direitos de Autor"
+        },
+        "axis_max_points": 25.0,
+        "findings": [
+          "Frases legíveis (média 7.0 palavras).",
+          "Conteúdo muito curto para avaliar clareza.",
+          "A person at a café in Moçambique, holding a wallet or money, smiling, leaving, and a final shot of the wallet with a positive message."
+        ],
+        "critical_findings": [],
+        "suggestions": [
+          "Abrir com gancho explícito (pergunta, número ou promessa concreta) para segurar os 3 primeiros segundos.",
+          "Fechar com CTA claro (seguir/comentar/link na bio).",
+          "Falta uma chamada à acção explícita.",
+          "Ensure the message is clear and positive for maximum impact."
+        ],
+        "engine": "hybrid:local_gguf+objective",
+        "attempts": 1,
+        "evaluated_at": "2026-11-29T13:38:44+00:00"
+      },
+      "metadata": {},
+      "at": "2026-11-29T13:38:44+00:00"
+    },
+    {
+      "squad_id": "teste",
+      "agent_id": "teste",
+      "content_type": "video_short",
+      "content_hash": "len264",
+      "verdict": {
+        "score": 86.64,
+        "passed": true,
+        "content_type": "video_short",
+        "axes": {
+          "hook": 82.9,
+          "clarity": 92.8,
+          "technical": 79.75,
+          "compliance": 95.5
+        },
+        "points": {
+          "hook": 20.73,
+          "clarity": 23.2,
+          "technical": 19.94,
+          "compliance": 23.88
+        },
+        "axis_labels": {
+          "hook": "Gancho / Retenção Inicial",
+          "clarity": "Potencial de Monetização / SEO",
+          "technical": "Qualidade Técnica / Áudio / Código",
+          "compliance": "Segurança de Direitos de Autor"
+        },
+        "axis_max_points": 25.0,
+        "findings": [
+          "Frases legíveis (média 8.6 palavras).",
+          "A cena mostra o aumento da moeda Metical em um mercado vibrante, com a corrente aumentando rapidamente.",
+          "A personagem demonstra surpresa ao ver a moeda aumentando, mostrando a clareza do conteúdo.",
+          "A tela apresenta a taxa inflacionária em uma fotografia de movimento suave, evidenciando a clareza técnica."
+        ],
+        "critical_findings": [],
+        "suggestions": [
+          "Abrir com gancho explícito (pergunta, número ou promessa concreta) para segurar os 3 primeiros segundos.",
+          "Fechar com CTA claro (seguir/comentar/link na bio).",
+          "Falta uma chamada à acção explícita.",
+          "Confirme a entrega completa e verifique a conformidade com os requisitos mencionados."
+        ],
+        "engine": "hybrid:local_gguf+objective",
+        "attempts": 1,
+        "evaluated_at": "2026-11-29T13:39:19+00:00"
+      },
+      "metadata": {},
+      "at": "2026-11-29T13:39:19+00:00"
+    },
+    {
+      "squad_id": "teste",
+      "agent_id": "teste",
+      "content_type": "video_short",
+      "content_hash": "len137",
+      "verdict": {
+        "score": 80.7,
+        "passed": false,
+        "content_type": "video_short",
+        "axes": {
+          "hook": 73.0,
+          "clarity": 82.0,
+          "technical": 83.35,
+          "compliance": 95.5
+        },
+        "points": {
+          "hook": 18.25,
+          "clarity": 20.5,
+          "technical": 20.84,
+          "compliance": 23.88
+        },
+        "axis_labels": {
+          "hook": "Gancho / Retenção Inicial",
+          "clarity": "Potencial de Monetização / SEO",
+          "technical": "Qualidade Técnica / Áudio / Código",
+          "compliance": "Segurança de Direitos de Autor"
+        },
+        "axis_max_points": 25.0,
+        "findings": [
+          "Guião com 1 palavras: demasiado curto para um short.",
+          "Conteúdo muito curto para avaliar clareza.",
+          "A jovem entra na empresa em uniforme e observa o computador.",
+          "A cena é clara e direta, com elementos representativos da organização.",
+          "O conteúdo segue a narrativa com clareza e integridade."
+        ],
+        "critical_findings": [],
+        "suggestions": [
+          "Expandir o guião para 60-200 palavras de fala.",
+          "Abrir com gancho explícito (pergunta, número ou promessa concreta) para segurar os 3 primeiros segundos.",
+          "Fechar com CTA claro (seguir/comentar/link na bio).",
+          "Falta uma chamada à acção explícita.",
+          "Ajustar a descrição para manter a concavidade do vídeo.",
+          "Incluir elementos visuais mais detalhadas para a compreensão."
+        ],
+        "engine": "hybrid:local_gguf+objective",
+        "attempts": 1,
+        "evaluated_at": "2026-11-29T13:40:00+00:00"
+      },
+      "metadata": {},
+      "at": "2026-11-29T13:40:00+00:00"
+    },
+    {
+      "squad_id": "teste",
+      "agent_id": "teste",
+      "content_type": "video_short",
+      "content_hash": "len6",
+      "verdict": {
+        "score": 79.98,
+        "passed": false,
+        "content_type": "video_short",
+        "axes": {
+          "hook": 73.0,
+          "clarity": 82.0,
+          "technical": 79.75,
+          "compliance": 95.5
+        },
+        "points": {
+          "hook": 18.25,
+          "clarity": 20.5,
+          "technical": 19.94,
+          "compliance": 23.88
+        },
+        "axis_labels": {
+          "hook": "Gancho / Retenção Inicial",
+          "clarity": "Potencial de Monetização / SEO",
+          "technical": "Qualidade Técnica / Áudio / Código",
+          "compliance": "Segurança de Direitos de Autor"
+        },
+        "axis_max_points": 25.0,
+        "findings": [
+          "Guião com 2 palavras: demasiado curto para um short.",
+          "Conteúdo muito curto para avaliar clareza.",
+          "A entrega foi completa e sem lacunas."
+        ],
+        "critical_findings": [],
+        "suggestions": [
+          "Expandir o guião para 60-200 palavras de fala.",
+          "Abrir com gancho explícito (pergunta, número ou promessa concreta) para segurar os 3 primeiros segundos.",
+          "Fechar com CTA claro (seguir/comentar/link na bio).",
+          "Falta uma chamada à acção explícita."
+        ],
+        "engine": "hybrid:local_gguf+objective",
+        "attempts": 1,
+        "evaluated_at": "2026-11-29T13:40:34+00:00"
+      },
+      "metadata": {},
+      "at": "2026-11-29T13:40:34+00:00"
+    },
+    {
+      "squad_id": "teste",
+      "agent_id": "teste",
+      "content_type": "video_short",
+      "content_hash": "len55",
+      "verdict": {
+        "score": 81.55,
+        "passed": false,
+        "content_type": "video_short",
+        "axes": {
+          "hook": 73.0,
+          "clarity": 88.3,
+          "technical": 79.75,
+          "compliance": 95.5
+        },
+        "points": {
+          "hook": 18.25,
+          "clarity": 22.07,
+          "technical": 19.94,
+          "compliance": 23.88
+        },
+        "axis_labels": {
+          "hook": "Gancho / Retenção Inicial",
+          "clarity": "Potencial de Monetização / SEO",
+          "technical": "Qualidade Técnica / Áudio / Código",
+          "compliance": "Segurança de Direitos de Autor"
+        },
+        "axis_max_points": 25.0,
+        "findings": [
+          "Guião com 6 palavras: demasiado curto para um short.",
+          "Frases legíveis (média 6.0 palavras).",
+          "Conteúdo muito curto para avaliar clareza.",
+          "O usuário está iniciando em Moçambique e poussando em economia local.",
+          "A mensagem destaca a importância do emprego e a necessidade de investimento."
+        ],
+        "critical_findings": [],
+        "suggestions": [
+          "Expandir o guião para 60-200 palavras de fala.",
+          "Abrir com gancho explícito (pergunta, número ou promessa concreta) para segurar os 3 primeiros segundos.",
+          "Fechar com CTA claro (seguir/comentar/link na bio).",
+          "Falta uma chamada à acção explícita.",
+          "A mensagem pode ser mais específica para destacar o impacto real da poupança."
+        ],
+        "engine": "hybrid:local_gguf+objective",
+        "attempts": 1,
+        "evaluated_at": "2026-11-29T13:41:14+00:00"
+      },
+      "metadata": {},
+      "at": "2026-11-29T13:41:14+00:00"
+    },
+    {
+      "squad_id": "teste",
+      "agent_id": "teste",
+      "content_type": "video_short",
+      "content_hash": "len55",
+      "verdict": {
+        "score": 81.55,
+        "passed": false,
+        "content_type": "video_short",
+        "axes": {
+          "hook": 73.0,
+          "clarity": 88.3,
+          "technical": 79.75,
+          "compliance": 95.5
+        },
+        "points": {
+          "hook": 18.25,
+          "clarity": 22.07,
+          "technical": 19.94,
+          "compliance": 23.88
+        },
+        "axis_labels": {
+          "hook": "Gancho / Retenção Inicial",
+          "clarity": "Potencial de Monetização / SEO",
+          "technical": "Qualidade Técnica / Áudio / Código",
+          "compliance": "Segurança de Direitos de Autor"
+        },
+        "axis_max_points": 25.0,
+        "findings": [
+          "Guião com 6 palavras: demasiado curto para um short.",
+          "Frases legíveis (média 6.0 palavras).",
+          "Conteúdo muito curto para avaliar clareza.",
+          "A entrega demonstra uma clara e concisa descrição do primeiro emprego em Moçambique.",
+          "A ação de poupar em Moçambique é uma demonstração de comprometimento e de valor."
+        ],
+        "critical_findings": [],
+        "suggestions": [
+          "Expandir o guião para 60-200 palavras de fala.",
+          "Abrir com gancho explícito (pergunta, número ou promessa concreta) para segurar os 3 primeiros segundos.",
+          "Fechar com CTA claro (seguir/comentar/link na bio).",
+          "Falta uma chamada à acção explícita.",
+          "Avalide a relevância da ação de poupar em Moçambique para o impacto social.",
+          "Apresente a importância do primeiro emprego como um ator crucial na economia local."
+        ],
+        "engine": "hybrid:local_gguf+objective",
+        "attempts": 1,
+        "evaluated_at": "2026-11-29T13:41:52+00:00"
+      },
+      "metadata": {},
+      "at": "2026-11-29T13:41:52+00:00"
+    },
+    {
+      "squad_id": "teste",
+      "agent_id": "teste",
+      "content_type": "video_short",
+      "content_hash": "len55",
+      "verdict": {
+        "score": 79.1,
+        "passed": false,
+        "content_type": "video_short",
+        "axes": {
+          "hook": 73.0,
+          "clarity": 85.55,
+          "technical": 74.25,
+          "compliance": 91.1
+        },
+        "points": {
+          "hook": 18.25,
+          "clarity": 21.39,
+          "technical": 18.56,
+          "compliance": 22.77
+        },
+        "axis_labels": {
+          "hook": "Gancho / Retenção Inicial",
+          "clarity": "Potencial de Monetização / SEO",
+          "technical": "Qualidade Técnica / Áudio / Código",
+          "compliance": "Segurança de Direitos de Autor"
+        },
+        "axis_max_points": 25.0,
+        "findings": [
+          "Guião com 6 palavras: demasiado curto para um short.",
+          "Frases legíveis (média 6.0 palavras).",
+          "Conteúdo muito curto para avaliar clareza.",
+          "A entrega demonstra uma primeira experiência no país, destacando a importância do momento.",
+          "A ação de poupar em Moçambique evidencia uma contribuição positiva para o desenvolvimento local."
+        ],
+        "critical_findings": [],
+        "suggestions": [
+          "Expandir o guião para 60-200 palavras de fala.",
+          "Abrir com gancho explícito (pergunta, número ou promessa concreta) para segurar os 3 primeiros segundos.",
+          "Fechar com CTA claro (seguir/comentar/link na bio).",
+          "Falta uma chamada à acção explícita.",
+          "Aprovar a entrega com base na qualidade do momento e na contribuição local."
+        ],
+        "engine": "hybrid:local_gguf+objective",
+        "attempts": 1,
+        "evaluated_at": "2026-11-29T13:42:34+00:00"
+      },
+      "metadata": {},
+      "at": "2026-11-29T13:42:34+00:00"
+    },
+    {
+      "squad_id": "teste",
+      "agent_id": "teste",
+      "content_type": "video_short",
+      "content_hash": "len55",
+      "verdict": {
+        "score": 81.55,
+        "passed": false,
+        "content_type": "video_short",
+        "axes": {
+          "hook": 73.0,
+          "clarity": 88.3,
+          "technical": 79.75,
+          "compliance": 95.5
+        },
+        "points": {
+          "hook": 18.25,
+          "clarity": 22.07,
+          "technical": 19.94,
+          "compliance": 23.88
+        },
+        "axis_labels": {
+          "hook": "Gancho / Retenção Inicial",
+          "clarity": "Potencial de Monetização / SEO",
+          "technical": "Qualidade Técnica / Áudio / Código",
+          "compliance": "Segurança de Direitos de Autor"
+        },
+        "axis_max_points": 25.0,
+        "findings": [
+          "Guião com 6 palavras: demasiado curto para um short.",
+          "Frases legíveis (média 6.0 palavras).",
+          "Conteúdo muito curto para avaliar clareza.",
+          "A entrega é direta e concisa, resumindo o primeiro emprego e a prática de poupar em Moçambique.",
+          "A informação é clara e direta, sem ambiguidades ou ambiguidades técnicas.",
+          "A entrega segue a norma legal e operacional do país, sem invés de promessas de rendimento."
+        ],
+        "critical_findings": [],
+        "suggestions": [
+          "Expandir o guião para 60-200 palavras de fala.",
+          "Abrir com gancho explícito (pergunta, número ou promessa concreta) para segurar os 3 primeiros segundos.",
+          "Fechar com CTA claro (seguir/comentar/link na bio).",
+          "Falta uma chamada à acção explícita.",
+          "Adicionar mais detalhes sobre o primeiro emprego para melhorar a clareza.",
+          "Incluir uma explicação do papel de poupar em Moçambique para a clareza."
+        ],
+        "engine": "hybrid:local_gguf+objective",
+        "attempts": 1,
+        "evaluated_at": "2026-11-29T13:43:13+00:00"
+      },
+      "metadata": {},
+      "at": "2026-11-29T13:43:13+00:00"
+    },
+    {
+      "squad_id": "teste",
+      "agent_id": "teste",
+      "content_type": "video_short",
+      "content_hash": "len55",
+      "verdict": {
+        "score": 78.25,
+        "passed": false,
+        "content_type": "video_short",
+        "axes": {
+          "hook": 73.0,
+          "clarity": 88.3,
+          "technical": 63.25,
+          "compliance": 95.5
+        },
+        "points": {
+          "hook": 18.25,
+          "clarity": 22.07,
+          "technical": 15.81,
+          "compliance": 23.88
+        },
+        "axis_labels": {
+          "hook": "Gancho / Retenção Inicial",
+          "clarity": "Potencial de Monetização / SEO",
+          "technical": "Qualidade Técnica / Áudio / Código",
+          "compliance": "Segurança de Direitos de Autor"
+        },
+        "axis_max_points": 25.0,
+        "findings": [
+          "Guião com 6 palavras: demasiado curto para um short.",
+          "Frases legíveis (média 6.0 palavras).",
+          "Conteúdo muito curto para avaliar clareza.",
+          "A entrega é clara e direta, refleting a importância do primeiro emprego e a integração no país.",
+          "A descrição não inclui detalhes técnicos, mas demonstra a relevância do papel no contexto social."
+        ],
+        "critical_findings": [],
+        "suggestions": [
+          "Expandir o guião para 60-200 palavras de fala.",
+          "Abrir com gancho explícito (pergunta, número ou promessa concreta) para segurar os 3 primeiros segundos.",
+          "Fechar com CTA claro (seguir/comentar/link na bio).",
+          "Falta uma chamada à acção explícita.",
+          "Adicionar mais contexto sobre o papel no país para melhorar a clareza.",
+          "Incluir informações técnicas relevantes para a compreensão técnica."
+        ],
+        "engine": "hybrid:local_gguf+objective",
+        "attempts": 1,
+        "evaluated_at": "2026-11-29T13:43:56+00:00"
+      },
+      "metadata": {},
+      "at": "2026-11-29T13:43:56+00:00"
+    },
+    {
+      "squad_id": "t",
+      "agent_id": "t",
+      "content_type": "video_short",
+      "content_hash": "len96",
+      "verdict": {
+        "score": 71.89,
+        "passed": false,
+        "content_type": "video_short",
+        "axes": {
+          "hook": 62.0,
+          "clarity": 73.75,
+          "technical": 77.85,
+          "compliance": 87.25
+        },
+        "points": {
+          "hook": 15.5,
+          "clarity": 18.44,
+          "technical": 19.46,
+          "compliance": 21.81
+        },
+        "axis_labels": {
+          "hook": "Gancho / Retenção Inicial",
+          "clarity": "Potencial de Monetização / SEO",
+          "technical": "Qualidade Técnica / Áudio / Código",
+          "compliance": "Segurança de Direitos de Autor"
+        },
+        "axis_max_points": 25.0,
+        "findings": [
+          "Guião com 4 palavras: demasiado curto para um short.",
+          "Conteúdo muito curto para avaliar clareza.",
+          "A calculadora está correta com o valor de 1000 e 1050.",
+          "O contexto da operação está relevante para o entendimento do cliente.",
+          "As ações são legais e conforme o sistema operacional."
+        ],
+        "critical_findings": [],
+        "suggestions": [
+          "Expandir o guião para 60-200 palavras de fala.",
+          "Abrir com gancho explícito (pergunta, número ou promessa concreta) para segurar os 3 primeiros segundos.",
+          "Fechar com CTA claro (seguir/comentar/link na bio).",
+          "Falta uma chamada à acção explícita.",
+          "Adicionar mais detalhes sobre o contexto da operação.",
+          "Aclarar a precisão da conta de juros."
+        ],
+        "engine": "hybrid:local_gguf+objective",
+        "attempts": 1,
+        "evaluated_at": "2026-11-29T13:44:26+00:00"
+      },
+      "metadata": {},
+      "at": "2026-11-29T13:44:26+00:00"
+    },
+    {
+      "squad_id": "t",
+      "agent_id": "t",
+      "content_type": "video_short",
+      "content_hash": "len202",
+      "verdict": {
+        "score": 78.36,
+        "passed": false,
+        "content_type": "video_short",
+        "axes": {
+          "hook": 74.65,
+          "clarity": 82.8,
+          "technical": 71.5,
+          "compliance": 90.0
+        },
+        "points": {
+          "hook": 18.66,
+          "clarity": 20.7,
+          "technical": 17.88,
+          "compliance": 22.5
+        },
+        "axis_labels": {
+          "hook": "Gancho / Retenção Inicial",
+          "clarity": "Potencial de Monetização / SEO",
+          "technical": "Qualidade Técnica / Áudio / Código",
+          "compliance": "Segurança de Direitos de Autor"
+        },
+        "axis_max_points": 25.0,
+        "findings": [
+          "Frases legíveis (média 7.0 palavras).",
+          "Conteúdo muito curto para avaliar clareza.",
+          "A person at a café in Moçambique, smiling and leaving with a wallet or money, captures the essence of daily life.",
+          "The scene is a quick, dramatic scene that highlights the person's actions and emotions."
+        ],
+        "critical_findings": [],
+        "suggestions": [
+          "Abrir com gancho explícito (pergunta, número ou promessa concreta) para segurar os 3 primeiros segundos.",
+          "Fechar com CTA claro (seguir/comentar/link na bio).",
+          "Falta uma chamada à acção explícita.",
+          "Add more context about the person's background or the café's atmosphere to enhance the scene.",
+          "Consider adding a brief description of the wallet or money to emphasize the transaction."
+        ],
+        "engine": "hybrid:local_gguf+objective",
+        "attempts": 1,
+        "evaluated_at": "2026-11-29T13:44:48+00:00"
+      },
+      "metadata": {},
+      "at": "2026-11-29T13:44:48+00:00"
+    },
+    {
+      "squad_id": "t",
+      "agent_id": "t",
+      "content_type": "video_short",
+      "content_hash": "len264",
+      "verdict": {
+        "score": 31.63,
+        "passed": false,
+        "content_type": "video_short",
+        "axes": {
+          "hook": 27.9,
+          "clarity": 37.8,
+          "technical": 24.75,
+          "compliance": 40.5
+        },
+        "points": {
+          "hook": 6.97,
+          "clarity": 9.45,
+          "technical": 6.19,
+          "compliance": 10.12
+        },
+        "axis_labels": {
+          "hook": "Gancho / Retenção Inicial",
+          "clarity": "Potencial de Monetização / SEO",
+          "technical": "Qualidade Técnica / Áudio / Código",
+          "compliance": "Segurança de Direitos de Autor"
+        },
+        "axis_max_points": 25.0,
+        "findings": [
+          "Frases legíveis (média 8.6 palavras)."
+        ],
+        "critical_findings": [],
+        "suggestions": [
+          "Abrir com gancho explícito (pergunta, número ou promessa concreta) para segurar os 3 primeiros segundos.",
+          "Fechar com CTA claro (seguir/comentar/link na bio).",
+          "Falta uma chamada à acção explícita."
+        ],
+        "engine": "hybrid:local_gguf+objective",
+        "attempts": 1,
+        "evaluated_at": "2026-11-29T13:45:01+00:00"
+      },
+      "metadata": {},
+      "at": "2026-11-29T13:45:01+00:00"
+    },
+    {
+      "squad_id": "t",
+      "agent_id": "t",
+      "content_type": "video_short",
+      "content_hash": "len137",
+      "verdict": {
+        "score": 76.76,
+        "passed": false,
+        "content_type": "video_short",
+        "axes": {
+          "hook": 70.25,
+          "clarity": 76.5,
+          "technical": 78.95,
+          "compliance": 91.65
+        },
+        "points": {
+          "hook": 17.56,
+          "clarity": 19.12,
+          "technical": 19.74,
+          "compliance": 22.91
+        },
+        "axis_labels": {
+          "hook": "Gancho / Retenção Inicial",
+          "clarity": "Potencial de Monetização / SEO",
+          "technical": "Qualidade Técnica / Áudio / Código",
+          "compliance": "Segurança de Direitos de Autor"
+        },
+        "axis_max_points": 25.0,
+        "findings": [
+          "Guião com 1 palavras: demasiado curto para um short.",
+          "Conteúdo muito curto para avaliar clareza.",
+          "A presença do jovem com uniforme e logo da empresa no local de trabalho demonstra a clareza do conteúdo.",
+          "A transição do momento de entrada para a posição de computador com a empresa em foreground é clara e coerente.",
+          "A ilusão de que o jovem está em um ambiente de trabalho com a empresa em foreground e o logo da empresa em escala é bem representada."
+        ],
+        "critical_findings": [],
+        "suggestions": [
+          "Expandir o guião para 60-200 palavras de fala.",
+          "Abrir com gancho explícito (pergunta, número ou promessa concreta) para segurar os 3 primeiros segundos.",
+          "Fechar com CTA claro (seguir/comentar/link na bio).",
+          "Falta uma chamada à acção explícita.",
+          "Adicionar mais detalhes sobre a missão da empresa para melhorar a clareza.",
+          "Incluir uma descrição mais profunda sobre o funcionamento da empresa para a clareza."
+        ],
+        "engine": "hybrid:local_gguf+objective",
+        "attempts": 1,
+        "evaluated_at": "2026-11-29T13:45:26+00:00"
+      },
+      "metadata": {},
+      "at": "2026-11-29T13:45:26+00:00"
+    },
+    {
+      "squad_id": "t",
+      "agent_id": "t",
+      "content_type": "video_short",
+      "content_hash": "len96",
+      "verdict": {
+        "score": 75.75,
+        "passed": false,
+        "content_type": "video_short",
+        "axes": {
+          "hook": 70.25,
+          "clarity": 76.5,
+          "technical": 75.1,
+          "compliance": 90.0
+        },
+        "points": {
+          "hook": 17.56,
+          "clarity": 19.12,
+          "technical": 18.77,
+          "compliance": 22.5
+        },
+        "axis_labels": {
+          "hook": "Gancho / Retenção Inicial",
+          "clarity": "Potencial de Monetização / SEO",
+          "technical": "Qualidade Técnica / Áudio / Código",
+          "compliance": "Segurança de Direitos de Autor"
+        },
+        "axis_max_points": 25.0,
+        "findings": [
+          "Guião com 4 palavras: demasiado curto para um short.",
+          "Conteúdo muito curto para avaliar clareza.",
+          "A calculadora está clara e correta, mostrando o valor de juros compostos.",
+          "O contexto da cena é claro e relevante para a cena.",
+          "As ações do jovem no banco são adequadas para o tipo de entidade."
+        ],
+        "critical_findings": [],
+        "suggestions": [
+          "Expandir o guião para 60-200 palavras de fala.",
+          "Abrir com gancho explícito (pergunta, número ou promessa concreta) para segurar os 3 primeiros segundos.",
+          "Fechar com CTA claro (seguir/comentar/link na bio).",
+          "Falta uma chamada à acção explícita.",
+          "Verifique se há possíveis erros na lógica da conta.",
+          "Ação do jovem no banco pode ser revisada para garantir conformidade com normas."
+        ],
+        "engine": "hybrid:local_gguf+objective",
+        "attempts": 1,
+        "evaluated_at": "2026-11-29T13:45:45+00:00"
+      },
+      "metadata": {},
+      "at": "2026-11-29T13:45:45+00:00"
+    },
+    {
+      "squad_id": "t",
+      "agent_id": "t",
+      "content_type": "video_short",
+      "content_hash": "len202",
+      "verdict": {
+        "score": 81.06,
+        "passed": false,
+        "content_type": "video_short",
+        "axes": {
+          "hook": 80.15,
+          "clarity": 81.7,
+          "technical": 75.35,
+          "compliance": 90.0
+        },
+        "points": {
+          "hook": 20.04,
+          "clarity": 20.43,
+          "technical": 18.84,
+          "compliance": 22.5
+        },
+        "axis_labels": {
+          "hook": "Gancho / Retenção Inicial",
+          "clarity": "Potencial de Monetização / SEO",
+          "technical": "Qualidade Técnica / Áudio / Código",
+          "compliance": "Segurança de Direitos de Autor"
+        },
+        "axis_max_points": 25.0,
+        "findings": [
+          "Frases legíveis (média 7.0 palavras).",
+          "Conteúdo muito curto para avaliar clareza.",
+          "A person stands at a café in Moçambique, holding a wallet or money, smiling. A dramatic pause. The person leaves, carrying the money.",
+          "The scene captures a realistic moment of social interaction in Moçambique."
+        ],
+        "critical_findings": [],
+        "suggestions": [
+          "Abrir com gancho explícito (pergunta, número ou promessa concreta) para segurar os 3 primeiros segundos.",
+          "Fechar com CTA claro (seguir/comentar/link na bio).",
+          "Falta uma chamada à acção explícita.",
+          "Add more details about the person's identity or the context to enhance the scene.",
+          "Consider adding a brief description of the wallet's contents to highlight the positive message."
+        ],
+        "engine": "hybrid:local_gguf+objective",
+        "attempts": 1,
+        "evaluated_at": "2026-11-29T13:46:03+00:00"
+      },
+      "metadata": {},
+      "at": "2026-11-29T13:46:03+00:00"
+    },
+    {
+      "squad_id": "t",
+      "agent_id": "t",
+      "content_type": "video_short",
+      "content_hash": "len264",
+      "verdict": {
+        "score": 83.17,
+        "passed": false,
+        "content_type": "video_short",
+        "axes": {
+          "hook": 80.15,
+          "clarity": 88.4,
+          "technical": 74.25,
+          "compliance": 94.4
+        },
+        "points": {
+          "hook": 20.04,
+          "clarity": 22.1,
+          "technical": 18.56,
+          "compliance": 23.6
+        },
+        "axis_labels": {
+          "hook": "Gancho / Retenção Inicial",
+          "clarity": "Potencial de Monetização / SEO",
+          "technical": "Qualidade Técnica / Áudio / Código",
+          "compliance": "Segurança de Direitos de Autor"
+        },
+        "axis_max_points": 25.0,
+        "findings": [
+          "Frases legíveis (média 8.6 palavras).",
+          "A fast-paced scene of a vibrant Metical currency in a bustling marketplace highlights the rapid inflation rate.",
+          "The character's shock reaction underscores the urgency of the situation."
+        ],
+        "critical_findings": [],
+        "suggestions": [
+          "Abrir com gancho explícito (pergunta, número ou promessa concreta) para segurar os 3 primeiros segundos.",
+          "Fechar com CTA claro (seguir/comentar/link na bio).",
+          "Falta uma chamada à acção explícita.",
+          "Improve on-screen text readability for better comprehension.",
+          "Consider adding a visual guide to explain the inflation rate."
+        ],
+        "engine": "hybrid:local_gguf+objective",
+        "attempts": 1,
+        "evaluated_at": "2026-11-29T13:46:20+00:00"
+      },
+      "metadata": {},
+      "at": "2026-11-29T13:46:20+00:00"
+    },
+    {
+      "squad_id": "t",
+      "agent_id": "t",
+      "content_type": "video_short",
+      "content_hash": "len137",
+      "verdict": {
+        "score": 80.7,
+        "passed": false,
+        "content_type": "video_short",
+        "axes": {
+          "hook": 73.0,
+          "clarity": 82.0,
+          "technical": 83.35,
+          "compliance": 95.5
+        },
+        "points": {
+          "hook": 18.25,
+          "clarity": 20.5,
+          "technical": 20.84,
+          "compliance": 23.88
+        },
+        "axis_labels": {
+          "hook": "Gancho / Retenção Inicial",
+          "clarity": "Potencial de Monetização / SEO",
+          "technical": "Qualidade Técnica / Áudio / Código",
+          "compliance": "Segurança de Direitos de Autor"
+        },
+        "axis_max_points": 25.0,
+        "findings": [
+          "Guião com 1 palavras: demasiado curto para um short.",
+          "Conteúdo muito curto para avaliar clareza.",
+          "A jovem entra na empresa em uniforme e observa o computador.",
+          "A cena é clara e direta, com elementos representativos da organização.",
+          "O conteúdo segue a narrativa com clareza e integridade."
+        ],
+        "critical_findings": [],
+        "suggestions": [
+          "Expandir o guião para 60-200 palavras de fala.",
+          "Abrir com gancho explícito (pergunta, número ou promessa concreta) para segurar os 3 primeiros segundos.",
+          "Fechar com CTA claro (seguir/comentar/link na bio).",
+          "Falta uma chamada à acção explícita.",
+          "Ajustar a descrição para manter a concavidade do vídeo.",
+          "Incluir elementos visuais mais detalhadas para a compreensão."
+        ],
+        "engine": "hybrid:local_gguf+objective",
+        "attempts": 1,
+        "evaluated_at": "2026-11-29T13:46:40+00:00"
+      },
+      "metadata": {},
+      "at": "2026-11-29T13:46:40+00:00"
     }
   ]
 }

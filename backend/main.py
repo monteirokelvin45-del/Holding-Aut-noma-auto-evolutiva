@@ -1031,6 +1031,43 @@ def mcp_ferramentas(servidor: str) -> Dict[str, Any]:
     }
 
 
+@app.get("/qualidade/evals", tags=["qualidade"])
+def qualidade_evals() -> Dict[str, Any]:
+    """Estado do banco de evals: casos, versões, e o que é estável."""
+    from .validation import eval_bench
+
+    return eval_bench.estado()
+
+
+@app.get("/qualidade/dspy", tags=["qualidade"])
+def qualidade_dspy() -> Dict[str, Any]:
+    """DSPy disponível? Com que backend? O que ficou de fora e porquê."""
+    from .validation import dspy_local
+
+    return dspy_local.disponivel()
+
+
+@app.get("/qualidade/comparar", tags=["qualidade"])
+def qualidade_comparar(versao_a: str, versao_b: str) -> Dict[str, Any]:
+    """Duas versões de prompt: B é melhor? Só se a diferença vencer o ruído.
+
+    Esta rota existe para impedir o erro mais fácil de cometer: olhar para
+    duas médias e declarar vitória. Devolve `sem_diferenca_detectavel`
+    quando os intervalos de confiança se sobrepõem.
+    """
+    from .validation.eval_bench import BancoEvals, comparar
+
+    banco = BancoEvals()
+    notas: Dict[str, list] = {"A": [], "B": []}
+    for caso in banco.casos():
+        notas["A"].extend(caso.notas_por_versao.get(versao_a, []))
+        notas["B"].extend(caso.notas_por_versao.get(versao_b, []))
+    resultado = comparar(notas["A"], notas["B"])
+    resultado["versao_a"] = versao_a
+    resultado["versao_b"] = versao_b
+    return resultado
+
+
 @app.get("/agents/tools", tags=["agentes"])
 def agent_tools() -> Dict[str, Any]:
     """Que ferramentas os YAML prometem vs. as que existem mesmo.
