@@ -101,15 +101,22 @@ def url_anunciado() -> str:
         return explicita.rstrip("/")
 
     porta = os.environ.get("PORT", os.environ.get("UVICORN_PORT", "8000"))
+    return f"http://{ip_local()}:{porta}"
+
+
+def ip_local() -> str:
+    """IP desta máquina na rota de saída. `127.0.0.1` se não houver rede.
+
+    Não abre uma ligação: o `connect` num socket UDP só escolhe a interface.
+    """
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
         s.connect(("8.8.8.8", 80))
-        ip = s.getsockname()[0]
+        return s.getsockname()[0]
     except OSError:
-        ip = "127.0.0.1"
+        return "127.0.0.1"
     finally:
         s.close()
-    return f"http://{ip}:{porta}"
 
 
 class Letreiro:

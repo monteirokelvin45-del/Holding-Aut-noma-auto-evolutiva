@@ -49,6 +49,8 @@ fun ConnectionDialog(
     diagnostico: String?,
     onTestar: (String, String) -> Unit,
     onFechar: () -> Unit,
+    onDescobrir: () -> Unit = {},
+    aDescobrir: Boolean = false,
 ) {
     var url by remember { mutableStateOf(endpointAtual) }
     var token by remember { mutableStateOf(tokenAtual) }
@@ -62,8 +64,9 @@ fun ConnectionDialog(
         text = {
             Column {
                 Text(
-                    "Endereço onde o backend está a correr. No computador: " +
-                        "`hostname -I` mostra o IP da rede Wi-Fi.",
+                    "Endereço do backend. Se for um túnel (trycloudflare, ngrok), " +
+                        "o endereço morre quando o servidor desliga — nesse caso " +
+                        "use «Descobrir» que procura o actual sozinho.",
                     style = MaterialTheme.typography.bodySmall,
                     color = HoldingsColors.TextMuted,
                 )
@@ -155,6 +158,15 @@ fun ConnectionDialog(
                         Text("Fechar", color = HoldingsColors.Accent)
                     }
                 } else {
+                    TextButton(
+                        onClick = onDescobrir,
+                        enabled = !testando && !aDescobrir,
+                    ) {
+                        Text(
+                            if (aDescobrir) "a procurar…" else "Descobrir",
+                            color = HoldingsColors.Accent,
+                        )
+                    }
                     TextButton(onClick = onFechar) {
                         Text("Cancelar", color = HoldingsColors.TextMuted)
                     }

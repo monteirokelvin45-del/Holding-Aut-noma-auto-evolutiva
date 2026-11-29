@@ -12,6 +12,8 @@ Execução:
 from __future__ import annotations
 
 import asyncio
+import os
+import threading
 import time
 import contextlib
 import json
@@ -64,6 +66,7 @@ from .finance.cfo_treasury import cfo
 from .core import agent_tools as guardas_ferramentas
 from .core.letreiro import letreiro
 from .core.mission_timeline import mission_timeline
+from .core.endereco_publico import endereco_publico, ip_e_privado
 from .finance import cfo_tools
 from .finance.paypal_cobranca import paypal_cobranca
 from .finance.payout_bridge import PayoutRequest, payout_bridge
@@ -128,6 +131,31 @@ async def lifespan(app: FastAPI):
     # A timeline alimenta-se do bus. Carregar primeiro a última missão do
     # disco faz o APK abrir com histórico em vez de um ecrã vazio quando o
     # backend acabou de arrancar.
+    # O endereço que este servidor anuncia. `LETREIRO_URL` (do túnel) ganha
+    # ao IP de LAN: é o único alcançável de fora.
+    _url_anunciada = (
+        os.environ.get("LETREIRO_URL", "").strip()
+        or os.environ.get("AUTOMATON_PUBLIC_URL", "").strip()
+    )
+    if not _url_anunciada:
+        # Reutiliza a detecção que o letreiro já faz — duplicar lógica de
+        # sockets dá duas respostas diferentes para a mesma pergunta.
+        from .core.letreiro import ip_local as _ip_do_letreiro
+
+        _ip = _ip_do_letreiro()
+        if _ip and not ip_e_privado(_ip):
+            _url_anunciada = f"http://{_ip}:{settings.port}"
+    if _url_anunciada:
+        endereco_publico.definir(_url_anunciada, origem="arranque")
+    _gist = os.environ.get("ENDERECO_GIST_ID", "").strip()
+    if _gist:
+        threading.Thread(
+            target=endereco_publico.publicar_no_gist,
+            args=(_gist, os.environ.get("ENDERECO_GIST_TOKEN", "").strip(),
+                  os.environ.get("ENDERECO_TOKEN_PUBLICO", "").strip()),
+            daemon=True,
+            name="publicar-endereco",
+        ).start()
     if mission_timeline.carregar():
         log.info("Timeline: missão anterior recuperada (%s)", mission_timeline.mission_id)
     mission_timeline.ligar_ao_bus()
@@ -417,6 +445,10 @@ def health() -> Dict[str, Any]:
         # /ws/live e a aba «Ao Vivo» do APK mostra um erro que parece de
         # rede. Um campo no /health torna o problema visível em 2 segundos.
         "websocket_disponivel": _websocket_disponivel(),
+        # Onde este servidor está alcançável. É o que permite ao telemóvel
+        # descobrir o endereço sem ninguém o escrever: basta que já saiba um
+        # endereço qualquer (o do build, o último bom) para aprender o resto.
+        **endereco_publico.estado(),
         "started_at": STARTED_AT,
         "now": utcnow_iso(),
         "kill_switch": kill_switch.status(),
@@ -1586,6 +1618,17 @@ def root() -> str:
 def vault_files() -> Dict[str, Any]:
     return {"files": vault.list_files(), "expected": list(VAULT_FILES),
             "health": vault.health()}
+
+
+@app.get("/endereco", tags=["sistema"])
+def endereco() -> Dict[str, Any]:
+    """Onde este backend está, em texto simples.
+
+    Existe separado do /health porque o /health é diagnóstico técnico e
+    muda com frequência; o /endereco é estável e é o que um script de
+    arranque (ou o telemóvel) consulta para saber para onde apontar.
+    """
+    return endereco_publico.estado()
 
 
 # ===========================================================================

@@ -275,6 +275,83 @@ class HoldingViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    // ======================================================================
+    // Descoberta automática do backend
+    //
+    // O problema de raiz: o endereço morre (túnel expirado, contentor
+    // reiniciado) e alguém tem de o reescrever no telemóvel. Aqui a app
+    // procura sozinha — e DIZ de onde veio o endereço encontrado. Mudar de
+    // servidor em silêncio seria indistinguível de um cliente comprometido.
+    // ======================================================================
+
+    private val _aDescobrir = MutableStateFlow(false)
+    val aDescobrir: StateFlow<Boolean> = _aDescobrir.asStateFlow()
+
+    private val _origemDescoberta = MutableStateFlow<String?>(null)
+    val origemDescoberta: StateFlow<String?> = _origemDescoberta.asStateFlow()
+
+    /** Id de um Gist público onde o servidor publica o seu URL. */
+    private val chaveGist = "gist_id"
+
+    var gistId: String
+        get() = contexto.getSharedPreferences("automaton_endpoint", Context.MODE_PRIVATE)
+            .getString(chaveGist, "").orEmpty()
+        set(valor) {
+            contexto.getSharedPreferences("automaton_endpoint", Context.MODE_PRIVATE)
+                .edit().putString(chaveGist, valor.trim()).apply()
+        }
+
+    /**
+     * Procura o backend e, se encontrar um que responda, liga-se a ele.
+     *
+     * Não apaga a configuração manual: se nada responder, o que o utilizador
+     * tinha fica como está e o ecrã de ligação continua disponível.
+     */
+    fun descobrirBackend() {
+        if (_aDescobrir.value) return
+        viewModelScope.launch {
+            _aDescobrir.value = true
+            _origemDescoberta.value = null
+            try {
+                val candidatos = withContext(Dispatchers.IO) {
+                    EndpointDiscovery.candidatos(
+                        gistId = gistId,
+                        ultimoUrl = EndpointSettings.lerUrl(contexto),
+                        sugestaoBuild = EndpointSettings.sugestaoDoBuild,
+                    )
+                }
+                if (candidatos.isEmpty()) {
+                    registerError("descoberta", IllegalStateException(
+                        "sem candidatos — configure o endereço à mão"
+                    ))
+                    return@launch
+                }
+                val achado = withContext(Dispatchers.IO) {
+                    EndpointDiscovery.descobrir(candidatos)
+                }
+                if (achado == null) {
+                    registerError("descoberta", IllegalStateException(
+                        "procurei em ${candidatos.size} endereço(s) e nenhum respondeu"
+                    ))
+                    return@launch
+                }
+                // Só se guarda depois de responder: nunca se fixa um endereço
+                // que não foi confirmado.
+                val token = achado.token.ifBlank { EndpointSettings.lerToken(contexto) }
+                EndpointSettings.gravar(contexto, achado.url, token)
+                api.reconfigurar(achado.url, token)
+                _origemDescoberta.value = achado.origem
+                _endpoint.value = api.endpointAtual()
+                reiniciarTudo()
+                refreshAll()
+            } catch (e: Exception) {
+                registerError("descoberta", e)
+            } finally {
+                _aDescobrir.value = false
+            }
+        }
+    }
+
     /**
      * Falhas de ligação explicadas por causa provável, em vez de
      * «erro de rede». Cada caso corresponde a um problema real que o
@@ -284,8 +361,15 @@ class HoldingViewModel(application: Application) : AndroidViewModel(application)
         val alvo = url.substringAfter("://")
         return when (erro) {
             is java.net.UnknownHostException ->
-                "não encontro \"$alvo\". Confirme o endereço e que o telemóvel " +
-                    "está na mesma rede Wi-Fi do computador."
+                // Mensagem anterior: «confirme o endereço e que o telemóvel
+                // está na mesma rede Wi-Fi do computador». Falso em metade
+                // dos casos: com um túnel https:// não há computador nem
+                // Wi-Fi nenhuma, e o endereço pode simplesmente ter expirado
+                // (trycloudflare dá um nome novo a cada arranque).
+                "não encontro \"$alvo\". Se o endereço é um túnel (trycloudflare, " +
+                    "ngrok, …), o servidor pode ter desligado — estes endereços " +
+                    "morrem com o processo que os criou. Se é um IP de casa, " +
+                    "confirme que o telemóvel está na mesma Wi-Fi."
             is java.net.ConnectException ->
                 "\"$alvo\" recusou a ligação. O backend está a correr? Está " +
                     "publicado com --host 0.0.0.0 (e não 127.0.0.1)?"

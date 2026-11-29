@@ -137,6 +137,7 @@ fun HoldingApp(
     val eventoExpandido by timelineVm.expandido.collectAsState()
     LaunchedEffect(Unit) { timelineVm.ligar() }
     val status by viewModel.status.collectAsState()
+    val aDescobrir by viewModel.aDescobrir.collectAsState()
     val treasury by viewModel.treasury.collectAsState()
     val paypal by viewModel.paypal.collectAsState()
     val cobranca by viewModel.cobranca.collectAsState()
@@ -474,6 +475,8 @@ fun HoldingApp(
             diagnostico = diagnostico,
             onTestar = { url, tk -> viewModel.testarELigar(url, tk) },
             onFechar = { mostrarLigacao = false },
+            onDescobrir = { viewModel.descobrirBackend() },
+            aDescobrir = aDescobrir,
         )
     }
 
