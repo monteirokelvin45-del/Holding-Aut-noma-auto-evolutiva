@@ -57,7 +57,7 @@ def cobertura_de_tools() -> Dict[str, Any]:
     nomes e devolvia "0 em falta" — o pior resultado possível, porque
     parecia boa notícia.
     """
-    from .tool_registry import TOOLS, cobertura
+    from .tool_registry import cobertura
 
     prometidas: Dict[str, List[str]] = {}
     try:

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-29T13:46:40+00:00",
+  "updated_at": "2026-11-29T15:12:24+00:00",
   "kill_policy": {
     "min_traction_days": 7,
     "min_views_in_traction_window": 200,
@@ -75,9 +75,31 @@
           "ltv_usd": null,
           "conversion_rate": 0.0,
           "at": "2026-11-28T13:00:22+00:00"
+        },
+        {
+          "decision": "keep",
+          "reasons": [
+            "dentro dos parâmetros de saúde."
+          ],
+          "days_alive": 1.25,
+          "cac_usd": null,
+          "ltv_usd": null,
+          "conversion_rate": 0.0,
+          "at": "2026-11-29T15:12:21+00:00"
+        },
+        {
+          "decision": "keep",
+          "reasons": [
+            "dentro dos parâmetros de saúde."
+          ],
+          "days_alive": 1.25,
+          "cac_usd": null,
+          "ltv_usd": null,
+          "conversion_rate": 0.0,
+          "at": "2026-11-29T15:12:24+00:00"
         }
       ],
-      "updated_at": "2026-11-28T13:00:22+00:00",
+      "updated_at": "2026-11-29T15:12:24+00:00",
       "last_verdict": "keep"
     },
     "sq_8f772dbd460e": {
@@ -136,9 +158,31 @@
           "ltv_usd": null,
           "conversion_rate": 0.0,
           "at": "2026-11-28T13:00:22+00:00"
+        },
+        {
+          "decision": "keep",
+          "reasons": [
+            "dentro dos parâmetros de saúde."
+          ],
+          "days_alive": 1.19,
+          "cac_usd": null,
+          "ltv_usd": null,
+          "conversion_rate": 0.0,
+          "at": "2026-11-29T15:12:21+00:00"
+        },
+        {
+          "decision": "keep",
+          "reasons": [
+            "dentro dos parâmetros de saúde."
+          ],
+          "days_alive": 1.19,
+          "cac_usd": null,
+          "ltv_usd": null,
+          "conversion_rate": 0.0,
+          "at": "2026-11-29T15:12:24+00:00"
         }
       ],
-      "updated_at": "2026-11-28T13:00:22+00:00",
+      "updated_at": "2026-11-29T15:12:24+00:00",
       "last_verdict": "keep"
     },
     "sq_36197484aa16": {
@@ -197,9 +241,31 @@
           "ltv_usd": null,
           "conversion_rate": 0.0,
           "at": "2026-11-28T13:00:22+00:00"
+        },
+        {
+          "decision": "keep",
+          "reasons": [
+            "dentro dos parâmetros de saúde."
+          ],
+          "days_alive": 1.19,
+          "cac_usd": null,
+          "ltv_usd": null,
+          "conversion_rate": 0.0,
+          "at": "2026-11-29T15:12:21+00:00"
+        },
+        {
+          "decision": "keep",
+          "reasons": [
+            "dentro dos parâmetros de saúde."
+          ],
+          "days_alive": 1.19,
+          "cac_usd": null,
+          "ltv_usd": null,
+          "conversion_rate": 0.0,
+          "at": "2026-11-29T15:12:24+00:00"
         }
       ],
-      "updated_at": "2026-11-28T13:00:22+00:00",
+      "updated_at": "2026-11-29T15:12:24+00:00",
       "last_verdict": "keep"
     },
     "sq_6c9753cf6a20": {
@@ -236,9 +302,31 @@
           "ltv_usd": null,
           "conversion_rate": 0.0,
           "at": "2026-11-28T13:00:22+00:00"
+        },
+        {
+          "decision": "keep",
+          "reasons": [
+            "dentro dos parâmetros de saúde."
+          ],
+          "days_alive": 1.17,
+          "cac_usd": null,
+          "ltv_usd": null,
+          "conversion_rate": 0.0,
+          "at": "2026-11-29T15:12:21+00:00"
+        },
+        {
+          "decision": "keep",
+          "reasons": [
+            "dentro dos parâmetros de saúde."
+          ],
+          "days_alive": 1.17,
+          "cac_usd": null,
+          "ltv_usd": null,
+          "conversion_rate": 0.0,
+          "at": "2026-11-29T15:12:24+00:00"
         }
       ],
-      "updated_at": "2026-11-28T13:00:22+00:00",
+      "updated_at": "2026-11-29T15:12:24+00:00",
       "last_verdict": "keep"
     },
     "sq_294683cf15e2": {
@@ -275,9 +363,31 @@
           "ltv_usd": null,
           "conversion_rate": 0.0,
           "at": "2026-11-28T13:00:22+00:00"
+        },
+        {
+          "decision": "keep",
+          "reasons": [
+            "dentro dos parâmetros de saúde."
+          ],
+          "days_alive": 1.09,
+          "cac_usd": null,
+          "ltv_usd": null,
+          "conversion_rate": 0.0,
+          "at": "2026-11-29T15:12:21+00:00"
+        },
+        {
+          "decision": "keep",
+          "reasons": [
+            "dentro dos parâmetros de saúde."
+          ],
+          "days_alive": 1.09,
+          "cac_usd": null,
+          "ltv_usd": null,
+          "conversion_rate": 0.0,
+          "at": "2026-11-29T15:12:24+00:00"
         }
       ],
-      "updated_at": "2026-11-28T13:00:22+00:00",
+      "updated_at": "2026-11-29T15:12:24+00:00",
       "last_verdict": "keep"
     },
     "sq_59453be2138a": {
@@ -303,8 +413,32 @@
       "eval_scores": [],
       "daily": {},
       "metadata": {},
-      "verdict_history": [],
-      "updated_at": "2026-11-28T13:00:32+00:00"
+      "verdict_history": [
+        {
+          "decision": "keep",
+          "reasons": [
+            "dentro dos parâmetros de saúde."
+          ],
+          "days_alive": 1.09,
+          "cac_usd": null,
+          "ltv_usd": null,
+          "conversion_rate": 0.0,
+          "at": "2026-11-29T15:12:21+00:00"
+        },
+        {
+          "decision": "keep",
+          "reasons": [
+            "dentro dos parâmetros de saúde."
+          ],
+          "days_alive": 1.09,
+          "cac_usd": null,
+          "ltv_usd": null,
+          "conversion_rate": 0.0,
+          "at": "2026-11-29T15:12:24+00:00"
+        }
+      ],
+      "updated_at": "2026-11-29T15:12:24+00:00",
+      "last_verdict": "keep"
     },
     "sq_01f551041ca5": {
       "id": "sq_01f551041ca5",
@@ -329,8 +463,32 @@
       "eval_scores": [],
       "daily": {},
       "metadata": {},
-      "verdict_history": [],
-      "updated_at": "2026-11-28T13:24:35+00:00"
+      "verdict_history": [
+        {
+          "decision": "keep",
+          "reasons": [
+            "dentro dos parâmetros de saúde."
+          ],
+          "days_alive": 1.07,
+          "cac_usd": null,
+          "ltv_usd": null,
+          "conversion_rate": 0.0,
+          "at": "2026-11-29T15:12:21+00:00"
+        },
+        {
+          "decision": "keep",
+          "reasons": [
+            "dentro dos parâmetros de saúde."
+          ],
+          "days_alive": 1.07,
+          "cac_usd": null,
+          "ltv_usd": null,
+          "conversion_rate": 0.0,
+          "at": "2026-11-29T15:12:24+00:00"
+        }
+      ],
+      "updated_at": "2026-11-29T15:12:24+00:00",
+      "last_verdict": "keep"
     }
   },
   "artifacts": [
@@ -2814,6 +2972,478 @@
       "validated_demand": true,
       "created_at": "2026-11-28T13:27:00+00:00",
       "next_step": "Revisão humana e upload manual. Nenhuma publicação é automática."
+    },
+    {
+      "type": "scout_report",
+      "scan": {
+        "opportunities": [
+          {
+            "id": "opp_fbbb55e6edef",
+            "source": "github_trending",
+            "title": "Marvisak/VIctory: An attempt at running GTA VI on PC",
+            "url": "https://github.com/Marvisak/VIctory",
+            "signal": {
+              "stars": 14298,
+              "forks": 2580,
+              "open_issues": 2430,
+              "license": "GPL-3.0",
+              "created_at": "2026-11-23T21:47:25Z"
+            },
+            "niche": "geral",
+            "demand_score": 100.0,
+            "squad_type": "micro_saas_dev",
+            "rationale": "14298 estrelas e 2580 forks em poucos dias indicam dor real; oportunidade de empacotar como micro-SaaS.",
+            "cemetery_status": "clear",
+            "cemetery_similarity": 0.0,
+            "discovered_at": "2026-11-29T15:09:37+00:00",
+            "raw_excerpt": "An attempt at running GTA VI on PC"
+          },
+          {
+            "id": "opp_6989a6bfebb3",
+            "source": "github_trending",
+            "title": "erkamyaman/rust-anything: Rewrite your app in Rust, piece by piece, checked against the original at every step. Works with TypeScript, JavaScript,",
+            "url": "https://github.com/erkamyaman/rust-anything",
+            "signal": {
+              "stars": 11411,
+              "forks": 945,
+              "open_issues": 38,
+              "license": "Apache-2.0",
+              "created_at": "2026-11-16T12:10:36Z"
+            },
+            "niche": "inteligência artificial",
+            "demand_score": 79.25,
+            "squad_type": "micro_saas_dev",
+            "rationale": "11411 estrelas e 945 forks em poucos dias indicam dor real; oportunidade de empacotar como micro-SaaS.",
+            "cemetery_status": "clear",
+            "cemetery_similarity": 0.0,
+            "discovered_at": "2026-11-29T15:09:37+00:00",
+            "raw_excerpt": "Rewrite your app in Rust, piece by piece, checked against the original at every step. Works with TypeScript, JavaScript, Python, Go, Ruby, Java, C, PHP, C#, Kotlin and PowerShell."
+          },
+          {
+            "id": "opp_6b594f7909ea",
+            "source": "github_trending",
+            "title": "storytold/craft-anything: Craft Anything: understand how any software works, and craft your own.",
+            "url": "https://github.com/storytold/craft-anything",
+            "signal": {
+              "stars": 45526,
+              "forks": 8993,
+              "open_issues": 435,
+              "license": "Apache-2.0",
+              "created_at": "2026-10-31T14:50:00Z"
+            },
+            "niche": "geral",
+            "demand_score": 26.45,
+            "squad_type": "micro_saas_dev",
+            "rationale": "45526 estrelas e 8993 forks em poucos dias indicam dor real; oportunidade de empacotar como micro-SaaS.",
+            "cemetery_status": "clear",
+            "cemetery_similarity": 0.0,
+            "discovered_at": "2026-11-29T15:09:37+00:00",
+            "raw_excerpt": "Craft Anything: understand how any software works, and craft your own."
+          },
+          {
+            "id": "opp_06e9dcd89a0d",
+            "source": "github_trending",
+            "title": "zortos293/Lichii: VERY experimental Nintendo Switch 2 emulator",
+            "url": "https://github.com/zortos293/Lichii",
+            "signal": {
+              "stars": 10420,
+              "forks": 1635,
+              "open_issues": 752,
+              "license": "GPL-3.0",
+              "created_at": "2026-10-31T14:17:26Z"
+            },
+            "niche": "geral",
+            "demand_score": 23.36,
+            "squad_type": "micro_saas_dev",
+            "rationale": "10420 estrelas e 1635 forks em poucos dias indicam dor real; oportunidade de empacotar como micro-SaaS.",
+            "cemetery_status": "clear",
+            "cemetery_similarity": 0.0,
+            "discovered_at": "2026-11-29T15:09:37+00:00",
+            "raw_excerpt": "VERY experimental Nintendo Switch 2 emulator"
+          },
+          {
+            "id": "opp_268d83ebbd52",
+            "source": "github_trending",
+            "title": "Minireel/HGhub: Plug-in media player",
+            "url": "https://github.com/Minireel/HGhub",
+            "signal": {
+              "stars": 12394,
+              "forks": 9332,
+              "open_issues": 9,
+              "license": "NOASSERTION",
+              "created_at": "2026-11-03T14:04:27Z"
+            },
+            "niche": "geral",
+            "demand_score": 22.15,
+            "squad_type": "micro_saas_dev",
+            "rationale": "12394 estrelas e 9332 forks em poucos dias indicam dor real; oportunidade de empacotar como micro-SaaS.",
+            "cemetery_status": "clear",
+            "cemetery_similarity": 0.0,
+            "discovered_at": "2026-11-29T15:09:37+00:00",
+            "raw_excerpt": "Plug-in media player"
+          },
+          {
+            "id": "opp_ff9227424a8d",
+            "source": "github_trending",
+            "title": "libracoder/kiri: A small, fast container runtime for macOS, Windows and Linux with free Ngrok alternative",
+            "url": "https://github.com/libracoder/kiri",
+            "signal": {
+              "stars": 14306,
+              "forks": 698,
+              "open_issues": 69,
+              "license": "Apache-2.0",
+              "created_at": "2026-11-02T16:11:30Z"
+            },
+            "niche": "inteligência artificial",
+            "demand_score": 21.6,
+            "squad_type": "micro_saas_dev",
+            "rationale": "14306 estrelas e 698 forks em poucos dias indicam dor real; oportunidade de empacotar como micro-SaaS.",
+            "cemetery_status": "clear",
+            "cemetery_similarity": 0.0,
+            "discovered_at": "2026-11-29T15:09:37+00:00",
+            "raw_excerpt": "A small, fast container runtime for macOS, Windows and Linux with free Ngrok alternative"
+          },
+          {
+            "id": "opp_2259c6d2f102",
+            "source": "github_trending",
+            "title": "deepseek-ai/dsh-superagent-prototype: Towards a More Autonomous Agent System",
+            "url": "https://github.com/deepseek-ai/dsh-superagent-prototype",
+            "signal": {
+              "stars": 24813,
+              "forks": 3138,
+              "open_issues": 0,
+              "license": "MIT",
+              "created_at": "2026-10-31T09:32:46Z"
+            },
+            "niche": "inteligência artificial",
+            "demand_score": 20.8,
+            "squad_type": "micro_saas_dev",
+            "rationale": "24813 estrelas e 3138 forks em poucos dias indicam dor real; oportunidade de empacotar como micro-SaaS.",
+            "cemetery_status": "clear",
+            "cemetery_similarity": 0.0,
+            "discovered_at": "2026-11-29T15:09:37+00:00",
+            "raw_excerpt": "Towards a More Autonomous Agent System"
+          },
+          {
+            "id": "opp_5864a7651388",
+            "source": "github_trending",
+            "title": "janestreet/agent_skills: Agent skills",
+            "url": "https://github.com/janestreet/agent_skills",
+            "signal": {
+              "stars": 12249,
+              "forks": 844,
+              "open_issues": 1,
+              "license": "MIT",
+              "created_at": "2026-11-03T16:50:21Z"
+            },
+            "niche": "geral",
+            "demand_score": 19.21,
+            "squad_type": "micro_saas_dev",
+            "rationale": "12249 estrelas e 844 forks em poucos dias indicam dor real; oportunidade de empacotar como micro-SaaS.",
+            "cemetery_status": "clear",
+            "cemetery_similarity": 0.0,
+            "discovered_at": "2026-11-29T15:09:37+00:00",
+            "raw_excerpt": "Agent skills"
+          }
+        ],
+        "viable": [
+          {
+            "id": "opp_fbbb55e6edef",
+            "source": "github_trending",
+            "title": "Marvisak/VIctory: An attempt at running GTA VI on PC",
+            "url": "https://github.com/Marvisak/VIctory",
+            "signal": {
+              "stars": 14298,
+              "forks": 2580,
+              "open_issues": 2430,
+              "license": "GPL-3.0",
+              "created_at": "2026-11-23T21:47:25Z"
+            },
+            "niche": "geral",
+            "demand_score": 100.0,
+            "squad_type": "micro_saas_dev",
+            "rationale": "14298 estrelas e 2580 forks em poucos dias indicam dor real; oportunidade de empacotar como micro-SaaS.",
+            "cemetery_status": "clear",
+            "cemetery_similarity": 0.0,
+            "discovered_at": "2026-11-29T15:09:37+00:00",
+            "raw_excerpt": "An attempt at running GTA VI on PC"
+          },
+          {
+            "id": "opp_6989a6bfebb3",
+            "source": "github_trending",
+            "title": "erkamyaman/rust-anything: Rewrite your app in Rust, piece by piece, checked against the original at every step. Works with TypeScript, JavaScript,",
+            "url": "https://github.com/erkamyaman/rust-anything",
+            "signal": {
+              "stars": 11411,
+              "forks": 945,
+              "open_issues": 38,
+              "license": "Apache-2.0",
+              "created_at": "2026-11-16T12:10:36Z"
+            },
+            "niche": "inteligência artificial",
+            "demand_score": 79.25,
+            "squad_type": "micro_saas_dev",
+            "rationale": "11411 estrelas e 945 forks em poucos dias indicam dor real; oportunidade de empacotar como micro-SaaS.",
+            "cemetery_status": "clear",
+            "cemetery_similarity": 0.0,
+            "discovered_at": "2026-11-29T15:09:37+00:00",
+            "raw_excerpt": "Rewrite your app in Rust, piece by piece, checked against the original at every step. Works with TypeScript, JavaScript, Python, Go, Ruby, Java, C, PHP, C#, Kotlin and PowerShell."
+          },
+          {
+            "id": "opp_6b594f7909ea",
+            "source": "github_trending",
+            "title": "storytold/craft-anything: Craft Anything: understand how any software works, and craft your own.",
+            "url": "https://github.com/storytold/craft-anything",
+            "signal": {
+              "stars": 45526,
+              "forks": 8993,
+              "open_issues": 435,
+              "license": "Apache-2.0",
+              "created_at": "2026-10-31T14:50:00Z"
+            },
+            "niche": "geral",
+            "demand_score": 26.45,
+            "squad_type": "micro_saas_dev",
+            "rationale": "45526 estrelas e 8993 forks em poucos dias indicam dor real; oportunidade de empacotar como micro-SaaS.",
+            "cemetery_status": "clear",
+            "cemetery_similarity": 0.0,
+            "discovered_at": "2026-11-29T15:09:37+00:00",
+            "raw_excerpt": "Craft Anything: understand how any software works, and craft your own."
+          },
+          {
+            "id": "opp_06e9dcd89a0d",
+            "source": "github_trending",
+            "title": "zortos293/Lichii: VERY experimental Nintendo Switch 2 emulator",
+            "url": "https://github.com/zortos293/Lichii",
+            "signal": {
+              "stars": 10420,
+              "forks": 1635,
+              "open_issues": 752,
+              "license": "GPL-3.0",
+              "created_at": "2026-10-31T14:17:26Z"
+            },
+            "niche": "geral",
+            "demand_score": 23.36,
+            "squad_type": "micro_saas_dev",
+            "rationale": "10420 estrelas e 1635 forks em poucos dias indicam dor real; oportunidade de empacotar como micro-SaaS.",
+            "cemetery_status": "clear",
+            "cemetery_similarity": 0.0,
+            "discovered_at": "2026-11-29T15:09:37+00:00",
+            "raw_excerpt": "VERY experimental Nintendo Switch 2 emulator"
+          },
+          {
+            "id": "opp_268d83ebbd52",
+            "source": "github_trending",
+            "title": "Minireel/HGhub: Plug-in media player",
+            "url": "https://github.com/Minireel/HGhub",
+            "signal": {
+              "stars": 12394,
+              "forks": 9332,
+              "open_issues": 9,
+              "license": "NOASSERTION",
+              "created_at": "2026-11-03T14:04:27Z"
+            },
+            "niche": "geral",
+            "demand_score": 22.15,
+            "squad_type": "micro_saas_dev",
+            "rationale": "12394 estrelas e 9332 forks em poucos dias indicam dor real; oportunidade de empacotar como micro-SaaS.",
+            "cemetery_status": "clear",
+            "cemetery_similarity": 0.0,
+            "discovered_at": "2026-11-29T15:09:37+00:00",
+            "raw_excerpt": "Plug-in media player"
+          },
+          {
+            "id": "opp_ff9227424a8d",
+            "source": "github_trending",
+            "title": "libracoder/kiri: A small, fast container runtime for macOS, Windows and Linux with free Ngrok alternative",
+            "url": "https://github.com/libracoder/kiri",
+            "signal": {
+              "stars": 14306,
+              "forks": 698,
+              "open_issues": 69,
+              "license": "Apache-2.0",
+              "created_at": "2026-11-02T16:11:30Z"
+            },
+            "niche": "inteligência artificial",
+            "demand_score": 21.6,
+            "squad_type": "micro_saas_dev",
+            "rationale": "14306 estrelas e 698 forks em poucos dias indicam dor real; oportunidade de empacotar como micro-SaaS.",
+            "cemetery_status": "clear",
+            "cemetery_similarity": 0.0,
+            "discovered_at": "2026-11-29T15:09:37+00:00",
+            "raw_excerpt": "A small, fast container runtime for macOS, Windows and Linux with free Ngrok alternative"
+          },
+          {
+            "id": "opp_2259c6d2f102",
+            "source": "github_trending",
+            "title": "deepseek-ai/dsh-superagent-prototype: Towards a More Autonomous Agent System",
+            "url": "https://github.com/deepseek-ai/dsh-superagent-prototype",
+            "signal": {
+              "stars": 24813,
+              "forks": 3138,
+              "open_issues": 0,
+              "license": "MIT",
+              "created_at": "2026-10-31T09:32:46Z"
+            },
+            "niche": "inteligência artificial",
+            "demand_score": 20.8,
+            "squad_type": "micro_saas_dev",
+            "rationale": "24813 estrelas e 3138 forks em poucos dias indicam dor real; oportunidade de empacotar como micro-SaaS.",
+            "cemetery_status": "clear",
+            "cemetery_similarity": 0.0,
+            "discovered_at": "2026-11-29T15:09:37+00:00",
+            "raw_excerpt": "Towards a More Autonomous Agent System"
+          },
+          {
+            "id": "opp_5864a7651388",
+            "source": "github_trending",
+            "title": "janestreet/agent_skills: Agent skills",
+            "url": "https://github.com/janestreet/agent_skills",
+            "signal": {
+              "stars": 12249,
+              "forks": 844,
+              "open_issues": 1,
+              "license": "MIT",
+              "created_at": "2026-11-03T16:50:21Z"
+            },
+            "niche": "geral",
+            "demand_score": 19.21,
+            "squad_type": "micro_saas_dev",
+            "rationale": "12249 estrelas e 844 forks em poucos dias indicam dor real; oportunidade de empacotar como micro-SaaS.",
+            "cemetery_status": "clear",
+            "cemetery_similarity": 0.0,
+            "discovered_at": "2026-11-29T15:09:37+00:00",
+            "raw_excerpt": "Agent skills"
+          }
+        ],
+        "sources_fetched": [
+          "github_trending"
+        ],
+        "sources_skipped": [
+          {
+            "source": "reddit_sideproject",
+            "reason": "sem resultados (rede, rate limit ou vazio)"
+          },
+          {
+            "source": "reddit_entrepreneur",
+            "reason": "sem resultados (rede, rate limit ou vazio)"
+          },
+          {
+            "source": "reddit_passiveincome",
+            "reason": "sem resultados (rede, rate limit ou vazio)"
+          },
+          {
+            "source": "gumroad",
+            "reason": "requer Crawl4AI/GPT-Researcher ou chave oficial (motores prontos: native)"
+          },
+          {
+            "source": "appsumo",
+            "reason": "requer Crawl4AI/GPT-Researcher ou chave oficial (motores prontos: native)"
+          },
+          {
+            "source": "youtube_trending",
+            "reason": "requer Crawl4AI/GPT-Researcher ou chave oficial (motores prontos: native)"
+          },
+          {
+            "source": "tiktok_creative",
+            "reason": "requer Crawl4AI/GPT-Researcher ou chave oficial (motores prontos: native)"
+          }
+        ],
+        "per_source": {
+          "github_trending": 8,
+          "reddit_sideproject": 0,
+          "reddit_entrepreneur": 0,
+          "reddit_passiveincome": 0
+        },
+        "total_found": 8,
+        "viable_count": 8,
+        "deep_research": [],
+        "research_engines": {
+          "crawl4ai": {
+            "installed": false,
+            "enabled": false,
+            "license": "apache-2.0",
+            "ready": false
+          },
+          "gpt_researcher": {
+            "installed": false,
+            "enabled": false,
+            "license": "apache-2.0",
+            "ready": false
+          },
+          "native": {
+            "installed": true,
+            "enabled": true,
+            "license": "own",
+            "ready": true
+          },
+          "active": "native"
+        },
+        "scanned_at": "2026-11-29T15:09:37+00:00"
+      },
+      "proposals": [
+        {
+          "opportunity_id": "opp_fbbb55e6edef",
+          "squad_type": "micro_saas_dev",
+          "niche": "geral",
+          "source": "github_trending",
+          "source_url": "https://github.com/Marvisak/VIctory",
+          "idea": "Smoke Test para compatibilidade de GTA VI no PC no nicho geral",
+          "hypothesis": "Validar a demanda pelo uso do PC para jogos como VI em mercado geral",
+          "cta": "Realize teste gratuito de GTA VI no PC no nicho geral",
+          "price_anchor_usd": 0.0,
+          "risks": [
+            "Desafios técnicos na execução do teste",
+            "Reação do mercado para o uso do PC",
+            "Incompatibilidade com plataformas móveis"
+          ],
+          "demand_score": 100.0,
+          "engine": "local_gguf",
+          "is_llm": true,
+          "note": "Proposta gerada pelo LLM."
+        },
+        {
+          "opportunity_id": "opp_6989a6bfebb3",
+          "squad_type": "micro_saas_dev",
+          "niche": "inteligência artificial",
+          "source": "github_trending",
+          "source_url": "https://github.com/erkamyaman/rust-anything",
+          "idea": "Validar integração de IA com linguagem de programação Rust e TypeScript na plataforma.",
+          "hypothesis": "Realizar testes de integração e performance com base no projeto GitHub.",
+          "cta": "Implementar testes de Smoke na plataforma de mercado.",
+          "price_anchor_usd": 0.0,
+          "risks": [
+            "Erros de integração com dependências não documentadas.",
+            "Perda de performance durante testes intensos.",
+            "Desafios com dados de treino não disponíveis."
+          ],
+          "demand_score": 79.25,
+          "engine": "local_gguf",
+          "is_llm": true,
+          "note": "Proposta gerada pelo LLM."
+        },
+        {
+          "opportunity_id": "opp_6b594f7909ea",
+          "squad_type": "micro_saas_dev",
+          "niche": "geral",
+          "source": "github_trending",
+          "source_url": "https://github.com/storytold/craft-anything",
+          "idea": "Empreendedorismo de Software: Desenvolver e Testar Empresas com Base em Entendimento do Software.",
+          "hypothesis": "Validate the Craft Anything Signal in 3 Days with No Cost.",
+          "cta": "Implement the Smoke Test for Craft Anything Signal.",
+          "price_anchor_usd": 0.0,
+          "risks": [
+            "Potential issues with implementation",
+            "Market response to the test",
+            "Technical challenges in execution"
+          ],
+          "demand_score": 26.45,
+          "engine": "local_gguf",
+          "is_llm": true,
+          "note": "Proposta gerada pelo LLM."
+        }
+      ],
+      "at": "2026-11-29T15:10:51+00:00"
     }
   ],
   "agents": {
@@ -2830,16 +3460,16 @@
           "by": "bootstrap"
         }
       ],
-      "calls": 3,
+      "calls": 4,
       "tokens": 0,
       "cost_usd": 0.0,
-      "successes": 3,
+      "successes": 4,
       "failures": 0,
       "judge_scores": [],
       "failure_reasons": [],
       "rewrites": 0,
       "created_at": "2026-11-28T09:09:52+00:00",
-      "updated_at": "2026-11-28T13:00:22+00:00",
+      "updated_at": "2026-11-29T15:12:24+00:00",
       "reviews": [
         {
           "agent_id": "scout_hunter",
@@ -2905,6 +3535,32 @@
           ],
           "new_prompt": null,
           "candidate_repositories": []
+        },
+        {
+          "agent_id": "scout_hunter",
+          "success_rate": 1.0,
+          "cost_per_success_usd": 0.0,
+          "avg_score": 0.0,
+          "attempts": 4,
+          "decision": "healthy",
+          "reasons": [
+            "dentro dos parâmetros"
+          ],
+          "new_prompt": null,
+          "candidate_repositories": []
+        },
+        {
+          "agent_id": "scout_hunter",
+          "success_rate": 1.0,
+          "cost_per_success_usd": 0.0,
+          "avg_score": 0.0,
+          "attempts": 4,
+          "decision": "healthy",
+          "reasons": [
+            "dentro dos parâmetros"
+          ],
+          "new_prompt": null,
+          "candidate_repositories": []
         }
       ],
       "last_review": "healthy"
@@ -2936,7 +3592,7 @@
       "failure_reasons": [],
       "rewrites": 0,
       "created_at": "2026-11-28T09:11:20+00:00",
-      "updated_at": "2026-11-28T13:00:22+00:00",
+      "updated_at": "2026-11-29T15:12:24+00:00",
       "reviews": [
         {
           "agent_id": "infoproducts_affiliate",
@@ -2989,6 +3645,32 @@
           ],
           "new_prompt": null,
           "candidate_repositories": []
+        },
+        {
+          "agent_id": "infoproducts_affiliate",
+          "success_rate": 1.0,
+          "cost_per_success_usd": 0.0,
+          "avg_score": 91.86,
+          "attempts": 4,
+          "decision": "healthy",
+          "reasons": [
+            "dentro dos parâmetros"
+          ],
+          "new_prompt": null,
+          "candidate_repositories": []
+        },
+        {
+          "agent_id": "infoproducts_affiliate",
+          "success_rate": 1.0,
+          "cost_per_success_usd": 0.0,
+          "avg_score": 91.86,
+          "attempts": 4,
+          "decision": "healthy",
+          "reasons": [
+            "dentro dos parâmetros"
+          ],
+          "new_prompt": null,
+          "candidate_repositories": []
         }
       ],
       "last_review": "healthy"
@@ -3021,7 +3703,7 @@
       "failure_reasons": [],
       "rewrites": 0,
       "created_at": "2026-11-28T11:12:37+00:00",
-      "updated_at": "2026-11-28T13:27:00+00:00",
+      "updated_at": "2026-11-29T15:12:24+00:00",
       "reviews": [
         {
           "agent_id": "video_factory",
@@ -3029,6 +3711,32 @@
           "cost_per_success_usd": 0.0,
           "avg_score": 88.0,
           "attempts": 1,
+          "decision": "healthy",
+          "reasons": [
+            "dentro dos parâmetros"
+          ],
+          "new_prompt": null,
+          "candidate_repositories": []
+        },
+        {
+          "agent_id": "video_factory",
+          "success_rate": 1.0,
+          "cost_per_success_usd": 0.0,
+          "avg_score": 89.57,
+          "attempts": 5,
+          "decision": "healthy",
+          "reasons": [
+            "dentro dos parâmetros"
+          ],
+          "new_prompt": null,
+          "candidate_repositories": []
+        },
+        {
+          "agent_id": "video_factory",
+          "success_rate": 1.0,
+          "cost_per_success_usd": 0.0,
+          "avg_score": 89.57,
+          "attempts": 5,
           "decision": "healthy",
           "reasons": [
             "dentro dos parâmetros"
@@ -3739,6 +4447,141 @@
       },
       "conversion_rate": 0.0,
       "days_remaining": 3.0
+    },
+    {
+      "id": "smk_14a862131093",
+      "idea": "Smoke Test para compatibilidade de GTA VI no PC no nicho geral",
+      "niche": "geral",
+      "squad_type": "micro_saas_dev",
+      "hypothesis": "Validar a demanda pelo uso do PC para jogos como VI em mercado geral",
+      "cta": "Realize teste gratuito de GTA VI no PC no nicho geral",
+      "price_anchor_usd": 0.0,
+      "status": "running",
+      "created_at": "2026-11-29T15:11:11+00:00",
+      "deadline_at": "2026-12-02T15:11:11+00:00",
+      "min_clicks": 25,
+      "min_conversion_rate": 0.04,
+      "clicks": 0,
+      "unique_clicks": 0,
+      "signups": 0,
+      "preorders": 0,
+      "revenue_usd": 0.0,
+      "sources": {
+        "github_trending": 0
+      },
+      "posts": [
+        "P0 · Gancho: Ninguém fala disto em geral: smoke Test para compatibilidade de GTA VI no PC no nicho geral. Realize teste gratuito de GTA VI no PC no nicho geral (link na bio).",
+        "P1 · Prova: O que já testámos sobre smoke Test para compatibilidade de GTA VI no PC no nicho geral. 3 lições em 30 segundos. Comenta 'QUERO' se quiseres o acesso antecipado.",
+        "P2 · Oferta: Estamos a construir smoke Test para compatibilidade de GTA VI no PC no nicho geral. Lista VIP com preço de fundador. Realize teste gratuito de GTA VI no PC no nicho geral."
+      ],
+      "page_path": "/home/user/Holding-Aut-noma-auto-evolutiva/vault_data/smoke_tests/smk_14a862131093/index.html",
+      "public_url": "https://automaton-holding.github.io/smoke/smk_14a862131093/",
+      "cemetery_check": {
+        "allowed": true,
+        "matches": [],
+        "threshold": 0.4,
+        "checked_at": "2026-11-29T15:10:51+00:00",
+        "corpus_size": 0
+      },
+      "decided_at": null,
+      "decision_reason": "",
+      "metadata": {
+        "copy_engine": "local_gguf",
+        "campaign_source": "github_trending",
+        "is_llm_copy": true
+      },
+      "conversion_rate": 0.0,
+      "days_remaining": 3.0
+    },
+    {
+      "id": "smk_b8103d86ada4",
+      "idea": "Validar integração de IA com linguagem de programação Rust e TypeScript na plataforma.",
+      "niche": "inteligência artificial",
+      "squad_type": "micro_saas_dev",
+      "hypothesis": "Realizar testes de integração e performance com base no projeto GitHub.",
+      "cta": "Implementar testes de Smoke na plataforma de mercado.",
+      "price_anchor_usd": 0.0,
+      "status": "running",
+      "created_at": "2026-11-29T15:11:59+00:00",
+      "deadline_at": "2026-12-02T15:11:59+00:00",
+      "min_clicks": 25,
+      "min_conversion_rate": 0.04,
+      "clicks": 0,
+      "unique_clicks": 0,
+      "signups": 0,
+      "preorders": 0,
+      "revenue_usd": 0.0,
+      "sources": {
+        "github_trending": 0
+      },
+      "posts": [
+        "P0 · Gancho: Ninguém fala disto em inteligência artificial: validar integração de IA com linguagem de programação Rust e TypeScript na plataforma.. Implementar testes de Smoke na plataforma de mercado. (link na bio).",
+        "P1 · Prova: O que já testámos sobre validar integração de IA com linguagem de programação Rust e TypeScript na plataforma.. 3 lições em 30 segundos. Comenta 'QUERO' se quiseres o acesso antecipado.",
+        "P2 · Oferta: Estamos a construir validar integração de IA com linguagem de programação Rust e TypeScript na plataforma.. Lista VIP com preço de fundador. Implementar testes de Smoke na plataforma de mercado.."
+      ],
+      "page_path": "/home/user/Holding-Aut-noma-auto-evolutiva/vault_data/smoke_tests/smk_b8103d86ada4/index.html",
+      "public_url": "https://automaton-holding.github.io/smoke/smk_b8103d86ada4/",
+      "cemetery_check": {
+        "allowed": true,
+        "matches": [],
+        "threshold": 0.4,
+        "checked_at": "2026-11-29T15:11:11+00:00",
+        "corpus_size": 0
+      },
+      "decided_at": null,
+      "decision_reason": "",
+      "metadata": {
+        "copy_engine": "template",
+        "campaign_source": "github_trending",
+        "is_llm_copy": false
+      },
+      "conversion_rate": 0.0,
+      "days_remaining": 3.0
+    },
+    {
+      "id": "smk_31ac17e81e34",
+      "idea": "Empreendedorismo de Software: Desenvolver e Testar Empresas com Base em Entendimento do Software.",
+      "niche": "geral",
+      "squad_type": "micro_saas_dev",
+      "hypothesis": "Validate the Craft Anything Signal in 3 Days with No Cost.",
+      "cta": "Implement the Smoke Test for Craft Anything Signal.",
+      "price_anchor_usd": 0.0,
+      "status": "running",
+      "created_at": "2026-11-29T15:12:21+00:00",
+      "deadline_at": "2026-12-02T15:12:21+00:00",
+      "min_clicks": 25,
+      "min_conversion_rate": 0.04,
+      "clicks": 0,
+      "unique_clicks": 0,
+      "signups": 0,
+      "preorders": 0,
+      "revenue_usd": 0.0,
+      "sources": {
+        "github_trending": 0
+      },
+      "posts": [
+        "P0 · Gancho: Ninguém fala disto em geral: empreendedorismo de Software: Desenvolver e Testar Empresas com Base em Entendimento do Software.. Implement the Smoke Test for Craft Anything Signal. (link na bio).",
+        "P1 · Prova: O que já testámos sobre empreendedorismo de Software: Desenvolver e Testar Empresas com Base em Entendimento do Software.. 3 lições em 30 segundos. Comenta 'QUERO' se quiseres o acesso antecipado.",
+        "P2 · Oferta: Estamos a construir empreendedorismo de Software: Desenvolver e Testar Empresas com Base em Entendimento do Software.. Lista VIP com preço de fundador. Implement the Smoke Test for Craft Anything Signal.."
+      ],
+      "page_path": "/home/user/Holding-Aut-noma-auto-evolutiva/vault_data/smoke_tests/smk_31ac17e81e34/index.html",
+      "public_url": "https://automaton-holding.github.io/smoke/smk_31ac17e81e34/",
+      "cemetery_check": {
+        "allowed": true,
+        "matches": [],
+        "threshold": 0.4,
+        "checked_at": "2026-11-29T15:11:59+00:00",
+        "corpus_size": 0
+      },
+      "decided_at": null,
+      "decision_reason": "",
+      "metadata": {
+        "copy_engine": "local_gguf",
+        "campaign_source": "github_trending",
+        "is_llm_copy": true
+      },
+      "conversion_rate": 0.0,
+      "days_remaining": 3.0
     }
   ],
   "cycles": [
@@ -4286,6 +5129,204 @@
       "approvals_created": [],
       "errors": [],
       "summary": "Ciclo cyc_20261128T125648 · 3 smoke test(s) novo(s) · 1 produção(ões) · 0 ordem(ns) de abate para aprovação · 2 aprovação(ões) pendente(s) ($12.00)"
+    },
+    {
+      "cycle_id": "cyc_20261129T150937",
+      "status": "completed",
+      "started_at": "2026-11-29T15:09:37+00:00",
+      "finished_at": "2026-11-29T15:12:21+00:00",
+      "duration_seconds": 164.63,
+      "steps": [
+        {
+          "step": "hygiene",
+          "status": "ok",
+          "detail": {
+            "approvals_expired": 0,
+            "smoke_tests_decided": 0
+          }
+        },
+        {
+          "step": "scout",
+          "status": "completed",
+          "detail": {
+            "found": 8,
+            "viable": 8,
+            "sources_skipped": [
+              {
+                "source": "reddit_sideproject",
+                "reason": "sem resultados (rede, rate limit ou vazio)"
+              },
+              {
+                "source": "reddit_entrepreneur",
+                "reason": "sem resultados (rede, rate limit ou vazio)"
+              },
+              {
+                "source": "reddit_passiveincome",
+                "reason": "sem resultados (rede, rate limit ou vazio)"
+              },
+              {
+                "source": "gumroad",
+                "reason": "requer Crawl4AI/GPT-Researcher ou chave oficial (motores prontos: native)"
+              },
+              {
+                "source": "appsumo",
+                "reason": "requer Crawl4AI/GPT-Researcher ou chave oficial (motores prontos: native)"
+              },
+              {
+                "source": "youtube_trending",
+                "reason": "requer Crawl4AI/GPT-Researcher ou chave oficial (motores prontos: native)"
+              },
+              {
+                "source": "tiktok_creative",
+                "reason": "requer Crawl4AI/GPT-Researcher ou chave oficial (motores prontos: native)"
+              }
+            ]
+          }
+        },
+        {
+          "step": "validation",
+          "status": "ok",
+          "detail": {
+            "created": 3,
+            "tests": [
+              {
+                "id": "smk_14a862131093",
+                "idea": "Smoke Test para compatibilidade de GTA VI no PC no nicho geral"
+              },
+              {
+                "id": "smk_b8103d86ada4",
+                "idea": "Validar integração de IA com linguagem de programação Rust e TypeScrip"
+              },
+              {
+                "id": "smk_31ac17e81e34",
+                "idea": "Empreendedorismo de Software: Desenvolver e Testar Empresas com Base e"
+              }
+            ]
+          }
+        },
+        {
+          "step": "production",
+          "status": "skipped",
+          "detail": {
+            "count": 0,
+            "items": []
+          }
+        },
+        {
+          "step": "accounting",
+          "status": "ok",
+          "detail": {
+            "evaluated": 7,
+            "kill_orders": 0,
+            "watched": []
+          }
+        },
+        {
+          "step": "hr",
+          "status": "ok",
+          "detail": {
+            "agents_reviewed": 7,
+            "actions_needed": []
+          }
+        },
+        {
+          "step": "legal",
+          "status": "ok",
+          "detail": {
+            "passed": true,
+            "critical": []
+          }
+        },
+        {
+          "step": "treasury",
+          "status": "ok",
+          "detail": {
+            "phase": 1,
+            "phase_changed": false,
+            "monthly_revenue_usd": 0.0,
+            "audit_balanced": true
+          }
+        }
+      ],
+      "approvals_created": [],
+      "errors": [],
+      "summary": "Ciclo cyc_20261129T150937 · 3 smoke test(s) novo(s) · 0 produção(ões) · 0 ordem(ns) de abate para aprovação · 5 aprovação(ões) pendente(s) ($18.00)"
+    },
+    {
+      "cycle_id": "cyc_20261129T151224",
+      "status": "completed",
+      "started_at": "2026-11-29T15:12:24+00:00",
+      "finished_at": "2026-11-29T15:12:24+00:00",
+      "duration_seconds": 0.41,
+      "steps": [
+        {
+          "step": "hygiene",
+          "status": "ok",
+          "detail": {
+            "approvals_expired": 0,
+            "smoke_tests_decided": 0
+          }
+        },
+        {
+          "step": "scout",
+          "status": "skipped",
+          "detail": "intervalo mínimo não atingido"
+        },
+        {
+          "step": "validation",
+          "status": "skipped",
+          "detail": {
+            "created": 0,
+            "tests": []
+          }
+        },
+        {
+          "step": "production",
+          "status": "skipped",
+          "detail": {
+            "count": 0,
+            "items": []
+          }
+        },
+        {
+          "step": "accounting",
+          "status": "ok",
+          "detail": {
+            "evaluated": 7,
+            "kill_orders": 0,
+            "watched": []
+          }
+        },
+        {
+          "step": "hr",
+          "status": "ok",
+          "detail": {
+            "agents_reviewed": 7,
+            "actions_needed": []
+          }
+        },
+        {
+          "step": "legal",
+          "status": "ok",
+          "detail": {
+            "passed": true,
+            "critical": []
+          }
+        },
+        {
+          "step": "treasury",
+          "status": "ok",
+          "detail": {
+            "phase": 1,
+            "phase_changed": false,
+            "monthly_revenue_usd": 0.0,
+            "audit_balanced": true
+          }
+        }
+      ],
+      "approvals_created": [],
+      "errors": [],
+      "summary": "Ciclo cyc_20261129T151224 · 0 smoke test(s) novo(s) · 0 produção(ões) · 0 ordem(ns) de abate para aprovação · 5 aprovação(ões) pendente(s) ($18.00)"
     }
   ],
   "eval_history": [
