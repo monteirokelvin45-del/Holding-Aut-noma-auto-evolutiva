@@ -30,6 +30,7 @@ from ..core.vault_store import SQUAD_METRICS, vault
 from ..governance.accountant_auditor import accountant
 from ..validation.demand_validator import demand_validator
 from ..validation.eval_judge import eval_judge
+from .unicidade import encontrar_duplicado
 
 log = get_logger("squads.base")
 
@@ -82,12 +83,46 @@ class BaseSquad(abc.ABC):
         kill_switch.ensure_operational(f"{self.squad_name}: {action}")
 
     def ensure_not_repeated(
-        self, idea: str, niche: str = "", tags: Optional[List[str]] = None
+        self,
+        idea: str,
+        niche: str = "",
+        tags: Optional[List[str]] = None,
+        *,
+        ignorar_id: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Portão 1: a ideia não pode constar no cemitério de negócios."""
-        return shared_memory.check_against_cemetery(
+        """Portão 1: a ideia não pode repetir o que já falhou **nem o que já vive**.
+
+        A segunda metade faltava. O nome do método prometia «não repetir» e
+        só verificava o cemitério — o Presidente acabou com sete unidades na
+        app, três delas a mesma ideia escrita de formas diferentes.
+
+        Ordem: cemitério primeiro (uma ideia morta é bloqueio total), depois
+        o portfólio vivo (duplicado).
+        """
+        cemiterio = shared_memory.check_against_cemetery(
             idea=idea, niche=niche, tags=tags
         )
+        duplicado = encontrar_duplicado(idea, niche, ignorar_id=ignorar_id)
+        if duplicado:
+            unidade = duplicado["unidade"]
+            raise ValidationBlocked(
+                "Já existe uma unidade activa suficientemente parecida. "
+                "Produzir outra seria canibalizar o mesmo público.",
+                details={
+                    "similaridade": duplicado["similaridade"],
+                    "limiar": duplicado["limiar"],
+                    "unidade_existente": {
+                        "id": unidade.get("id"),
+                        "nome": unidade.get("name"),
+                        "nicho": unidade.get("niche"),
+                    },
+                    "sugestao": (
+                        "Muda o ângulo, o público ou o formato — não só as "
+                        "palavras do título."
+                    ),
+                },
+            )
+        return cemiterio
 
     def ensure_demand(self, smoke_test_id: Optional[str]) -> Optional[Dict[str, Any]]:
         """Portão 2: smoke test aprovado antes de produzir."""
