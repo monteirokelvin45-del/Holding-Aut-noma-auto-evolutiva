@@ -10,6 +10,7 @@ import com.automaton.holding.data.PayPalStatus
 import com.automaton.holding.data.AiCatalog
 import com.automaton.holding.data.ApiService
 import com.automaton.holding.data.EndpointRules
+import com.automaton.holding.data.EndpointDiscovery
 import com.automaton.holding.data.EndpointSettings
 import com.automaton.holding.data.ApprovalItem
 import com.automaton.holding.data.GovernanceResponse
