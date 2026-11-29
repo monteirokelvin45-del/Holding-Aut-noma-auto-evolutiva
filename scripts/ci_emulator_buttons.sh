@@ -228,15 +228,25 @@ teclado_aberto() {
 
 fechar_teclado() {  # devolve 0 se o teclado ficou fechado
   local i=0
-  while [ "$i" -lt 3 ]; do
+  while [ "$i" -lt 2 ]; do
     teclado_aberto || return 0
-    # Tocar longe do campo (cabeçalho da app, longe dos botões)
-    adb shell input swipe 540 300 540 300 120
+    # UM BACK. Aprendido em três runs:
+    #   * ESC (111) não faz nada a este teclado;
+    #   * tocar fora do campo (540,300) também não tira o foco no Compose;
+    #   * BACK *fecha* o teclado — e o BACK *seguinte* deita a app fora.
+    # Por isso: um de cada vez, sempre a verificar.
+    adb shell input keyevent 4 >/dev/null 2>&1
     sleep 2
     i=$((i + 1))
   done
   teclado_aberto && return 1
   return 0
+}
+
+# O saque chega ao backend? É a prova real, mais forte do que o cartão no
+# ecrã: se não há POST /payout no servidor, o toque nunca chegou ao botão.
+houve_pedido_payout() {
+  grep -q "POST /treasury/payouts" "${BACKEND_LOG:-/tmp/backend.log}" 2>/dev/null
 }
 
 # A app ainda está à frente? Sem isto, um BACK a mais deixa o resto do teste
@@ -450,11 +460,22 @@ if tocar "Tesouro" "aba Tesouro"; then
         nok "«Pedir saque» fora do ecrã depois de fechar o teclado"
         ecra "B6_sem_botao"
       elif tocar "Pedir saque (requer aprovação)" "pedir saque com valor"; then
-        if esperar "Ir para Aprovações" 10; then
-          ok "saque pedido: o APK criou uma aprovação (cartão «Ir para Aprovações»)"
+        # Duas provas independentes: o cartão no ecrã e o POST no servidor.
+        # O log do backend é o mais forte — não depende de o Compose ter
+        # redesenhado. No run 46270491629 o cartão faltou E o servidor não
+        # viu nada, o que provou que o toque nunca chegou ao botão.
+        cartao=0
+        esperar "Ir para Aprovações" 10 && cartao=1
+        sleep 2   # dar tempo ao POST
+        if houve_pedido_payout; then
+          ok "saque pedido e recebido pelo backend (POST /treasury/payouts)"
           ecra "B6b_saque_criado"
+        elif [ "$cartao" = "1" ]; then
+          nok "cartão apareceu mas o backend não registou POST /treasury/payouts"
+          ecra "B6b_cartao_sem_post"
         else
-          nok "premi «Pedir saque» com valor mas não apareceu o cartão da aprovação"
+          nok "toque não chegou ao botão: sem cartão e sem POST /treasury/payouts"
+          ecra "B6b_falha_saque"
         fi
       fi
     fi
