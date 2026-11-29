@@ -214,6 +214,51 @@ rolar_ate() {  # $1 = texto, $2 = tentativas
 
 tem_texto_no_ecra() { textos | grep -qiF -- "$1"; }
 
+# --------------------------------------------------------------- teclado
+# O teclado do AOSP deste emulador NÃO fecha com ESC (111) e NÃO fecha com
+# um BACK — verificado no run 46270491629: dois BACK deitaram a app fora e
+# fizeram-nos aterrar no launcher, com os passos 6 a 9 a falhar em cascata.
+#
+# Por isso: detectar o teclado no dump e, se estiver aberto, tocar fora do
+# campo (na zona do cabeçalho) — que o Compose trata como perda de foco.
+teclado_aberto() {
+  dump
+  grep -qiE 'inputmethod|keyboard' /tmp/ui_botoes.xml 2>/dev/null
+}
+
+fechar_teclado() {  # devolve 0 se o teclado ficou fechado
+  local i=0
+  while [ "$i" -lt 3 ]; do
+    teclado_aberto || return 0
+    # Tocar longe do campo (cabeçalho da app, longe dos botões)
+    adb shell input swipe 540 300 540 300 120
+    sleep 2
+    i=$((i + 1))
+  done
+  teclado_aberto && return 1
+  return 0
+}
+
+# A app ainda está à frente? Sem isto, um BACK a mais deixa o resto do teste
+# a tocar no launcher — e a falha aparece longe da causa.
+app_a_frente() {
+  dump
+  grep -q 'package="com.automaton.holding' /tmp/ui_botoes.xml 2>/dev/null
+}
+
+garantir_app() {  # devolve 0 se a app está à frente
+  if app_a_frente; then
+    return 0
+  fi
+  registar "  (app não está à frente; a relançar)"
+  adb shell am start -W -n "$ACTIVIDADE" >/dev/null 2>&1
+  sleep 4
+  # O diálogo de ligação pode voltar a aparecer ao relançar.
+  adb shell input keyevent 4 >/dev/null 2>&1
+  sleep 1
+  app_a_frente
+}
+
 ecra() { adb exec-out screencap -p > "$SAIDA/$1.png"; }
 
 tocar() {  # $1 = texto, $2 = descrição
@@ -349,6 +394,9 @@ fi
 
 # ------------------------------------------------- 5. «Pedir saque» no Tesouro
 registar "--- 5. diálogo de saque (Tesouro)"
+if ! garantir_app; then
+  nok "app não está à frente e não consegui relançar"
+fi
 if tocar "Tesouro" "aba Tesouro"; then
   sleep 2
   # O botao vive no fundo de um ecra com scroll. Na primeira execucao este
@@ -382,18 +430,25 @@ if tocar "Tesouro" "aba Tesouro"; then
       # O teclado empurra o layout e o botao sai do ecra. Rolar de novo antes
       # de premir — foi esta a causa da falha anterior: «nao encontrei
       # «Pedir saque» no ecra» logo depois de escrever o valor.
-      # Fechar o teclado e CONFIRMAR que fechou. Um keyevent as cegas nao
-      # chega: no run 46269747869 o teclado continuou aberto, o botao ficou
-      # tapado, e o toque foi para uma tecla. Dois BACK, e depois verifica-se
-      # que o botao voltou a estar no ecra antes de premir.
-      adb shell input keyevent 4 >/dev/null 2>&1
-      sleep 1
-      adb shell input keyevent 4 >/dev/null 2>&1
-      sleep 1
-      rolar_ate "Pedir saque (requer aprovação)" 3 || true
-      if ! tem_texto_no_ecra "Pedir saque (requer aprovação)"; then
-        nok "teclado nao fechou: «Pedir saque» continua fora do ecra"
+      # Fechar o teclado e CONFIRMAR que fechou.
+      #
+      # Dois caminhos falharam antes deste:
+      #   * 1 BACK/ESC às cegas — o teclado continuou aberto e o toque caiu
+      #     numa tecla (run 46269747869);
+      #   * 2 BACK — deitou a app fora e aterrou no launcher, com os passos
+      #     6 a 9 a falhar em cascata (run 46270491629).
+      # Agora detecta-se o teclado no dump e toca-se fora do campo.
+      if fechar_teclado; then
+        rolar_ate "Pedir saque (requer aprovação)" 3 || true
+      else
+        nok "não consegui fechar o teclado (3 tentativas a tocar fora do campo)"
         ecra "B6_teclado_aberto"
+      fi
+      if ! garantir_app; then
+        nok "app deixou de estar à frente antes de pedir o saque"
+      elif ! tem_texto_no_ecra "Pedir saque (requer aprovação)"; then
+        nok "«Pedir saque» fora do ecrã depois de fechar o teclado"
+        ecra "B6_sem_botao"
       elif tocar "Pedir saque (requer aprovação)" "pedir saque com valor"; then
         if esperar "Ir para Aprovações" 10; then
           ok "saque pedido: o APK criou uma aprovação (cartão «Ir para Aprovações»)"
@@ -411,6 +466,7 @@ fi
 
 # --------------------------------------- 6 e 7. Aprovar / Cancelar (diálogo)
 registar "--- 6. diálogo de aprovação"
+garantir_app || nok "app não está à frente no passo 6"
 if [ "$COFRE_REAL" = "1" ]; then
   registar "  (cofre real: não se decide nada; só se verifica que o botão existe)"
   if tocar "Aprovar" "aba Aprovar"; then
@@ -453,6 +509,7 @@ else
 fi
 
 # ------------------------------------------- 8. configuração de endpoint
+garantir_app || nok "app não está à frente no passo 8"
 registar "--- 8. diálogo «Ligar ao backend»"
 dump
 XY_WIFI=$(python3 - <<'PY'
@@ -495,6 +552,7 @@ fi
 # cartão do saque por cima. Por isso se sobe até ao topo antes de concluir
 # que o cartão não existe: na primeira execução o teste falhou por causa da
 # posição do scroll, não por o cartão faltar.
+garantir_app || nok "app não está à frente no passo 9"
 registar "--- 9. cartão PayPal no Tesouro"
 if tocar "Tesouro" "aba Tesouro (paypal)"; then
   sleep 2
