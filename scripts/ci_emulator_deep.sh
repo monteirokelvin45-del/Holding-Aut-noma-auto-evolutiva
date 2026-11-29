@@ -78,37 +78,60 @@ for m in re.finditer(r'(?:text|content-desc)="([^"]+)"', bruto):
 PY
 }
 
-tocar_aba() {  # $1 = etiqueta
-  dump_ui "deep" || return 1
+# Reutiliza o resolver do smoke, que acerta nas abas.
+#
+# A versão anterior dizia «não encontrei o botão» para as cinco abas — onze
+# falhas no run 46292253033 — enquanto o smoke, no MESMO run, as abria
+# todas. O erro era meu: comparava texto por substring em content-desc em
+# vez do texto exacto do item. Duplicar lógica que já funciona é a forma
+# mais rápida de ficar com duas verdades.
+tocar_aba() {  # $1 = etiqueta exacta
+  local alvo="$1"
+  adb shell uiautomator dump /sdcard/nav.xml >/dev/null 2>&1
+  adb pull /sdcard/nav.xml /tmp/nav.xml >/dev/null 2>&1
+  [ -s /tmp/nav.xml ] || return 1
   local xy
-  xy=$(python3 - "$1" <<'PY'
+  xy=$(python3 scripts/tocar_botao.py /tmp/nav.xml "$alvo" 2>/dev/null)
+  if [ -z "$xy" ]; then
+    xy=$(python3 - "$alvo" <<'PY'
 import re, sys
+from xml.etree import ElementTree as ET
 alvo = sys.argv[1]
-bruto = open("/tmp/deep.xml", encoding="utf-8", errors="ignore").read()
-# Nós clicáveis cujo texto ou content-desc contém a etiqueta.
-melhor = None
-for m in re.finditer(r'<node[^>]*/?>', bruto):
-    no = m.group(0)
-    if 'clickable="true"' not in no:
-        continue
-    textos = re.findall(r'(?:text|content-desc)="([^"]*)"', no)
-    if not any(alvo.lower() in t.lower() for t in textos):
-        continue
-    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', no)
-    if not b:
-        continue
-    x1, y1, x2, y2 = map(int, b.groups())
-    area = (x2 - x1) * (y2 - y1)
-    if melhor is None or area < melhor[0]:
-        melhor = (area, (x1 + x2) // 2, (y1 + y2) // 2)
-if melhor:
-    print(melhor[1], melhor[2])
+try:
+    raiz = ET.parse("/tmp/nav.xml").getroot()
+except Exception:
+    sys.exit(0)
+
+def caixa(no):
+    m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", no.get("bounds", ""))
+    return tuple(map(int, m.groups())) if m else None
+
+def centro(b):
+    return (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
+
+def tem_texto(no):
+    if (no.get("text") or "").strip() == alvo:
+        return True
+    return any((d.get("text") or "").strip() == alvo for d in no.iter())
+
+clicaveis = [n for n in raiz.iter()
+             if n.get("clickable") == "true" and caixa(n) and tem_texto(n)]
+if clicaveis:
+    menor = min(clicaveis,
+                key=lambda n: (caixa(n)[2]-caixa(n)[0]) * (caixa(n)[3]-caixa(n)[1]))
+    print(*centro(caixa(menor)))
+    sys.exit(0)
+for no in raiz.iter():
+    if (no.get("text") or "").strip() == alvo and caixa(no):
+        print(*centro(caixa(no)))
+        break
 PY
 )
+  fi
   [ -n "$xy" ] || return 1
   # shellcheck disable=SC2086
   adb shell input tap $xy >/dev/null 2>&1
-  sleep 1.5
+  sleep 2
   return 0
 }
 

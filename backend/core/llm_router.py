@@ -580,6 +580,9 @@ class LLMRouter:
             )
             result["providers"][name] = {
                 "configured": spec.configured,
+                # Um provider de verdade (GGUF, Ollama, API) é um modelo.
+                # Só o stub heurístico tem is_model False.
+                "is_model": True,
                 "model": spec.model,
                 "limits": {
                     "rpm": spec.rpm_limit,
@@ -594,8 +597,25 @@ class LLMRouter:
                     else (reason if spec.configured else _motivo_indisponivel(name))
                 ),
             }
+        # O `local` é o stub heurístico: NÃO é um modelo de linguagem. Dizer
+        # «available: True» sem qualificar foi o que fez o ecrã do APK
+        # mostrar «MOTOR DE IA · ONLINE» num servidor sem GGUF, respondendo
+        # com um eco da pergunta. `is_model: False` é o campo que permite a
+        # qualquer cliente distinguir raciocínio de reorganização de palavras.
+        # Resumo explícito, para o cliente não ter de interpretar a lista.
+        # `tem_modelo` é a única pergunta que o utilizador faz na prática:
+        # «isto pensa, ou está só a repetir-me?»
+        modelos = [
+            n for n, d in result["providers"].items()
+            if d.get("is_model") and d.get("available")
+        ]
+        result["tem_modelo"] = bool(modelos)
+        result["modelos_disponiveis"] = modelos
+        result["motor_real"] = modelos[0] if modelos else "heuristic-v1 (stub)"
+
         result["providers"]["local"] = {
             "configured": True,
+            "is_model": False,
             "model": "heuristic-v1",
             "limits": {"rpm": 0, "rpd": 0, "tpd": 0},
             "usage": self.limiter.usage("local"),

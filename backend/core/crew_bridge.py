@@ -419,15 +419,22 @@ class CrewBridge:
         return True
 
     def availability(self) -> Dict[str, Any]:
+        estado = llm_router.status()
+        disponiveis = [
+            name for name, data in estado["providers"].items() if data["available"]
+        ]
         return {
             "crewai_installed": self.crewai_available(),
-            "native_engine": "llm_router+heuristic",
+            "native_engine": (
+                "llm_router" if estado.get("tem_modelo") else "llm_router+heuristic"
+            ),
             "mode": "crewai" if self.crewai_available() else "nativo",
-            "providers": [
-                name
-                for name, data in llm_router.status()["providers"].items()
-                if data["available"]
-            ],
+            "providers": disponiveis,
+            # A distinção que faltava: «tenho providers» não é «tenho um
+            # modelo». Sem isto o APK mostrava ONLINE com o stub.
+            "tem_modelo": bool(estado.get("tem_modelo")),
+            "motor_real": estado.get("motor_real", ""),
+            "modelos_disponiveis": estado.get("modelos_disponiveis", []),
         }
 
     # ------------------------------------------------------------- LLM wrapper

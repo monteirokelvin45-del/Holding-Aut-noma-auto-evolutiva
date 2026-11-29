@@ -394,7 +394,24 @@ data class BridgeInfo(
     @SerialName("crewai_installed") val crewaiInstalled: Boolean = false,
     @SerialName("native_engine") val nativeEngine: String = "",
     val providers: List<String> = emptyList(),
-)
+    /**
+     * Falso quando o único «provider» é o stub heurístico.
+     *
+     * O backend só passou a enviar isto depois de se descobrir que o ecrã
+     * mostrava «MOTOR DE IA · ONLINE» num servidor sem GGUF, onde a
+     * «resposta» era a pergunta reorganizada. Valor por omissão `false`:
+     * na dúvida, não afirmar que há um modelo.
+     */
+    @SerialName("tem_modelo") val temModelo: Boolean = false,
+    @SerialName("motor_real") val motorReal: String = "",
+    @SerialName("modelos_disponiveis") val modelosDisponiveis: List<String> = emptyList(),
+) {
+    /**
+     * «ONLINE» só se houver mesmo um modelo. Um stub que responde não é
+     * uma IA online — é uma calculadora a falar.
+     */
+    val iaReal: Boolean get() = temModelo && modelosDisponiveis.isNotEmpty()
+}
 
 /**
  * Um agente declarado em `agents.yaml`, tal como `/agents` o devolve.

@@ -228,21 +228,43 @@ fun GovernanceScreen(
         GovernanceCard(
             icon = Icons.Filled.Groups,
             title = "Motor de IA",
-            accent = if (ai?.bridge?.providers?.isNotEmpty() == true) HoldingsColors.Success
-            else HoldingsColors.Warning,
+            accent = when {
+                ai?.bridge?.iaReal == true -> HoldingsColors.Success
+                (ai?.bridge?.providers?.isNotEmpty() == true) -> HoldingsColors.Danger
+                else -> HoldingsColors.Warning
+            },
         ) {
             val providers = ai?.bridge?.providers ?: emptyList()
-            val online = providers.isNotEmpty()
+            // ANTES: `online = providers.isNotEmpty()`. Num servidor sem o
+            // GGUF a lista traz ["local"] — o stub heurístico — e o ecrã
+            // dizia «MOTOR DE IA · ONLINE · zero chave, zero custo» com a
+            // «resposta» a ser a pergunta reorganizada. Quem lê aquilo
+            // conclui que há uma IA a responder. Não há.
+            val iaReal = ai?.bridge?.iaReal == true
+            val temStub = providers.isNotEmpty() && !iaReal
+            val estadoTexto = when {
+                iaReal -> "ONLINE"
+                temStub -> "SEM MODELO"
+                else -> "LOCAL"
+            }
+            val estadoCor = when {
+                iaReal -> HoldingsColors.Success
+                temStub -> HoldingsColors.Danger
+                else -> HoldingsColors.Warning
+            }
             Row(modifier = Modifier.fillMaxWidth()) {
                 StatBlock(
                     label = "Estado",
-                    value = if (online) "ONLINE" else "LOCAL",
-                    accent = if (online) HoldingsColors.Success else HoldingsColors.Warning,
+                    value = estadoTexto,
+                    accent = estadoCor,
                     modifier = Modifier.weight(1f),
                 )
                 StatBlock(
                     label = "Motor",
-                    value = (ai?.bridge?.mode ?: "nativo").uppercase(),
+                    value = (
+                        ai?.bridge?.motorReal?.takeIf { it.isNotBlank() }
+                            ?: (ai?.bridge?.mode ?: "nativo")
+                    ).uppercase().take(16),
                     modifier = Modifier.weight(1f),
                 )
                 StatBlock(
@@ -282,10 +304,22 @@ fun GovernanceScreen(
                 title = "AGENTES DE IA (" + agentes.size.toString() + ")",
                 accent = HoldingsColors.Accent,
             ) {
+                // «zero chave, zero custo» é verdade tanto com o Qwen3
+                // local como com o stub. Mas um utilizador lê «agentes de
+                // IA a correr» e conclui que há raciocínio. Quando o motor
+                // é o heurístico, isso tem de ser dito aqui — não escondido
+                // atrás de uma frase simpática.
                 Text(
-                    "Todos correm no motor local: zero chave, zero custo.",
+                    if (ai?.bridge?.iaReal == true) {
+                        "Todos correm no motor local (${ai.bridge.motorReal}): " +
+                            "zero chave, zero custo."
+                    } else {
+                        "⚠️ Motor heurístico: os agentes respondem por regras, " +
+                            "sem modelo de linguagem. As respostas não raciocinam."
+                    },
                     style = MaterialTheme.typography.labelSmall,
-                    color = HoldingsColors.TextMuted,
+                    color = if (ai?.bridge?.iaReal == true) HoldingsColors.TextMuted
+                    else HoldingsColors.Warning,
                 )
                 Spacer(Modifier.height(8.dp))
                 agentes.forEach { agente ->
