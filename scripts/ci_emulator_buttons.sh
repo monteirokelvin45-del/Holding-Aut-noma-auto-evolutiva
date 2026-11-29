@@ -244,11 +244,17 @@ dispensar_dialogos_sistema() {
     local xy
     xy=$(python3 scripts/tocar_botao.py /tmp/ui_botoes.xml "ALLOW" 2>/dev/null)
     [ -z "$xy" ] && xy=$(python3 scripts/tocar_botao.py /tmp/ui_botoes.xml "Allow" 2>/dev/null)
+    # NUNCA tocar em coordenadas guardadas de um dump anterior: no run
+    # 46272537308 o toque do «ALLOW» caiu na tecla «2» do teclado (o
+    # diálogo já tinha fechado) e o montante ficou **52** em vez de 5. O
+    # valor errado passou despercebido porque o teste só verificava que o
+    # campo tinha um número.
     if [ -n "$xy" ]; then
-      # shellcheck disable=SC2086
-      adb shell input swipe $xy $xy 120
-    else
-      adb shell input keyevent 66 >/dev/null 2>&1   # ENTER no botão em foco
+      dump   # confirmar que o ALLOW ainda lá está, nas mesmas coordenadas
+      if grep -qi "ALLOW" /tmp/ui_botoes.xml 2>/dev/null; then
+        # shellcheck disable=SC2086
+        adb shell input swipe $xy $xy 120
+      fi
     fi
     sleep 2
     i=$((i + 1))
@@ -338,6 +344,25 @@ esperar() {  # $1 = texto, $2 = segundos
 
 # ---------------------------------------------------------------- preparação
 registar "=== botões do APK (fase: $FASE) ==="
+
+# ------------------------------------------------- teclado virtual: DESLIGADO
+# O teclado deste emulador cobre metade do ecrã e NÃO fecha de forma fiável
+# (ESC não; um BACK fecha mas o seguinte deita a app fora; tocar fora não
+# tira o foco no Compose). Cinco runs perderam-se nisto.
+#
+# Em vez de tentar fechá-lo, desliga-se. `adb shell input text` injecta
+# texto no campo focado sem precisar de IME visível, por isso nada se perde.
+# No fim do script o IME é reposto.
+IME_ID="$(adb shell ime list -s 2>/dev/null | tr -d '\r' | head -1)"
+if [ -n "$IME_ID" ]; then
+  adb shell ime disable "$IME_ID" >/dev/null 2>&1 \
+    && registar "teclado virtual desligado durante o teste ($IME_ID)" \
+    || registar "aviso: não consegui desligar o IME $IME_ID"
+fi
+repõe_ime() {
+  [ -n "${IME_ID:-}" ] && adb shell ime enable "$IME_ID" >/dev/null 2>&1
+}
+trap 'repõe_ime' EXIT
 
 # Este script pode correr sozinho (sem o smoke antes). Se o APK ainda não
 # estiver instalado, instala-o — senão todos os passos falham por um motivo
@@ -469,6 +494,18 @@ if tocar "Tesouro" "aba Tesouro"; then
     if tocar "Montante em USD" "campo de montante"; then
       adb shell input text "5" >/dev/null 2>&1
       sleep 1
+      # O campo tem de conter exactamente "5". Um toque perdido numa tecla
+      # transformou-o em "52" numa execução anterior e ninguém deu por isso.
+      valor=$(textos | grep -oE '^[0-9]+(\.[0-9]+)?$' | head -1)
+      if [ "$valor" != "5" ]; then
+        nok "montante no campo é «$valor», não «5» — limpar e reescrever"
+        adb shell input keyevent 67 >/dev/null 2>&1
+        adb shell input keyevent 67 >/dev/null 2>&1
+        adb shell input text "5" >/dev/null 2>&1
+        sleep 1
+        valor=$(textos | grep -oE '^[0-9]+(\.[0-9]+)?$' | head -1)
+        [ "$valor" = "5" ] || nok "não consegui pôr «5» no campo (ficou «$valor»)"
+      fi
       adb shell input keyevent 111 >/dev/null 2>&1   # ESC fecha o teclado
       sleep 1
       ok "montante 5 escrito no campo"
