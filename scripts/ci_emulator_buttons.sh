@@ -221,6 +221,41 @@ tem_texto_no_ecra() { textos | grep -qiF -- "$1"; }
 #
 # Por isso: detectar o teclado no dump e, se estiver aberto, tocar fora do
 # campo (na zona do cabeçalho) — que o Compose trata como perda de foco.
+# --------------------------------------------------- diálogos do sistema
+# A CAUSA de três runs de falhas no passo 5. O ecrã mostrava, afinal:
+#     "Allow Android Keyboard (AOSP) to access your contacts?"  [ALLOW][DENY]
+# Era um diálogo de PERMISSÕES do sistema, sobreposto à app. Enquanto
+# estivesse aberto, nenhum toque chegava ao botão «Pedir saque» — e as
+# mensagens anteriores («teclado não fechou», «toque não chegou») eram
+# sintomas, não a causa. ESC não o fecha; BACK não o fecha; tocar fora não.
+#
+# O preço de o aceitar: o teclado passa a sugerir nomes do Contactos e o
+# emulador tem zero. Não sai da máquina, não há contactos reais, e o
+# diálogo deixa de aparecer.
+dispensar_dialogos_sistema() {
+  local i=0
+  while [ "$i" -lt 3 ]; do
+    dump
+    if ! grep -qiE 'permissioncontroller|Allow .* to (access|send|make)|ALLOW' /tmp/ui_botoes.xml 2>/dev/null; then
+      return 0
+    fi
+    registar "  (diálogo do sistema a bloquear; a conceder)"
+    # `pm grant` não serve para estas permissões de IME — é preciso premir.
+    local xy
+    xy=$(python3 scripts/tocar_botao.py /tmp/ui_botoes.xml "ALLOW" 2>/dev/null)
+    [ -z "$xy" ] && xy=$(python3 scripts/tocar_botao.py /tmp/ui_botoes.xml "Allow" 2>/dev/null)
+    if [ -n "$xy" ]; then
+      # shellcheck disable=SC2086
+      adb shell input swipe $xy $xy 120
+    else
+      adb shell input keyevent 66 >/dev/null 2>&1   # ENTER no botão em foco
+    fi
+    sleep 2
+    i=$((i + 1))
+  done
+  return 0
+}
+
 teclado_aberto() {
   dump
   grep -qiE 'inputmethod|keyboard' /tmp/ui_botoes.xml 2>/dev/null
@@ -403,6 +438,7 @@ if tocar "STOP" "botão vermelho (congelar)"; then
 fi
 
 # ------------------------------------------------- 5. «Pedir saque» no Tesouro
+dispensar_dialogos_sistema
 registar "--- 5. diálogo de saque (Tesouro)"
 if ! garantir_app; then
   nok "app não está à frente e não consegui relançar"
@@ -448,6 +484,8 @@ if tocar "Tesouro" "aba Tesouro"; then
       #   * 2 BACK — deitou a app fora e aterrou no launcher, com os passos
       #     6 a 9 a falhar em cascata (run 46270491629).
       # Agora detecta-se o teclado no dump e toca-se fora do campo.
+      # O diálogo de permissões pode reaparecer ao abrir o teclado.
+      dispensar_dialogos_sistema
       if fechar_teclado; then
         rolar_ate "Pedir saque (requer aprovação)" 3 || true
       else
