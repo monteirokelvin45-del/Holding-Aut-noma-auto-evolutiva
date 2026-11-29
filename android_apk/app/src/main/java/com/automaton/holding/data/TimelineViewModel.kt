@@ -36,7 +36,9 @@ private const val TAG = "TimelineViewModel"
 class TimelineViewModel(
     private val api: ApiService,
     private val cacheFile: File,
-    private val json: Json = ApiService.json,
+    // Sem valor por omissão: em Kotlin, um default de outra classe no
+    // construtor não compila quando o objecto é criado pelo factory.
+    private val json: Json,
 ) : ViewModel() {
 
     private val _missao = MutableStateFlow(Mission())
@@ -208,7 +210,7 @@ class TimelineViewModel(
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
                     val ficheiro = File(context.filesDir, "timeline_cache.json")
-                    return TimelineViewModel(api, ficheiro) as T
+                    return TimelineViewModel(api, ficheiro, api.json) as T
                 }
             }
     }
