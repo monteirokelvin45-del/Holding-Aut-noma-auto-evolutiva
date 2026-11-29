@@ -13,7 +13,10 @@ import org.junit.Test
  */
 class TimelineModelsTest {
 
-    private val json = ApiService.json
+    // `json` é propriedade da instância (o APK muda de endpoint em runtime),
+    // por isso o teste constrói um ApiService como a app faz.
+    private val api = ApiService(baseUrl = "http://127.0.0.1:8000", token = "")
+    private val json = api.json
 
     @Test
     fun `resposta completa do servidor descodifica`() {
@@ -51,9 +54,10 @@ class TimelineModelsTest {
         assertEquals(42, missao.progresso)
         assertEquals(2, missao.fases.size)
         assertEquals(1, missao.eventos.size)
-        assertTrue(missao.fases.first().concluida)
+        assertEquals("done", missao.fases[0].status)
+        assertTrue(missao.fases[0].concluida)
         assertTrue(missao.fases[1].aCorrer)
-        assertEquals(150, missao.eventos.first().tokens)
+        assertEquals(150, missao.eventos[0].tokens)
     }
 
     @Test
