@@ -84,17 +84,49 @@ def tem_texto(no):
         return True
     return any((d.get("text") or "").strip() == alvo for d in no.iter())
 
+# Altura do ecrã e topo do teclado, se estiver aberto.
+def ecra_e_teclado(raiz):
+    altura = 0
+    topo_teclado = None
+    for no in raiz.iter():
+        b = caixa(no)
+        if b:
+            altura = max(altura, b[3])
+        pacote = (no.get("package") or "").lower()
+        if b and ("inputmethod" in pacote or "keyboard" in pacote):
+            topo_teclado = b[1] if topo_teclado is None else min(topo_teclado, b[1])
+    return altura, topo_teclado
+
+ALTURA, TOPO_TECLADO = ecra_e_teclado(raiz)
+
+def visivel(b):
+    """O centro do no esta dentro do ecra e nao debaixo do teclado?
+
+    Sem isto, um botao empurrado para fora (ou tapado pelo teclado) recebe
+    um toque num sitio onde esta outra coisa. Aconteceu no run 46269747869:
+    o toque em (540,1780) caiu numa tecla do teclado, o saque nunca foi
+    pedido, e o log dizia "premi Pedir saque" — o teste mentia sobre si
+    proprio.
+    """
+    cx, cy = centro(b)
+    if ALTURA and not (0 <= cy <= ALTURA):
+        return False
+    if TOPO_TECLADO is not None and cy > TOPO_TECLADO:
+        return False
+    return True
+
 clicaveis = [n for n in raiz.iter() if n.get("clickable") == "true" and caixa(n)]
-candidatos = [n for n in clicaveis if tem_texto(n)]
+candidatos = [n for n in clicaveis if tem_texto(n) and visivel(caixa(n))]
 if candidatos:
     menor = min(candidatos, key=lambda n: (caixa(n)[2]-caixa(n)[0]) * (caixa(n)[3]-caixa(n)[1]))
     print(*centro(caixa(menor)))
     sys.exit(0)
 
-# Sem nó clicável: sobe ao pai clicável mais próximo do texto.
+# Sem no clicavel: o no do proprio texto, mas so se estiver visivel.
 for no in raiz.iter():
-    if (no.get("text") or "").strip() == alvo and caixa(no):
-        print(*centro(caixa(no)))
+    b = caixa(no)
+    if (no.get("text") or "").strip() == alvo and b and visivel(b):
+        print(*centro(b))
         break
 PY
 }
@@ -350,10 +382,19 @@ if tocar "Tesouro" "aba Tesouro"; then
       # O teclado empurra o layout e o botao sai do ecra. Rolar de novo antes
       # de premir — foi esta a causa da falha anterior: «nao encontrei
       # «Pedir saque» no ecra» logo depois de escrever o valor.
-      adb shell input keyevent 4 >/dev/null 2>&1     # BACK: garante teclado fechado
+      # Fechar o teclado e CONFIRMAR que fechou. Um keyevent as cegas nao
+      # chega: no run 46269747869 o teclado continuou aberto, o botao ficou
+      # tapado, e o toque foi para uma tecla. Dois BACK, e depois verifica-se
+      # que o botao voltou a estar no ecra antes de premir.
+      adb shell input keyevent 4 >/dev/null 2>&1
+      sleep 1
+      adb shell input keyevent 4 >/dev/null 2>&1
       sleep 1
       rolar_ate "Pedir saque (requer aprovação)" 3 || true
-      if tocar "Pedir saque (requer aprovação)" "pedir saque com valor"; then
+      if ! tem_texto_no_ecra "Pedir saque (requer aprovação)"; then
+        nok "teclado nao fechou: «Pedir saque» continua fora do ecra"
+        ecra "B6_teclado_aberto"
+      elif tocar "Pedir saque (requer aprovação)" "pedir saque com valor"; then
         if esperar "Ir para Aprovações" 10; then
           ok "saque pedido: o APK criou uma aprovação (cartão «Ir para Aprovações»)"
           ecra "B6b_saque_criado"
