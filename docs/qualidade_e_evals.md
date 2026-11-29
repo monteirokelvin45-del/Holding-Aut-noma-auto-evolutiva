@@ -229,3 +229,60 @@ que as melhorias que se pretendem detectar.** Consertar o instrumento
 
 Um DSPy a compilar contra um juiz de 15 pontos de ruído produz prompts
 diferentes, não prompts melhores — e a diferença é indistinguível.
+
+---
+
+## 8. Seis runs de CI para corrigir um teste — e o que isso ensinou
+
+O CI deixou de esconder falhas (ver `docs/arsenal_mcp.md` §8) e
+imediatamente mostrou uma: o passo 5 do emulador, «Pedir saque». Levou seis
+iterações. **Nenhuma delas foi um bug do produto.**
+
+| Run | O log dizia | O ecrã mostrava | Correcção |
+|---|---|---|---|
+| 46269747869 | «premi Pedir saque» | teclado aberto por cima do botão | guarda de visibilidade em `coords_de` |
+| 46270491629 | «teclado não fechou» | **o launcher** — dois BACK deitaram a app fora | um só BACK |
+| 46271093448 | «toque não chegou» | teclado ainda aberto | `fechar_teclado()` a verificar |
+| 46271858243 | «toque não chegou» | diálogo de permissões do sistema | `dispensar_dialogos_sistema` |
+| 46272537308 | «toque não chegou» | campo com **52** em vez de 5 | IME desligado |
+| **46273276700** | **«saque pedido e recebido pelo backend (POST /treasury/payouts)»** | cartão `apr_e14d7eb46ccd` | ✅ |
+
+### As quatro lições
+
+**1. O ecrã contradisse o log cinco vezes.** Cada vez que abri o PNG, a
+causa apareceu em menos de um minuto. Cada vez que li só o log, escolhi a
+hipótese errada. Um dos diagnósticos já imprimia a resposta desde o segundo
+run — `Allow Android Keyboard (AOSP) to access your contacts?` — e eu
+chamei-lhe «textos visíveis».
+
+**2. O teste tinha o mesmo tipo de defeito que estava a testar.** Ele
+verificava «há um número no campo», não «o campo diz 5». Com `52` lá dentro,
+o teste passou. **Um teste que verifica a existência em vez do valor aprova
+o erro com a mesma confiança com que aprova o acerto.**
+
+**3. A prova mudou de sítio.** Em vez de acreditar no cartão no ecrã,
+passou-se a verificar `POST /treasury/payouts` no log do backend. O servidor
+não tem opinião sobre o Compose. Isto distingue três desfechos que antes
+eram um só:
+
+| Backend | Ecrã | Significado |
+|---|---|---|
+| POST | — | o saque foi mesmo pedido |
+| nada | cartão | **a UI mentiu** — acção que nunca chegou ao servidor |
+| nada | nada | o toque não chegou ao botão |
+
+**4. Contra um ambiente hostil, não se luta: remove-se.** Cinco tentativas
+para fechar um teclado que não fecha (ESC não, BACK fecha mas o seguinte
+mata a app, tocar fora não tira o foco). A solução foi `ime disable`:
+`adb shell input text` injecta no campo focado sem IME visível. Nada se
+perde e o problema deixa de existir.
+
+### O que o passo 5 prova agora
+
+O cartão `apr_e14d7eb46ccd` no ecrã e o `POST` no servidor dizem a mesma
+coisa: o APK pediu o saque, o backend criou a aprovação, e o dinheiro **não
+se moveu** — «Canal em DRY-RUN: faltam credenciais; o pedido é auditado mas
+nenhum dinheiro é movido.»
+
+É exactamente o desenho pedido: a ferramenta existe, funciona, e para à
+espera do Presidente.
