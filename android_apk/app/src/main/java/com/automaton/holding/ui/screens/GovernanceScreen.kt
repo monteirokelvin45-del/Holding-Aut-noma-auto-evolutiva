@@ -276,13 +276,14 @@ fun GovernanceScreen(
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                if (online)
+                if (iaReal)
                     "Provedores activos: ${providers.joinToString(", ")}"
                 else
-                    "Sem provedor externo: os agentes usam o motor heurístico " +
-                        "local (is_llm=false). Adiciona GROQ_API_KEY no backend.",
+                    "Só há o motor heurístico (is_llm=false): responde por " +
+                        "regras, sem modelo de linguagem. Configure um modelo " +
+                        "no backend para haver raciocínio.",
                 style = MaterialTheme.typography.labelSmall,
-                color = HoldingsColors.TextMuted,
+                color = if (iaReal) HoldingsColors.TextMuted else HoldingsColors.Warning,
             )
             Spacer(Modifier.height(6.dp))
             Text(
