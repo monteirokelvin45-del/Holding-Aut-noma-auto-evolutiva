@@ -1,0 +1,59 @@
+{
+  "updated_at": "2026-11-29T17:51:58+00:00",
+  "daily": {
+    "groq": {
+      "date": "2026-11-29",
+      "requests": 0,
+      "tokens": 0,
+      "cost_usd": 0.0
+    },
+    "gemini": {
+      "date": "2026-11-29",
+      "requests": 0,
+      "tokens": 0,
+      "cost_usd": 0.0
+    },
+    "github_models": {
+      "date": "2026-11-29",
+      "requests": 0,
+      "tokens": 0,
+      "cost_usd": 0.0
+    },
+    "openrouter": {
+      "date": "2026-11-29",
+      "requests": 0,
+      "tokens": 0,
+      "cost_usd": 0.0
+    },
+    "ollama": {
+      "date": "2026-11-29",
+      "requests": 0,
+      "tokens": 0,
+      "cost_usd": 0.0
+    },
+    "llm7": {
+      "date": "2026-11-29",
+      "requests": 0,
+      "tokens": 0,
+      "cost_usd": 0.0
+    },
+    "pollinations": {
+      "date": "2026-11-29",
+      "requests": 0,
+      "tokens": 0,
+      "cost_usd": 0.0
+    },
+    "local_gguf": {
+      "date": "2026-11-29",
+      "requests": 8,
+      "tokens": 6034,
+      "cost_usd": 0.0
+    },
+    "local": {
+      "date": "2026-11-29",
+      "requests": 0,
+      "tokens": 0,
+      "cost_usd": 0.0
+    }
+  }
+}

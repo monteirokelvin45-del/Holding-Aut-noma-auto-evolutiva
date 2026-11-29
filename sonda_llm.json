@@ -1,0 +1,63 @@
+{
+  "ordem": [
+    "groq",
+    "gemini",
+    "local_gguf",
+    "ollama",
+    "github_models",
+    "openrouter",
+    "local"
+  ],
+  "providers": {
+    "groq": {
+      "configurado": false,
+      "motivo": "sem_chave"
+    },
+    "gemini": {
+      "configurado": false,
+      "motivo": "sem_chave"
+    },
+    "github_models": {
+      "configurado": false,
+      "motivo": "sem_chave"
+    },
+    "openrouter": {
+      "configurado": false,
+      "motivo": "sem_chave"
+    },
+    "ollama": {
+      "configurado": false,
+      "motivo": "ollama_desligado"
+    },
+    "llm7": {
+      "configurado": false,
+      "motivo": "desligado_por_omissao"
+    },
+    "pollinations": {
+      "configurado": false,
+      "motivo": "desligado_por_omissao"
+    },
+    "local_gguf": {
+      "configurado": true,
+      "motivo": "pronto"
+    },
+    "local": {
+      "configurado": true,
+      "motivo": "sempre_disponivel"
+    }
+  },
+  "escolhido": "local_gguf",
+  "is_llm": true,
+  "cadeia": [
+    "local_gguf:try"
+  ],
+  "erro": null,
+  "texto_bruto": "OK",
+  "json_escolhido": "local_gguf",
+  "json_is_llm": true,
+  "json_dados": {
+    "idea": "Ferramentas de freelancing em Moçambique",
+    "frase_concreta": "Os plataformas M-Pesa e e-Mola oferecem acesso a pagamentos locais, facilitando o processo de freelancing em Moçambique."
+  },
+  "json_erro": null
+}

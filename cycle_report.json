@@ -1,0 +1,122 @@
+{
+  "cycle_id": "cyc_20261129T175030",
+  "status": "completed",
+  "started_at": "2026-11-29T17:50:30+00:00",
+  "finished_at": "2026-11-29T17:51:58+00:00",
+  "duration_seconds": 88.26,
+  "steps": [
+    {
+      "step": "hygiene",
+      "status": "ok",
+      "detail": {
+        "approvals_expired": 0,
+        "smoke_tests_decided": 0
+      }
+    },
+    {
+      "step": "scout",
+      "status": "completed",
+      "detail": {
+        "found": 8,
+        "viable": 8,
+        "sources_skipped": [
+          {
+            "source": "reddit_sideproject",
+            "reason": "sem resultados (rede, rate limit ou vazio)"
+          },
+          {
+            "source": "reddit_entrepreneur",
+            "reason": "sem resultados (rede, rate limit ou vazio)"
+          },
+          {
+            "source": "reddit_passiveincome",
+            "reason": "sem resultados (rede, rate limit ou vazio)"
+          },
+          {
+            "source": "gumroad",
+            "reason": "requer Crawl4AI/GPT-Researcher ou chave oficial (motores prontos: native)"
+          },
+          {
+            "source": "appsumo",
+            "reason": "requer Crawl4AI/GPT-Researcher ou chave oficial (motores prontos: native)"
+          },
+          {
+            "source": "youtube_trending",
+            "reason": "requer Crawl4AI/GPT-Researcher ou chave oficial (motores prontos: native)"
+          },
+          {
+            "source": "tiktok_creative",
+            "reason": "requer Crawl4AI/GPT-Researcher ou chave oficial (motores prontos: native)"
+          }
+        ]
+      }
+    },
+    {
+      "step": "validation",
+      "status": "ok",
+      "detail": {
+        "created": 3,
+        "tests": [
+          {
+            "id": "smk_aa2ddd3868b1",
+            "idea": "Testar GTA VI em PC para demanda geral no mercado de Moçambique"
+          },
+          {
+            "id": "smk_c9da2953ac4d",
+            "idea": "Validar a plataforma de desenvolvimento de código em Rust com base em "
+          },
+          {
+            "id": "smk_397ca178598d",
+            "idea": "Proposta de Smoke Test para o Tool 'Craft Anything' em Moçambique"
+          }
+        ]
+      }
+    },
+    {
+      "step": "production",
+      "status": "skipped",
+      "detail": {
+        "count": 0,
+        "items": []
+      }
+    },
+    {
+      "step": "accounting",
+      "status": "ok",
+      "detail": {
+        "evaluated": 7,
+        "kill_orders": 0,
+        "watched": []
+      }
+    },
+    {
+      "step": "hr",
+      "status": "ok",
+      "detail": {
+        "agents_reviewed": 7,
+        "actions_needed": []
+      }
+    },
+    {
+      "step": "legal",
+      "status": "ok",
+      "detail": {
+        "passed": true,
+        "critical": []
+      }
+    },
+    {
+      "step": "treasury",
+      "status": "ok",
+      "detail": {
+        "phase": 1,
+        "phase_changed": false,
+        "monthly_revenue_usd": 0.0,
+        "audit_balanced": true
+      }
+    }
+  ],
+  "approvals_created": [],
+  "errors": [],
+  "summary": "Ciclo cyc_20261129T175030 · 3 smoke test(s) novo(s) · 0 produção(ões) · 0 ordem(ns) de abate para aprovação · 5 aprovação(ões) pendente(s) ($18.00)"
+}
