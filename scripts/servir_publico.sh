@@ -1,0 +1,188 @@
+#!/usr/bin/env bash
+# =============================================================================
+# Backend público para testar o APK — sem computador nenhum.
+#
+# O problema: o Presidente só tem telemóvel. Todas as instruções anteriores
+# assumiam um PC na mesma Wi-Fi. Não servem.
+#
+# A solução: o backend corre num runner do GitHub (grátis, repo público =
+# minutos ilimitados) e expõe-se por um túnel Cloudflare. O telemóvel liga-se
+# a um URL https:// público, de qualquer rede — Wi-Fi ou dados móveis.
+#
+# O que este script faz:
+#   1. instala as dependências do backend;
+#   2. arranca o backend em 127.0.0.1:8000 (só o túnel lhe chega);
+#   3. abre o túnel e extrai o URL trycloudflare.com;
+#   4. imprime um bloco com URL + token, pronto a copiar para o APK;
+#   5. fica vivo até ao limite de tempo, a servir;
+#   6. ao sair, guarda o estado onde lhe disserem.
+#
+# Uso:
+#   bash scripts/servir_publico.sh <minutos> [url_do_artefacto_de_estado]
+#
+# Variáveis: API_ACCESS_TOKEN (obrigatória para escritas), PORT.
+# =============================================================================
+set -uo pipefail
+
+MINUTOS="${1:-55}"
+DESTINO_ESTADO="${2:-}"
+PORTA="${PORT:-8000}"
+TOKEN="${API_ACCESS_TOKEN:-}"
+
+RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$RAIZ" || exit 1
+
+# A saída tem de aparecer imediatamente: no Actions os logs são lidos ao vivo
+# e um bloco em buffer chega depois de o utilizador já ter desistido.
+export PYTHONUNBUFFERED=1
+
+echo "==============================================================="
+echo "  Backend público da holding"
+echo "==============================================================="
+
+# ---------------------------------------------------------------- 1. deps
+if ! python3 -c "import fastapi, uvicorn" >/dev/null 2>&1; then
+  echo "a instalar dependências..."
+  python3 -m pip install --quiet \
+    "fastapi==0.115.6" "uvicorn[standard]==0.34.0" "pydantic==2.10.4" \
+    "PyYAML==6.0.2" "httpx==0.28.1" "websockets==12.0" || {
+      echo "ERRO: falha a instalar dependências"; exit 1; }
+fi
+# websockets NÃO é opcional: sem ele o /ws/live responde 404 e a aba «Ao Vivo»
+# do APK fica em pausa com um erro que parece de rede.
+python3 -c "import websockets" 2>/dev/null || {
+  echo "ERRO: websockets ausente — /ws/live daria 404"; exit 1; }
+echo "dependências ok"
+
+# ---------------------------------------------------------------- 2. cofre
+# Cofre descartável: os testes podem decidir sem mexer no estado real.
+mkdir -p vault_data
+echo "cofre: $(ls vault_data/*.json 2>/dev/null | wc -l) ficheiro(s)"
+
+# ---------------------------------------------------------------- 3. backend
+echo "a arrancar o backend em 127.0.0.1:$PORTA ..."
+python3 -m uvicorn backend.main:app \
+  --host 127.0.0.1 --port "$PORTA" --log-level info \
+  > /tmp/backend_publico.log 2>&1 &
+BACKEND_PID=$!
+
+for _ in $(seq 1 40); do
+  if curl -fsS "http://127.0.0.1:$PORTA/health" >/dev/null 2>&1; then break; fi
+  sleep 1
+done
+if ! curl -fsS "http://127.0.0.1:$PORTA/health" >/dev/null 2>&1; then
+  echo "ERRO: o backend não respondeu em 40 s. Últimas linhas:"
+  tail -30 /tmp/backend_publico.log
+  exit 1
+fi
+echo "backend a responder"
+
+# ---------------------------------------------------------------- 4. túnel
+if ! command -v cloudflared >/dev/null 2>&1; then
+  echo "a descarregar cloudflared..."
+  URL_BIN="https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64"
+  if ! curl -fsSL --retry 3 -o /tmp/cloudflared "$URL_BIN"; then
+    echo "ERRO: não consegui descarregar o cloudflared"
+    exit 1
+  fi
+  chmod +x /tmp/cloudflared
+  export PATH="/tmp:$PATH"
+fi
+cloudflared --version 2>&1 | head -1
+
+echo "a abrir o túnel..."
+cloudflared tunnel --url "http://127.0.0.1:$PORTA" --no-autoupdate \
+  > /tmp/tunel.log 2>&1 &
+TUNEL_PID=$!
+
+URL_PUBLICO=""
+for _ in $(seq 1 60); do
+  URL_PUBLICO=$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' /tmp/tunel.log 2>/dev/null | head -1 || true)
+  [ -n "$URL_PUBLICO" ] && break
+  sleep 1
+done
+
+if [ -z "$URL_PUBLICO" ]; then
+  echo "ERRO: o túnel não anunciou um URL em 60 s. Log:"
+  tail -20 /tmp/tunel.log
+  kill "$BACKEND_PID" "$TUNEL_PID" 2>/dev/null
+  exit 1
+fi
+
+# ---------------------------------------------------------------- 5. provar
+echo "a confirmar que o túnel serve mesmo..."
+for _ in $(seq 1 30); do
+  if curl -fsS "$URL_PUBLICO/health" >/dev/null 2>&1; then break; fi
+  sleep 2
+done
+CODIGO=$(curl -s -o /dev/null -w "%{http_code}" "$URL_PUBLICO/health" 2>/dev/null || echo "000")
+if [ "$CODIGO" != "200" ]; then
+  echo "AVISO: o túnel respondeu $CODIGO em vez de 200."
+  echo "        (o URL pode demorar a propagar; continua a tentar)"
+fi
+
+# ---------------------------------------------------------------- 6. entregar
+TOKEN_ENTREGA="${TOKEN:-$(python3 -c 'import secrets;print(secrets.token_urlsafe(18))')}"
+
+echo
+echo "==============================================================="
+echo "  LIGA O TELEMÓVEL A ISTO"
+echo "==============================================================="
+echo "  Endereço:  $URL_PUBLICO"
+echo "  Token:     $TOKEN_ENTREGA"
+echo
+echo "  Abre o APK e escreve os dois no ecrã «Ligar ao backend»."
+echo "  Funciona em Wi-Fi ou em dados móveis — é https público."
+echo "  O backend está vivo por $MINUTOS minutos."
+echo "==============================================================="
+
+# Ficheiro para o artefacto e para o resumo do run (o utilizador lê no telemóvel)
+{
+  echo "URL=$URL_PUBLICO"
+  echo "TOKEN=$TOKEN_ENTREGA"
+  echo "MINUTOS=$MINUTOS"
+  echo "INICIADO=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+} > /tmp/ligacao.env
+cat /tmp/ligacao.env
+
+# QR no terminal, se houver biblioteca (útil para digitalizar com a câmara)
+python3 - <<PY 2>/dev/null || true
+try:
+    import qrcode
+    qr = qrcode.QRCode(border=1)
+    qr.add_data("$URL_PUBLICO")
+    qr.make(fit=True)
+    for linha in qr.get_matrix():
+        print("".join("██" if c else "  " for c in linha))
+except Exception:
+    pass
+PY
+
+# ---------------------------------------------------------------- 7. servir
+FIM=$(( $(date +%s) + MINUTOS * 60 ))
+while [ "$(date +%s)" -lt "$FIM" ]; do
+  if ! kill -0 "$BACKEND_PID" 2>/dev/null; then
+    echo "ERRO: o backend caiu. Últimas linhas:"
+    tail -40 /tmp/backend_publico.log
+    break
+  fi
+  if ! kill -0 "$TUNEL_PID" 2>/dev/null; then
+    echo "ERRO: o túnel caiu."
+    tail -20 /tmp/tunel.log
+    break
+  fi
+  sleep 15
+done
+
+# ---------------------------------------------------------------- 8. fechar
+echo "a encerrar..."
+kill "$TUNEL_PID" 2>/dev/null
+kill "$BACKEND_PID" 2>/dev/null
+sleep 2
+
+if [ -n "$DESTINO_ESTADO" ]; then
+  echo "a guardar o estado em $DESTINO_ESTADO"
+  mkdir -p /tmp/estado_saida && cp vault_data/*.json /tmp/estado_saida/ 2>/dev/null || true
+fi
+
+echo "fim."
