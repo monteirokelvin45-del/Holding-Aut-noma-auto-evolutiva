@@ -1087,6 +1087,26 @@ class LLMRouter:
         return modelo
 
     @staticmethod
+    def limpar_raciocinio(texto: str) -> str:
+        """Remove o bloco ``<think>…</think>`` que os Qwen3 põem à frente.
+
+        Sem isto, a resposta que chega ao utilizador começa com dezenas de
+        linhas de raciocínio em inglês antes da resposta em português. Medido
+        em ``POST /llm/chat``: o texto devolvido era
+        ``"<think>\nOkay, the user is asking…</think>\n\nA capital de Moza…"``.
+
+        Se o bloco ficou aberto (o modelo esgotou os tokens a pensar), o que
+        sobra não é resposta nenhuma — devolve-se string vazia para o chamador
+        poder decidir, em vez de mostrar meio pensamento como se fosse facto.
+        """
+        if not texto:
+            return texto
+        limpo = re.sub(r"<think\b[^>]*>.*?</think\s*>", "", texto, flags=re.S | re.I)
+        if "<think" in limpo.lower():
+            limpo = re.sub(r"<think\b[^>]*>.*", "", limpo, flags=re.S | re.I)
+        return limpo.strip()
+
+    @staticmethod
     def extrair_json(texto: str) -> Optional[str]:
         """Tira o JSON de uma resposta que pode trazer raciocínio à frente.
 
@@ -1133,6 +1153,10 @@ class LLMRouter:
             # aparece, e `extrair_json` limpa-o depois.
             sistema = ("/no_think\nResponde APENAS com JSON válido, sem texto "
                        "à volta, sem markdown." + ("\n" + sistema if sistema else ""))
+        elif sistema:
+            # Em texto livre não se pedia /no_think e o modelo gastava tokens
+            # (e tempo de CPU, que aqui é caro) a pensar antes de responder.
+            sistema = "/no_think\n" + sistema
         mensagens: List[Dict[str, str]] = []
         if sistema:
             mensagens.append({"role": "system", "content": sistema})
@@ -1151,6 +1175,10 @@ class LLMRouter:
 
         escolha = (saida.get("choices") or [{}])[0]
         texto = (escolha.get("message") or {}).get("content") or ""
+        # O Qwen3 abre sempre um bloco <think> antes da resposta. Sem esta
+        # limpeza, o utilizador recebe o raciocínio em inglês à frente da
+        # frase que pediu — medido em POST /llm/chat, provider local_gguf.
+        texto = self.limpar_raciocinio(texto)
         if not texto.strip():
             raise ExternalServiceError("Motor local devolveu resposta vazia")
 
@@ -1270,6 +1298,9 @@ class LLMRouter:
             else self.local_engine.generate(prompt, request.task)
         )
         rendered = text if isinstance(text, str) else json.dumps(text, ensure_ascii=False)
+        # O raciocínio do Qwen3 não é resposta. Sem isto o utilizador recebe
+        # o bloco <think> inteiro antes da frase que pediu.
+        rendered = self.limpar_raciocinio(rendered)
         usage = TokenUsage.from_texts(prompt, rendered)
         self.limiter.record("local", usage.total_tokens, 0.0)
         response = LLMResponse(

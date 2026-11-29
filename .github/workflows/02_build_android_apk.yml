@@ -47,6 +47,11 @@ on:
         type: string
         required: false
         default: "60"
+      teste_profundo:
+        description: "Teste profundo no emulador: compara cada ecrã com a API e testa a IA"
+        type: boolean
+        required: false
+        default: false
 
 concurrency:
   group: android-apk-${{ github.ref }}
@@ -979,6 +984,22 @@ jobs:
           script: |
             bash scripts/ci_emulator_all.sh /tmp/apk/app-debug.apk "$GITHUB_WORKSPACE/saida_emulador" "$GITHUB_WORKSPACE/saida_botoes" descartavel
 
+      # ---------------------------------------------------------------------
+      # Teste profundo: não pergunta «abriu?», pergunta «é verdade?».
+      #
+      # Corre com o mesmo backend e o mesmo APK do emulador. Lê o texto real
+      # de cada ecrã e compara com a resposta da API; dispara um ciclo e vê
+      # se a timeline mexe; chama /llm/chat e verifica que a IA devolve a
+      # resposta certa em vez de um placeholder.
+      # ---------------------------------------------------------------------
+      - name: Teste profundo (ecrãs vs API, IAs, timeline)
+        if: ${{ inputs.teste_profundo }}
+        env:
+          API_TOKEN: token-do-emulador
+        run: |
+          set -uo pipefail
+          bash scripts/ci_emulator_deep.sh             "$GITHUB_WORKSPACE/saida_profundo" "http://127.0.0.1:8000"
+
       - name: Guardar diagnóstico do job
         if: failure()
         run: |
@@ -1008,6 +1029,7 @@ jobs:
           git init -q -b emulador-evidencias
           cp -r "$GITHUB_WORKSPACE/saida_emulador/." .
           cp -r "$GITHUB_WORKSPACE/saida_botoes/." . 2>/dev/null || true
+          cp -r "$GITHUB_WORKSPACE/saida_profundo/." . 2>/dev/null || true
           {
             echo "# Prova de execução no emulador"
             echo

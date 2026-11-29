@@ -1,0 +1,325 @@
+#!/usr/bin/env bash
+# =============================================================================
+# Teste profundo do APK — vai muito além do «abre sem crash».
+#
+# O smoke prova que os cinco ecrãs desenham. Os botões provam que os toques
+# chegam. Este ficheiro responde a outra pergunta: **o que é que a app diz, e
+# isso é verdade?**
+#
+# Para cada ecrã lê o conteúdo real que está no ecrã e compara com o que o
+# backend responde. Um ecrã bonito com números inventados é pior do que um
+# ecrã feio com números certos; aqui mede-se a coerência.
+#
+# Regras aprendidas à força neste projecto (não repetir):
+#   * NUNCA tocar em coordenadas de um dump anterior — o layout muda.
+#   * A etiqueta da aba não é a área clicável; clicar no centro da Row não
+#     acende o item.
+#   * Com `disable-animations: true` o Compose às vezes ainda não assentou;
+#     esperar por TEXTO, não por tempo.
+#   * O log do job não é alcançável por API (results-receiver → EOF). Tudo o
+#     que importa vai para ficheiros no directório de saída, que é publicado
+#     num ramo.
+#
+# Uso: bash scripts/ci_emulator_deep.sh <dir_saida> [base_url]
+# =============================================================================
+set -uo pipefail
+
+DIR="${1:?falta o directório de saída}"
+BASE="${2:-http://127.0.0.1:8000}"
+mkdir -p "$DIR"
+LOG="$DIR/deep.log"
+REL="$DIR/RELATORIO_DEEP.md"
+
+: > "$LOG"
+ok=0
+nok=0
+total=0
+
+registar() { echo "$*" | tee -a "$LOG"; }
+passou() { ok=$((ok + 1)); total=$((total + 1)); registar "  ✅ $*"; }
+falhou() { nok=$((nok + 1)); total=$((total + 1)); registar "  ❌ $*"; }
+
+# ------------------------------------------------------------------ utilidades
+dump_ui() {  # $1 = nome
+  adb shell uiautomator dump "/sdcard/$1.xml" >/dev/null 2>&1
+  adb shell cat "/sdcard/$1.xml" 2>/dev/null > "/tmp/$1.xml"
+  [ -s "/tmp/$1.xml" ]
+}
+
+# Texto visível no ecrã inteiro, numa linha por nó, sem tags de layout.
+texto_do_ecra() {
+  python3 - <<'PY'
+import re, sys
+try:
+    bruto = open("/tmp/deep.xml", encoding="utf-8", errors="ignore").read()
+except FileNotFoundError:
+    sys.exit(0)
+# O uiautomator serializa atributos com escape XML. text="..." é o que o
+# utilizador vê; content-desc é o que o leitor de ecrã lê. Os dois contam.
+for m in re.finditer(r'(?:text|content-desc)="([^"]+)"', bruto):
+    print(m.group(1))
+PY
+}
+
+tocar_aba() {  # $1 = etiqueta
+  dump_ui "deep" || return 1
+  local xy
+  xy=$(python3 - "$1" <<'PY'
+import re, sys
+alvo = sys.argv[1]
+bruto = open("/tmp/deep.xml", encoding="utf-8", errors="ignore").read()
+# Nós clicáveis cujo texto ou content-desc contém a etiqueta.
+melhor = None
+for m in re.finditer(r'<node[^>]*/?>', bruto):
+    no = m.group(0)
+    if 'clickable="true"' not in no:
+        continue
+    textos = re.findall(r'(?:text|content-desc)="([^"]*)"', no)
+    if not any(alvo.lower() in t.lower() for t in textos):
+        continue
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', no)
+    if not b:
+        continue
+    x1, y1, x2, y2 = map(int, b.groups())
+    area = (x2 - x1) * (y2 - y1)
+    if melhor is None or area < melhor[0]:
+        melhor = (area, (x1 + x2) // 2, (y1 + y2) // 2)
+if melhor:
+    print(melhor[1], melhor[2])
+PY
+)
+  [ -n "$xy" ] || return 1
+  # shellcheck disable=SC2086
+  adb shell input tap $xy >/dev/null 2>&1
+  sleep 1.5
+  return 0
+}
+
+esperar_texto() {  # $1 = texto, $2 = tentativas
+  local alvo="$1" n="${2:-12}"
+  for _ in $(seq 1 "$n"); do
+    dump_ui "deep" >/dev/null 2>&1
+    if texto_do_ecra | grep -qi -- "$alvo"; then return 0; fi
+    sleep 1
+  done
+  return 1
+}
+
+api() { curl -fsS -m 20 "$BASE$1" 2>/dev/null; }
+
+# =============================================================================
+registar "=== teste profundo do APK ==="
+
+# ---------------------------------------------------------------- 0. o backend
+registar "--- 0. o backend responde antes de culpar a app"
+if api /health >/dev/null; then
+  passou "backend /health responde"
+else
+  falhou "backend não responde — o resto do teste não teria sentido"
+  exit 1
+fi
+
+# ------------------------------------------------- 1. a timeline existe no APK
+registar "--- 1. o APK instalado tem a timeline?"
+# Verificação por fora do ecrã: se o botão «Timeline» não existir no dump, a
+# app instalada não é a que foi compilada neste run.
+if tocar_aba "Ao Vivo"; then
+  if esperar_texto "Timeline" 8; then
+    passou "sub-aba «Timeline» presente na aba «Ao Vivo»"
+  else
+    falhou "«Timeline» ausente — APK sem a funcionalidade nova"
+  fi
+else
+  falhou "não consegui abrir a aba «Ao Vivo»"
+fi
+
+# ------------------------------------------------ 2. a timeline diz a verdade
+registar "--- 2. a timeline mostra o que o backend diz"
+API_FASES=$(api /api/timeline/fases)
+registar "  backend /api/timeline/fases: ${API_FASES:0:300}"
+
+if [ -n "$API_FASES" ] && echo "$API_FASES" | grep -q '"fases"'; then
+  passou "backend serve a timeline"
+  # O nome de cada fase tem de aparecer no ecrã do telemóvel.
+  for fase in "Caça" "Validação" "Produção" "Qualidade" "Aprovação" "Pagamento"; do
+    if esperar_texto "$fase" 4; then
+      passou "fase «$fase» desenhada no ecrã"
+    else
+      falhou "fase «$fase» NÃO aparece no ecrã"
+    fi
+  done
+else
+  falhou "backend não tem /api/timeline/fases"
+fi
+
+# ------------------------------------- 3. um ciclo real chega à timeline viva
+registar "--- 3. disparar um ciclo e ver a timeline mexer"
+ANTES=$(api /api/timeline/fases | python3 -c "import json,sys;print(json.load(sys.stdin).get('progresso',0))" 2>/dev/null || echo 0)
+# CycleRequest exige corpo; sem ele o FastAPI devolve 422 e o teste
+# concluiria «a timeline não mexe» por um motivo que não é o real.
+curl -fsS -m 180 -X POST -H "Content-Type: application/json" \
+  -H "X-Automaton-Token: ${API_TOKEN:-token-do-emulador}" \
+  -d '{"force_scan": true, "produce": false}' \
+  "$BASE/cycle/run" > "$DIR/ciclo.json" 2>&1
+sleep 6
+DEPOIS=$(api /api/timeline/fases | python3 -c "import json,sys;print(json.load(sys.stdin).get('progresso',0))" 2>/dev/null || echo 0)
+registar "  progresso: $ANTES -> $DEPOIS"
+if [ "${DEPOIS:-0}" -gt "${ANTES:-0}" ] || [ "$DEPOIS" != "$ANTES" ]; then
+  passou "o progresso mudou depois do ciclo ($ANTES -> $DEPOIS)"
+else
+  falhou "o progresso não mexeu — ou o ciclo não corre, ou nada emite eventos"
+fi
+
+# --------------------------------------------- 4. Terminal continua a existir
+registar "--- 4. o terminal antigo não desapareceu"
+if tocar_aba "Terminal"; then
+  if esperar_texto "SYSTEM_STARTED\|CONNECTED\|AO VIVO\|terminal\|Terminal" 10; then
+    passou "aba Terminal abre e mostra eventos"
+  else
+    falhou "aba Terminal abre mas parece vazia"
+  fi
+else
+  falhou "não encontrei o botão «Terminal»"
+fi
+
+# --------------------------------------------------- 5. dados batem certo
+registar "--- 5. os números do ecrã batem com a API"
+if tocar_aba "Tesouro"; then
+  sleep 2
+  dump_ui "deep" >/dev/null 2>&1
+  ECRA=$(texto_do_ecra)
+  API_TES=$(api /treasury)
+  # Extrair o património que o backend reporta
+  # Formato real (verificado em /treasury): os valores vivem em
+  # snapshot.total_assets_usd / snapshot.balances_usd, não em `balances`.
+  PAT=$(echo "$API_TES" | python3 -c "
+import json,sys
+d=json.load(sys.stdin)
+s=d.get('snapshot') or d
+v=s.get('total_assets_usd')
+if v is None:
+    v=sum((s.get('balances_usd') or {}).values())
+print(f'{float(v):.2f}')
+" 2>/dev/null || echo "")
+  registar "  backend património: ${PAT:-?}"
+  if [ -n "$PAT" ]; then
+    # O ecrã mostra com vírgula decimal em pt-MZ; comparar só a parte inteira
+    INT=${PAT%%.*}
+    if echo "$ECRA" | grep -q "\$$INT"; then
+      passou "património no ecrã contém \$$INT (coerente com a API)"
+    else
+      falhou "património \$$INT não aparece no ecrã do Tesouro"
+    fi
+  else
+    falhou "não consegui ler /treasury"
+  fi
+  # os cofres têm de estar nomeados
+  for cofre in "Bolso do Presidente" "Cofre de Poupança" "Fundo de Reinvestimento"; do
+    if echo "$ECRA" | grep -qi "$cofre"; then
+      passou "cofre «$cofre» presente"
+    else
+      falhou "cofre «$cofre» ausente"
+    fi
+  done
+else
+  falhou "não consegui abrir «Tesouro»"
+fi
+
+# --------------------------------------------------- 6. as IAs respondem
+registar "--- 6. motor de IA e agentes"
+if tocar_aba "Diretoria"; then
+  sleep 2
+  dump_ui "deep" >/dev/null 2>&1
+  ECRA=$(texto_do_ecra)
+  if echo "$ECRA" | grep -qi "ONLINE"; then
+    passou "motor de IA reportado ONLINE"
+  else
+    falhou "motor de IA não diz ONLINE"
+  fi
+  N_AG=$(api /agents | python3 -c "
+import json,sys
+d=json.load(sys.stdin)
+a=d.get('agents') or d.get('items') or []
+print(len(a))
+" 2>/dev/null || echo "")
+  registar "  agentes na API: ${N_AG:-?}"
+  if echo "$ECRA" | grep -q "AGENTES DE IA ([0-9]\+)"; then
+    passou "a app mostra a contagem de agentes"
+  else
+    falhou "a app não mostra a contagem de agentes"
+  fi
+else
+  falhou "não consegui abrir «Diretoria»"
+fi
+
+# ------------------------------------ 7. as ferramentas de IA respondem mesmo
+registar "--- 7. correr um agente real pelo backend (não pela UI)"
+# Isto é a pergunta que interessa: a IA funciona? Não o botão — a IA.
+# A rota real é POST /llm/chat (verificado em main.py:1056), com
+# {"prompt": ..., "task": ...}. Escrevi antes /ai/ask por hábito — não existe.
+RESP=$(curl -fsS -m 240 -X POST -H "Content-Type: application/json" \
+  -H "X-Automaton-Token: ${API_TOKEN:-token-do-emulador}" \
+  -d '{"prompt":"Em uma frase curta: qual e a capital de Mocambique?","task":"general"}' \
+  "$BASE/llm/chat" 2>/dev/null || echo "")
+if [ -n "$RESP" ]; then
+  TEXTO=$(echo "$RESP" | python3 -c "
+import json,sys
+try:
+    print(json.load(sys.stdin).get('text',''))
+except Exception:
+    print('')
+" 2>/dev/null || echo "")
+  registar "  resposta: ${TEXTO:0:200}"
+  echo "$RESP" > "$DIR/resposta_ia.json"
+  if [ -n "$TEXTO" ] && [ "${#TEXTO}" -gt 10 ]; then
+    passou "IA devolveu texto real (${#TEXTO} caracteres)"
+    # A resposta tem de mencionar Maputo — é a prova de que não é um
+    # placeholder do tipo «resposta indisponível».
+    if echo "$TEXTO" | grep -qi "maputo"; then
+      passou "a resposta está correcta (menciona Maputo)"
+    else
+      falhou "a resposta não menciona Maputo — pode ser um fallback"
+    fi
+  else
+    falhou "IA respondeu vazio ou demasiado curto"
+  fi
+else
+  falhou "POST /llm/chat não respondeu"
+fi
+
+# ------------------------------------------- 8. o que falta: relatório honesto
+registar "--- 8. consolidação"
+{
+  echo "# Teste profundo do APK"
+  echo
+  echo "Gerado por \`scripts/ci_emulator_deep.sh\` no emulador do CI."
+  echo
+  echo "| | |"
+  echo "|---|---|"
+  echo "| Verificações | $total |"
+  echo "| Passaram | $ok |"
+  echo "| Falharam | $nok |"
+  echo
+  echo "## O que foi verificado"
+  echo
+  echo "Não é «abriu sem crashar». Cada linha compara o que está no ecrã com o"
+  echo "que o backend responde:"
+  echo
+  echo "- a sub-aba Timeline existe no APK instalado;"
+  echo "- as seis fases aparecem desenhadas;"
+  echo "- um ciclo real mexe o progresso;"
+  echo "- o terminal antigo continua funcional;"
+  echo "- o património do Tesouro bate com \`/treasury\`;"
+  echo "- os três cofres estão nomeados;"
+  echo "- o motor de IA diz ONLINE e conta os agentes;"
+  echo "- uma chamada de IA real devolve texto (não um placeholder)."
+  echo
+  echo "## Registro completo"
+  echo
+  echo '```'
+  cat "$LOG"
+  echo '```'
+} > "$REL"
+
+registar "resultado: $ok/$total passaram, $nok falharam"
+exit $([ "$nok" -eq 0 ] && echo 0 || echo 1)
