@@ -108,8 +108,15 @@ class TimelineModelsTest {
 
     @Test
     fun `cor hex valida e convertida`() {
+        // `Color.value` é um ULong empacotado (espaço de cor + componentes),
+        // não um ARGB directo. Comparar com 0xFF22D3EE seria comparar coisas
+        // diferentes — o teste anterior fazia exactamente isso.
         val cor = com.automaton.holding.ui.components.corDaFase("#22D3EE")
-        assertEquals(0xFF22D3EE.toInt(), cor.value.toLong().toInt())
+        assertEquals(0xFF22D3EE.toInt(), (cor.value shr 32).toInt())
+        // E as componentes individuais, que é o que se vê no ecrã.
+        assertEquals(0x22, (cor.red * 255).toInt())
+        assertEquals(0xD3, (cor.green * 255).toInt())
+        assertEquals(0xEE, (cor.blue * 255).toInt())
     }
 
     @Test
