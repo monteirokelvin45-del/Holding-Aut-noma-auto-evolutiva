@@ -37,13 +37,30 @@ total=0
 
 registar() { echo "$*" | tee -a "$LOG"; }
 passou() { ok=$((ok + 1)); total=$((total + 1)); registar "  ✅ $*"; }
-falhou() { nok=$((nok + 1)); total=$((total + 1)); registar "  ❌ $*"; }
+falhou() {
+  nok=$((nok + 1)); total=$((total + 1)); registar "  ❌ $*"
+  # Guardar o dump é o que permite distinguir «a app não desenha» de «o teste
+  # não sabe ler». Sem isto, um parser cego custa uma iteração de 40 minutos.
+  if [ -s /tmp/deep.xml ]; then
+    cp /tmp/deep.xml "$DIR/falha_$(echo "$*" | tr -cs 'a-zA-Z0-9' '_' | cut -c1-40).xml" 2>/dev/null || true
+  fi
+}
 
 # ------------------------------------------------------------------ utilidades
 dump_ui() {  # $1 = nome
-  adb shell uiautomator dump "/sdcard/$1.xml" >/dev/null 2>&1
-  adb shell cat "/sdcard/$1.xml" 2>/dev/null > "/tmp/$1.xml"
-  [ -s "/tmp/$1.xml" ]
+  # O dump falha silenciosamente enquanto a UI anima ("could not get idle
+  # state"). Três tentativas com pausa resolvem; uma só produzia dumps
+  # vazios que eu lia como «a app não desenha».
+  local i
+  for i in 1 2 3; do
+    adb shell uiautomator dump "/sdcard/$1.xml" >/dev/null 2>&1
+    adb shell cat "/sdcard/$1.xml" 2>/dev/null > "/tmp/$1.xml"
+    if [ -s "/tmp/$1.xml" ] && grep -q "<node" "/tmp/$1.xml" 2>/dev/null; then
+      return 0
+    fi
+    sleep 1
+  done
+  return 1
 }
 
 # Texto visível no ecrã inteiro, numa linha por nó, sem tags de layout.
@@ -255,6 +272,23 @@ fi
 # ------------------------------------ 7. as ferramentas de IA respondem mesmo
 registar "--- 7. correr um agente real pelo backend (não pela UI)"
 # Isto é a pergunta que interessa: a IA funciona? Não o botão — a IA.
+# ---------------------------------------------------------------------------
+# Aviso que o teste deve dar, e que ainda não está corrigido:
+#
+# No run 46292253033, com o backend do CI e o GGUF AUSENTE (o modelo não vai
+# para o repositório), o motor escolhido foi o stub heurístico:
+#
+#   "[MOTOR LOCAL — SEM LLM] Tarefa: general. Resumo: Em uma frase curta:
+#    qual e a capital de Mocambique? [termos-chave: ...]"
+#
+# O ecrã «Motor de IA» do APK dizia «MOTOR NATIVO · ONLINE · zero chave,
+# zero custo». Ou seja: a app mostrava um motor de IA que não era um modelo,
+# e a resposta ecoava a pergunta como se fosse raciocínio. Um utilizador lê
+# aquilo como «a IA respondeu» quando não respondeu nada.
+#
+# Este teste passa a distinguir os dois casos em vez de aceitar qualquer
+# texto com mais de 10 caracteres.
+# ---------------------------------------------------------------------------
 # A rota real é POST /llm/chat (verificado em main.py:1056), com
 # {"prompt": ..., "task": ...}. Escrevi antes /ai/ask por hábito — não existe.
 RESP=$(curl -fsS -m 240 -X POST -H "Content-Type: application/json" \
@@ -271,7 +305,19 @@ except Exception:
 " 2>/dev/null || echo "")
   registar "  resposta: ${TEXTO:0:200}"
   echo "$RESP" > "$DIR/resposta_ia.json"
-  if [ -n "$TEXTO" ] && [ "${#TEXTO}" -gt 10 ]; then
+  # O stub anuncia-se no próprio texto. Não é falha do teste apanhá-lo; é
+  # o teste a funcionar.
+  if echo "$TEXTO" | grep -q "SEM LLM"; then
+    falhou "a IA devolveu o STUB heurístico, não um modelo — eco da pergunta"
+    registar "  ℹ️  o GGUF não está no CI. A app mostra «MOTOR NATIVO ONLINE»"
+    registar "      e o utilizador lê isso como uma IA a funcionar."
+    PROV=$(echo "$RESP" | python3 -c "
+import json,sys
+try: print(json.load(sys.stdin).get('meta',{}).get('provider','?'))
+except Exception: print('?')
+" 2>/dev/null || echo "?")
+    registar "  provider reportado: $PROV"
+  elif [ -n "$TEXTO" ] && [ "${#TEXTO}" -gt 10 ]; then
     passou "IA devolveu texto real (${#TEXTO} caracteres)"
     # A resposta tem de mencionar Maputo — é a prova de que não é um
     # placeholder do tipo «resposta indisponível».
