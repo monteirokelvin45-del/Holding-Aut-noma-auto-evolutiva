@@ -37,6 +37,16 @@ on:
         type: boolean
         required: false
         default: false
+      servir_publico:
+        description: "Servir o backend num URL público (para o APK no telemóvel, sem computador)"
+        type: boolean
+        required: false
+        default: false
+      minutos_publico:
+        description: "Minutos que o backend público fica no ar (5-350)"
+        type: string
+        required: false
+        default: "60"
 
 concurrency:
   group: android-apk-${{ github.ref }}
@@ -1018,3 +1028,68 @@ jobs:
           if [ -f saida_emulador/RELATORIO.md ]; then
             cat saida_emulador/RELATORIO.md >> "$GITHUB_STEP_SUMMARY"
           fi
+
+  # ===========================================================================
+  # Backend público — para testar o APK sem computador.
+  #
+  # O Presidente só tem telemóvel. Um backend em 10.0.2.2 ou num IP de Wi-Fi
+  # doméstica não lhe serve de nada. Aqui o backend corre no runner e expõe-se
+  # por um túnel Cloudflare: um URL https que o APK alcança de qualquer rede.
+  #
+  # Porque este job vive no workflow 02 e não num ficheiro próprio: o GitHub
+  # só registou o workflow 02 neste repositório (verificado: um ficheiro novo,
+  # mesmo mínimo, não aparece em `actions/workflows` e o dispatch devolve 404).
+  # Não vale a pena insistir numa organização mais bonita se ela não corre.
+  #
+  # Disparo manual. Sem cron: um backend exposto 24/7 sem vigilância é uma
+  # superfície de ataque, e um runner não é um servidor.
+  # ===========================================================================
+  servir_publico:
+    name: Servir backend público
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.servir_publico }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Arrancar backend e túnel
+        env:
+          API_ACCESS_TOKEN: ${{ secrets.AUTOMATON_API_TOKEN || 'apk-token-publico' }}
+        run: |
+          set -uo pipefail
+          MIN="${{ inputs.minutos_publico }}"
+          # Guardas: o timeout do job é 360 e o fim precisa de margem para
+          # publicar o resumo. Um valor inválido não pode rebentar o passo.
+          MIN=$(printf '%s' "$MIN" | tr -cd '0-9')
+          [ -z "$MIN" ] && MIN=60
+          if [ "$MIN" -lt 5 ]; then MIN=5; fi
+          if [ "$MIN" -gt 350 ]; then MIN=350; fi
+          echo "minutos efectivos: $MIN"
+          bash scripts/servir_publico.sh "$MIN"
+
+      - name: Resumo com URL e token
+        if: always()
+        run: |
+          {
+            echo "## Ligação ao APK"
+            echo
+            if [ -f /tmp/ligacao.env ]; then
+              # shellcheck disable=SC1091
+              . /tmp/ligacao.env
+              echo "| Campo | Valor |"
+              echo "|---|---|"
+              echo "| **Endereço** | \`$URL\` |"
+              echo "| **Token** | \`$TOKEN\` |"
+              echo
+              echo "Escreve os dois no ecrã «Ligar ao backend» do APK."
+              echo "Funciona em Wi-Fi ou em dados móveis."
+            else
+              echo "Sem ligação: o backend ou o túnel não arrancaram."
+              echo "Ver o log do passo «Arrancar backend e túnel»."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
