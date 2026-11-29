@@ -39,11 +39,15 @@ registar() { echo "$*" | tee -a "$LOG"; }
 passou() { ok=$((ok + 1)); total=$((total + 1)); registar "  ✅ $*"; }
 falhou() {
   nok=$((nok + 1)); total=$((total + 1)); registar "  ❌ $*"
-  # Guardar o dump é o que permite distinguir «a app não desenha» de «o teste
-  # não sabe ler». Sem isto, um parser cego custa uma iteração de 40 minutos.
-  if [ -s /tmp/deep.xml ]; then
-    cp /tmp/deep.xml "$DIR/falha_$(echo "$*" | tr -cs 'a-zA-Z0-9' '_' | cut -c1-40).xml" 2>/dev/null || true
-  fi
+  # Dump FRESCO, não o que estiver em /tmp: quando a verificação falha por o
+  # ecrã não ter mudado, o /tmp/deep.xml ainda é o do ecrã anterior e a prova
+  # seria enganadora (foi o que aconteceu: não saiu dump nenhum no run
+  # 46294860995 e fiquei sem saber se a aba abriu).
+  local nome
+  nome=$(echo "$*" | tr -cs 'a-zA-Z0-9' '_' | cut -c1-40)
+  adb shell uiautomator dump /sdcard/falha.xml >/dev/null 2>&1
+  adb pull /sdcard/falha.xml "$DIR/falha_${nome}.xml" >/dev/null 2>&1 || true
+  cp /tmp/deep.xml "$DIR/falha_${nome}_anterior.xml" 2>/dev/null || true
 }
 
 # ------------------------------------------------------------------ utilidades
@@ -128,7 +132,30 @@ for no in raiz.iter():
 PY
 )
   fi
-  [ -n "$xy" ] || return 1
+  if [ -z "$xy" ]; then
+    registar "  ℹ️  não encontrei \"$alvo\" no dump; etiquetas presentes na barra:"
+    python3 - <<'PY2' 2>/dev/null | head -8 | sed 's/^/       /' | tee -a "$LOG"
+import re
+from xml.etree import ElementTree as ET
+try:
+    raiz = ET.parse("/tmp/nav.xml").getroot()
+except Exception:
+    raise SystemExit
+for no in raiz.iter():
+    b = no.get("bounds", "")
+    m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", b)
+    if not m:
+        continue
+    y1 = int(m.group(2))
+    if y1 < 2100:      # só a barra inferior
+        continue
+    t = (no.get("text") or "").strip()
+    d = (no.get("content-desc") or "").strip()
+    if t or d:
+        print(f"text={t!r} desc={d!r} clickable={no.get('clickable')}")
+PY2
+    return 1
+  fi
   # shellcheck disable=SC2086
   adb shell input tap $xy >/dev/null 2>&1
   sleep 2
