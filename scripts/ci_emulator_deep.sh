@@ -556,6 +556,11 @@ print('sim' if d.get('tem_modelo') else 'nao')
       # Diretoria. Se a página rolar para a lista de agentes, o cartão sai do
       # ecrã e a verificação falha por posição, não por conteúdo. Sem este
       # registo não se distingue uma coisa da outra.
+      # Sonda: o cartão «Motor de IA» é incondicional e não aparece em 52
+      # textos de ecrã. Se `ai` fosse nulo a explicação seria essa; se não,
+      # o cartão está desenhado onde o dump não chega. Distinguir as duas é
+      # o que faltava há três runs.
+      registar "  (SONDA) agentes na página (cfo treasury): $(echo "$ECRA" | grep -c "cfo treasury")"
       registar "  (DIAG) «SEM MODELO» no ecrã: $(echo "$ECRA" | grep -c "SEM MODELO")"
       registar "  (DIAG) «Motor de IA» no ecrã: $(echo "$ECRA" | grep -c "Motor de IA")"
       registar "  (DIAG) «ONLINE» no ecrã: $(echo "$ECRA" | grep -c "ONLINE")"
