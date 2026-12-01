@@ -11,7 +11,7 @@ diz isso.
 
 | O quê | Como foi verificado | Resultado |
 |---|---|---|
-| Testes Python | `pytest backend/tests -q` num venv **limpo** | **342 passaram, 0 falharam, 5 saltados** |
+| Testes Python | `pytest backend/tests -q` num venv **limpo** | **348 passaram, 0 falharam, 5 saltados** |
 | Cassettes de IA | `pytest test_llm_cassettes.py` | 7 passaram, incl. teste de que não guarda chaves |
 | Kokoro fala português | `kokoro_local.sintetizar(...)` nas 3 vozes PT | amplitudes **16499 / 14686 / 20460** (0 seria silêncio) |
 | Pesos do Kokoro íntegros | `sha256sum models/kokoro/kokoro-q8.onnx` | `fbae9257…1478`, igual ao instalador |
@@ -25,11 +25,11 @@ diz isso.
 
 | O quê | Porque não |
 |---|---|
-| As abas do APK abrem no emulador | Corrigido em duas frentes: o dump (0 bytes por `adb shell cat`) e o sítio onde o teste corre (emulador desligado). **À espera de run verde** |
+| As abas do APK abrem no emulador | Dump corrigido (`adb pull`) e o teste passou a correr com o emulador ligado. **O dump já lê o ecrã real** (run `46648403034`), mas as verificações ainda falham por o teste começar no ecrã errado — corrigido, à espera de run |
 | O APK actual compila | Compilou no run `46643209053` (job ✅), mas o código mudou depois |
 | A IA responde com um modelo | No CI não há GGUF; o teste reporta `provider: local` = stub. É o comportamento correcto, não uma falha |
 | O APK no link serve | O ficheiro no workspace é antigo; só depois de run verde de compilação |
-| 336 -> 342 | +4 do ciclo resiliente, +7 das cassettes, -5 de testes substituídos. O total subiu; o que interessa é que num venv limpo não há falhas |
+| 336 -> 348 | +4 do ciclo resiliente, +7 das cassettes, +6 do endpoint de artefactos, -5 substituídos. Num venv limpo não há falhas |
 
 ## 3. O que mudou nesta ronda
 
@@ -58,12 +58,17 @@ stderr do `adb`, a resposta estava na primeira linha.
 
 ## 4. O que ainda falta, por ordem de importância
 
-1. **Verde no emulador** — saber que as 14 verificações passam, não 3.
+1. **Verde no emulador** — o melhor até agora foi **6/18**. As restantes falhas
+   eram, numa leitura honesta, três bugs do teste e não da app: começava no
+   ecrã onde o teste anterior o deixou, exigia «ONLINE» a um APK que
+   correctamente diz «SEM MODELO», e chamava «ausente» a um cofre que estava
+   abaixo da dobra. As três correcções estão feitas e por confirmar.
 2. ~~Cassettes de LLM~~ — **feito** (`backend/core/llm_cassettes.py`, 7 testes).
    Falta gravar as cassettes do modelo real: neste ambiente não há GGUF, e uma
    cassette inventada seria pior do que nenhuma.
-3. **`[Ver PDF/MP4]` por `artifact_path`** na sub-aba Timeline — o artefacto é
-   produzido e o caminho existe, mas o APK não dá para o abrir.
+3. ~~`[Ver PDF/MP4]`~~ — **feito**. `GET /api/artifact` com guarda contra
+   `..`, botão no `PhaseStepper` só quando há ficheiro. Falta ver o botão
+   aparecer no emulador com um artefacto real.
 4. **Testes Kotlin novos** (14) escritos e nunca corridos.
 
 ---
