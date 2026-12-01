@@ -501,6 +501,22 @@ PYC
     if [ -n "$COMPLETO" ]; then
       registar "  (página inteira: $(echo "$COMPLETO" | wc -l) textos)"
       ECRA="$COMPLETO"
+      # Guardar a lista completa: as 200 primeiras letras no log não dizem
+      # se o cartão «Motor de IA» existe ou não, e já gastei dois runs a
+      # adivinhar. Com este ficheiro lê-se.
+      echo "$COMPLETO" | tr '|' '\n' > "$DIR/textos_diretoria.txt" 2>/dev/null || true
+      registar "  (textos em textos_diretoria.txt)"
+  # Se os cartões do topo não estiverem na lista, o ecrã lido não é a
+  # Diretoria — e todas as conclusões seguintes seriam sobre outro sítio.
+  # Os dois primeiros cartões são «RH de IA» e «Contabilidade & Impostos»
+  # (este último escapado como `&amp;`).
+  for marca in "RH de IA" "Contabilidade"; do
+    if echo "$ECRA" | grep -q "$marca"; then
+      registar "  (confirmação) «$marca» presente — é a Diretoria"
+    else
+      registar "  (confirmação) «$marca» AUSENTE do ecrã lido"
+    fi
+  done
     fi
   fi
   # O ecrã tem de dizer a VERDADE sobre o motor, não «ONLINE» sempre.
