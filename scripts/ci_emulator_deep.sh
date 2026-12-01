@@ -541,6 +541,46 @@ d=json.load(sys.stdin)
 print('sim' if d.get('tem_modelo') else 'nao')
 " 2>/dev/null || echo "?")
   registar "  backend diz tem_modelo: $TEM_MODELO"
+  # ------------------------------------------------------------------
+  # Rolar e reler ANTES de julgar o motor.
+  #
+  # O cartão «Motor de IA» é o 4.º de 7; o dump da vista inicial não o
+  # apanha (os últimos textos lidos são do 3.º cartão). Julgar primeiro e
+  # diagnosticar depois deu um relatório em que o diagnóstico dizia «1
+  # «SEM MODELO»» e a conclusão dizia «a app não avisa». O diagnóstico
+  # estava a correr dentro do ramo de falha — a conclusão tinha sido
+  # tomada antes de se olhar.
+  #
+  # Rolar DENTRO do conteúdo: a barra de navegação fica em y≈1986..2074 e
+  # um swipe de 1700 para 700 atravessava-a, abrindo a aba «Esquadrões».
+  # ------------------------------------------------------------------
+  registar "  (SONDA) agentes na página: $(echo "$ECRA" | grep -c "cfo treasury")"
+  adb shell input swipe 540 1500 540 900 300 >/dev/null 2>&1
+  sleep 1
+  adb shell input swipe 540 1500 540 900 300 >/dev/null 2>&1
+  sleep 1
+  adb shell uiautomator dump --compressed /sdcard/comp2.xml >/dev/null 2>&1
+  adb pull /sdcard/comp2.xml /tmp/comp2.xml >/dev/null 2>&1
+  if [ -s /tmp/comp2.xml ]; then
+    DEPOIS=$(python3 - <<'PYD' 2>/dev/null
+import re
+try:
+    bruto = open("/tmp/comp2.xml", encoding="utf-8", errors="ignore").read()
+except OSError:
+    raise SystemExit
+for m in re.finditer(r'(?:text|content-desc)="([^"]+)"', bruto):
+    print(m.group(1))
+PYD
+)
+    echo "$DEPOIS" | tr '|' '\n' > "$DIR/textos_diretoria_rolado.txt" 2>/dev/null || true
+    ECRA="$ECRA
+$DEPOIS"
+    registar "  (SONDA) depois de rolar: $(echo "$DEPOIS" | grep -c "Motor de IA") «Motor de IA»"
+  fi
+  registar "  (DIAG) «SEM MODELO» no ecrã: $(echo "$ECRA" | grep -c "SEM MODELO")"
+  registar "  (DIAG) «Motor de IA» no ecrã: $(echo "$ECRA" | grep -c "Motor de IA")"
+  registar "  (DIAG) «ONLINE» no ecrã: $(echo "$ECRA" | grep -c "ONLINE")"
+
   if [ "$TEM_MODELO" = "sim" ]; then
     if echo "$ECRA" | grep -qi "ONLINE"; then
       passou "há modelo e o ecrã diz ONLINE"
@@ -552,49 +592,6 @@ print('sim' if d.get('tem_modelo') else 'nao')
       passou "sem modelo e o ecrã diz SEM MODELO (não mente)"
     else
       registar_barra
-      # Diagnóstico explícito: o cartão «Motor de IA» é o primeiro da
-      # Diretoria. Se a página rolar para a lista de agentes, o cartão sai do
-      # ecrã e a verificação falha por posição, não por conteúdo. Sem este
-      # registo não se distingue uma coisa da outra.
-      # Sonda: o cartão «Motor de IA» é incondicional e não aparece em 52
-      # textos de ecrã. Se `ai` fosse nulo a explicação seria essa; se não,
-      # o cartão está desenhado onde o dump não chega. Distinguir as duas é
-      # o que faltava há três runs.
-      registar "  (SONDA) agentes na página (cfo treasury): $(echo "$ECRA" | grep -c "cfo treasury")"
-      # O cartão «Motor de IA» é o 4.º de 7. O dump parece parar antes dele:
-      # os últimos textos lidos são do 3.º cartão (Juiz Eval). Rolar e reler
-      # a página inteira é a única forma de o ver sem depender do scroll
-      # inicial — e a lista de agentes empurra-o para baixo.
-      # Rolar DENTRO do conteúdo: começar no meio do ecrã e acabar bem
-      # acima da barra de navegação (que fica em y≈1986..2074). Um swipe de
-      # 1700 para 700 atravessava a barra e abria a aba «Esquadrões» — o
-      # ecrã seguinte era outro e eu estava a procurar o motor num sítio
-      # onde ele nunca estaria.
-      adb shell input swipe 540 1500 540 900 300 >/dev/null 2>&1
-      sleep 1
-      adb shell input swipe 540 1500 540 900 300 >/dev/null 2>&1
-      sleep 1
-      adb shell uiautomator dump --compressed /sdcard/comp2.xml >/dev/null 2>&1
-      adb pull /sdcard/comp2.xml /tmp/comp2.xml >/dev/null 2>&1
-      if [ -s /tmp/comp2.xml ]; then
-        DEPOIS=$(python3 - <<'PYD' 2>/dev/null
-import re
-try:
-    bruto = open("/tmp/comp2.xml", encoding="utf-8", errors="ignore").read()
-except OSError:
-    raise SystemExit
-for m in re.finditer(r'(?:text|content-desc)="([^"]+)"', bruto):
-    print(m.group(1))
-PYD
-)
-        echo "$DEPOIS" | tr '|' '\n' > "$DIR/textos_diretoria_rolado.txt" 2>/dev/null || true
-        ECRA="$ECRA
-$DEPOIS"
-        registar "  (SONDA) depois de rolar: $(echo "$DEPOIS" | grep -c "Motor de IA") «Motor de IA»"
-      fi
-      registar "  (DIAG) «SEM MODELO» no ecrã: $(echo "$ECRA" | grep -c "SEM MODELO")"
-      registar "  (DIAG) «Motor de IA» no ecrã: $(echo "$ECRA" | grep -c "Motor de IA")"
-      registar "  (DIAG) «ONLINE» no ecrã: $(echo "$ECRA" | grep -c "ONLINE")"
       falhou "sem modelo e o ecrã não avisa — o utilizador lê ONLINE e acredita"
     fi
   else
