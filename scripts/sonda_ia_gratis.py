@@ -314,6 +314,35 @@ def medir(token: str = "") -> Dict[str, Any]:
     }
 
 
+def estado_do_motor(url: str, token: str) -> Dict[str, Any]:
+    """Pergunta ao backend o que ele pensa dos seus próprios modelos.
+
+    Sem isto, um `provider=local` no `/llm/chat` é um sintoma sem diagnóstico:
+    pode ser «nenhum provider configurado», «quota», «chave inválida» ou «todos
+    falharam». O `status()` do router diz qual dos quatro.
+    """
+    pedido = urllib.request.Request(
+        url.rstrip("/") + "/llm/status",
+        headers={"X-Automaton-Token": token},
+    )
+    # `/agents` é a rota que já devolve `llm_router.status()` completo
+    # (main.py, «llm»: llm_router.status()). Não existe `/llm/status` nem
+    # `/bridge`; procurei e não encontrei — a primeira versão desta função
+    # inventou um caminho e o diagnóstico saiu vazio.
+    for caminho in ("/agents", "/system/status"):
+        try:
+            pedido = urllib.request.Request(
+                url.rstrip("/") + caminho,
+                headers={"X-Automaton-Token": token},
+            )
+            with urllib.request.urlopen(pedido, timeout=60) as resposta:
+                return {"caminho": caminho, "dados": json.loads(resposta.read().decode())}
+        except Exception as exc:
+            ultimo = f"{caminho}: {type(exc).__name__}"
+            continue
+    return {"caminho": None, "erro": ultimo}
+
+
 def testar_backend(url: str, token: str) -> Dict[str, Any]:
     """Pergunta ao backend que está a correr, não só ao fornecedor.
 
@@ -365,6 +394,7 @@ def main() -> int:
     url_backend = os.environ.get("BACKEND_URL", "")
     token_backend = os.environ.get("BACKEND_TOKEN", "apk-token-publico")
     if url_backend:
+        relatorio["motor"] = estado_do_motor(url_backend, token_backend)
         relatorio["backend"] = testar_backend(url_backend, token_backend)
     if "--json" in sys.argv:
         print(json.dumps(relatorio, indent=2, ensure_ascii=False))
@@ -382,6 +412,15 @@ def main() -> int:
             print(f"      {resposta['pergunta']:<12} [{resposta['http']}] {resposta['texto'][:70]}")
     print("=" * 70)
     print(f"modelos reais: {relatorio['modelos_reais'] or 'nenhum'}")
+
+    motor = relatorio.get("motor") or {}
+    if motor.get("dados"):
+        print("=" * 70)
+        print(f"  MOTOR DO SERVIDOR ({motor['caminho']})")
+        print("=" * 70)
+        print(json.dumps(motor["dados"], indent=2, ensure_ascii=False)[:1800])
+    elif motor:
+        print(f"motor: não consegui ler ({motor.get('erro')})")
 
     backend = relatorio.get("backend")
     if backend:
