@@ -166,6 +166,12 @@ for no in raiz.iter():
     # encontrava nada e o diagnóstico saía sempre vazio.
     if y2 < 1900:
         continue
+    # Só a barra: itens de navegação são clicáveis. Sem esta condição, o
+    # texto do conteúdo («Cofre de Poupança») aparecia como se fosse uma
+    # etiqueta da barra — e eu li isso como prova de que a barra existia
+    # quando estava a ler outra coisa.
+    if (no.get("clickable") or "") != "true":
+        continue
     t = (no.get("text") or "").strip()
     d = (no.get("content-desc") or "").strip()
     if t or d:
@@ -191,6 +197,28 @@ esperar_texto() {  # $1 = texto, $2 = tentativas
 
 api() { curl -fsS -m 20 "$BASE$1" 2>/dev/null; }
 
+# Volta ao ecrã de partida antes de uma verificação.
+#
+# Porque existe: o `ci_emulator_buttons` corre ANTES deste script, no mesmo
+# emulador, e termina no diálogo de saque do Tesouro. O teste profundo
+# assumia que estava no ecrã inicial. No run 46648403034 isso produziu
+# ««Timeline» ausente» e «não encontrei o botão «Terminal»» para uma app que
+# tem ambos — o dump mostrava «Cofre de Poupança» na mesma linha em que
+# procurava a barra.
+ponto_de_partida() {  # $1 = aba onde queremos estar
+  local destino="$1"
+  # Já lá estamos? Não tocar evita marcar falha por um toque redundante.
+  if dump_ui deep >/dev/null 2>&1 && texto_do_ecra | grep -qx -- "$destino"; then
+    return 0
+  fi
+  if tocar_aba "$destino"; then return 0; fi
+  # Se a aba não estiver à vista, pode haver um diálogo por cima: recuar
+  # uma vez costuma chegar (o diálogo só se abre por acção nossa).
+  adb shell input keyevent 4 >/dev/null 2>&1
+  sleep 2
+  tocar_aba "$destino"
+}
+
 # =============================================================================
 registar "=== teste profundo do APK ==="
 
@@ -207,7 +235,7 @@ fi
 registar "--- 1. o APK instalado tem a timeline?"
 # Verificação por fora do ecrã: se o botão «Timeline» não existir no dump, a
 # app instalada não é a que foi compilada neste run.
-if tocar_aba "Ao Vivo"; then
+if ponto_de_partida "Ao Vivo"; then
   # `esperar_texto` faz o seu próprio `dump_ui deep` em cada tentativa, por
   # isso não se reutiliza um dump antigo. No run 46648403034 a conclusão
   # ««Timeline» ausente» saiu de um ecrã que não era o da aba «Ao Vivo» —
@@ -261,7 +289,7 @@ fi
 
 # --------------------------------------------- 4. Terminal continua a existir
 registar "--- 4. o terminal antigo não desapareceu"
-if tocar_aba "Terminal"; then
+if ponto_de_partida "Ao Vivo" && tocar_aba "Terminal"; then
   if esperar_texto "SYSTEM_STARTED\|CONNECTED\|AO VIVO\|terminal\|Terminal" 10; then
     passou "aba Terminal abre e mostra eventos"
   else
@@ -273,7 +301,7 @@ fi
 
 # --------------------------------------------------- 5. dados batem certo
 registar "--- 5. os números do ecrã batem com a API"
-if tocar_aba "Tesouro"; then
+if ponto_de_partida "Tesouro"; then
   sleep 2
   dump_ui "deep" >/dev/null 2>&1
   ECRA=$(texto_do_ecra)
@@ -316,7 +344,7 @@ fi
 
 # --------------------------------------------------- 6. as IAs respondem
 registar "--- 6. motor de IA e agentes"
-if tocar_aba "Diretoria"; then
+if ponto_de_partida "Diretoria"; then
   sleep 2
   dump_ui "deep" >/dev/null 2>&1
   ECRA=$(texto_do_ecra)
