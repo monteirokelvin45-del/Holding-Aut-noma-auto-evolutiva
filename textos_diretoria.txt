@@ -1,0 +1,52 @@
+DIRETORIA
+RH de IA
+AGENTES
+7
+A REVER
+0
+cfo treasury
+v1
+—
+demand validator
+v1
+—
+eval judge
+v1
+—
+infoproducts affiliate
+v1
+—
+micro saas dev
+v1
+—
+scout hunter
+v1
+—
+Contabilidade &amp; Impostos
+RECEITA 30D
+$0.00
+IMPOSTOS
+$0.00
+FASE
+1
+Regra de abate: 7 dias sem tracção ou 21 dias sem o primeiro dólar =&gt; proposta de abate ao Presidente.
+Juiz Eval (qualidade)
+AVALIAÇÕES
+0
+APROVADAS
+0
+REPROVADAS
+0
+Nota média: —/100
+Limiar obrigatório: 85/100. Abaixo disto, refazer.
+Automaton Holding
+Fase 1 · 2 pendentes
+Ligação ao backend: http://10.0.2.2:8000
+Actualizar
+Kill switch
+STOP
+Ao Vivo
+Aprovar
+Tesouro
+Diretoria
+Esquadrões

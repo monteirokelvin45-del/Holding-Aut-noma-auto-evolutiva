@@ -1,0 +1,31 @@
+[17:54:44] à espera do dispositivo
+[17:54:44] modelo: Android SDK built for x86_64 · Android 11
+[17:54:44] a instalar /tmp/apk/app-debug.apk
+Performing Streamed Install
+Success
+[17:54:45] OK   APK instalado
+[17:54:46] a arrancar com.automaton.holding.debug/com.automaton.holding.MainActivity
+Starting: Intent { cmp=com.automaton.holding.debug/com.automaton.holding.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.automaton.holding.debug/com.automaton.holding.MainActivity
+TotalTime: 3061
+WaitTime: 3063
+Complete
+[17:55:01] OK   processo vivo (pid 2079)
+[17:55:08] OK   aba 'Aprovar' aberta (título "MESA DE APROVAÇÕES" visível)
+[17:55:08] OK   screenshot 02_aprovar.png (172965 bytes)
+[17:55:14] OK   aba 'Tesouro' aberta (título "COFRES" visível)
+[17:55:15] OK   screenshot 03_tesouro.png (243155 bytes)
+[17:55:21] OK   aba 'Diretoria' aberta (título "DIRETORIA" visível)
+[17:55:21] OK   screenshot 04_diretoria.png (227310 bytes)
+[17:55:28] OK   aba 'Esquadrões' aberta (título "ABATIDOS" visível)
+[17:55:28] OK   screenshot 05_esquadroes.png (109816 bytes)
+[17:55:35] OK   aba 'Ao Vivo' aberta (título "TERMINAL DE OPERAÇÕES\|✨ Timeline" visível)
+[17:55:35] OK   screenshot 06_ao_vivo_de_volta.png (158027 bytes)
+[17:55:35] a copiar o logcat
+[17:55:35] OK   sem FATAL EXCEPTION
+[17:55:35] OK   WebSocket ligado ao backend
+[17:55:35] OK   backend recebeu 19 pedidos GET da app
+[17:55:35] OK   backend registou a ligação /ws/live
+[17:55:35] fim: 0 falha(s)

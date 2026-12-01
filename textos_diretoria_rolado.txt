@@ -1,0 +1,37 @@
+Regra de abate: 7 dias sem tracção ou 21 dias sem o primeiro dólar =&gt; proposta de abate ao Presidente.
+Juiz Eval (qualidade)
+AVALIAÇÕES
+0
+APROVADAS
+0
+REPROVADAS
+0
+Nota média: —/100
+Limiar obrigatório: 85/100. Abaixo disto, refazer.
+Motor de IA
+ESTADO
+SEM MODELO
+MOTOR
+HEURISTIC-V1 (ST
+MODELOS
+1
+Só há o motor heurístico (is_llm=false): responde por regras, sem modelo de linguagem. Configure um modelo no backend para haver raciocínio.
+CrewAI ausente (caminho nativo) · orquestração declarativa em agents.yaml
+PORTÕES DE ELIMINAÇÃO
+Aprovadas 0 de 8 — o limiar é 8/12. Nada é produzido sem sinal de que alguém pague.
+❌ 4/12  Marvisak/VIctory: An attempt at running GTA VI
+❌ 4/12  trustno1-coder/VIctory-NVIDIA: VIctory (Xbox S
+❌ 6/12  erkamyaman/rust-anything: Rewrite your app in 
+«Popularidade não é pagamento»: uma pontuação de 100/100 num repositório não diz que alguém paga.
+AGENTES DE IA (17)
+Automaton Holding
+Fase 1 · 2 pendentes
+Ligação ao backend: http://10.0.2.2:8000
+Actualizar
+Kill switch
+STOP
+Ao Vivo
+Aprovar
+Tesouro
+Diretoria
+Esquadrões

@@ -1,0 +1,133 @@
+venv existe: sim
+Python 3.12.16
+Package           Version
+----------------- ----------
+annotated-types   0.8.0
+anyio             4.16.0
+certifi           2026.11.20
+click             8.5.1
+fastapi           0.115.6
+h11               0.16.0
+httpcore          1.0.9
+httpx             0.29.0
+idna              3.20
+pip               26.3
+pydantic          2.10.4
+pydantic_core     2.27.2
+PyYAML            6.0.4
+starlette         0.41.3
+typing_extensions 4.16.0
+uvicorn           0.34.0
+websockets        12.0
+--- backend.log ---
+INFO:     127.0.0.1:47544 - "GET /squads HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47544 - "GET /governance HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47544 - "GET /validation HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47544 - "GET /squads/scout/portoes HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47544 - "GET /agents HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53876 - "GET /api/timeline/fases HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53882 - "GET /system/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53882 - "GET /treasury HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53882 - "GET /approvals HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53882 - "GET /agents HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59168 - "GET /api/timeline/fases HTTP/1.1" 200 OK
+2026-12-01 17:58:53,172 | INFO    | automaton.core.bus                 | [cycle_started/ceo_orchestrator] Ciclo iniciado (api).
+2026-12-01 17:58:53,231 | INFO    | automaton.squads.scout             | Scout: HTTP 403 em https://www.reddit.com/r/SideProject/hot.json
+2026-12-01 17:58:53,248 | INFO    | automaton.squads.scout             | Scout: HTTP 403 em https://www.reddit.com/r/Entrepreneur/hot.json
+2026-12-01 17:58:53,263 | INFO    | automaton.squads.scout             | Scout: HTTP 403 em https://www.reddit.com/r/PassiveIncome/hot.json
+2026-12-01 17:58:53,271 | INFO    | automaton.core.bus                 | [scout_scan_completed/scout_hunter] Scout encontrou 8 sinais, 0 passaram os portões de eliminação. A causa mais comum: 1 — dor / gasto existente (8 de 8 eliminadas).
+2026-12-01 17:58:53,315 | INFO    | automaton.core.bus                 | [cycle_completed/ceo_orchestrator] Ciclo cyc_20261201T175853 · 0 smoke test(s) novo(s) · 0 produção(ões) · 0 ordem(ns) de abate para aprovação · 2 aprovação(ões) pendente(s) ($17.00)
+INFO:     127.0.0.1:59182 - "POST /cycle/run HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59198 - "GET /api/timeline/fases HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50626 - "GET /system/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50626 - "GET /treasury HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50626 - "GET /approvals HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50626 - "GET /agents HTTP/1.1" 200 OK
+INFO:     127.0.0.1:34522 - "GET /treasury HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45682 - "GET /api/artifact?path=artifacts/_ci_artefacto.pdf HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45688 - "GET /api/artifact?path=../../etc/passwd HTTP/1.1" 403 Forbidden
+INFO:     127.0.0.1:45696 - "GET /system/status HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45696 - "GET /treasury HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45696 - "GET /approvals HTTP/1.1" 200 OK
+INFO:     127.0.0.1:45696 - "GET /agents HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58668 - "GET /agents HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58684 - "GET /agents HTTP/1.1" 200 OK
+2026-12-01 17:59:39,318 | INFO    | automaton.core.observability       | Langfuse desactivado: tracing fica em buffer local.
+INFO:     127.0.0.1:58700 - "POST /llm/chat HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58714 - "GET /status HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:58726 - "GET /squads/scout/portoes HTTP/1.1" 200 OK
+INFO:     connection closed
+INFO:     connection closed
+2026-12-01 17:59:50,879 | INFO    | automaton.api                      | Cliente da timeline desligado.
+2026-12-01 17:59:50,879 | INFO    | automaton.api                      | Cliente WebSocket desligado.
+--- saída do emulador ---
+total 1328
+drwxr-xr-x  2 runner runner   4096 Dec  1 17:55 .
+drwxr-xr-x 15 runner runner   4096 Dec  1 17:59 ..
+-rw-r--r--  1 runner runner 172965 Dec  1 17:55 02_aprovar.png
+-rw-r--r--  1 runner runner 243155 Dec  1 17:55 03_tesouro.png
+-rw-r--r--  1 runner runner 227310 Dec  1 17:55 04_diretoria.png
+-rw-r--r--  1 runner runner 109816 Dec  1 17:55 05_esquadroes.png
+-rw-r--r--  1 runner runner 158027 Dec  1 17:55 06_ao_vivo_de_volta.png
+-rw-r--r--  1 runner runner   1374 Dec  1 17:55 RELATORIO.md
+-rw-r--r--  1 runner runner   1489 Dec  1 17:55 adb.log
+-rw-r--r--  1 runner runner   2837 Dec  1 17:55 backend.log
+-rw-r--r--  1 runner runner 416427 Dec  1 17:55 logcat.txt
+total 1328
+drwxr-xr-x  2 runner runner   4096 Dec  1 17:55 .
+drwxr-xr-x 15 runner runner   4096 Dec  1 17:59 ..
+-rw-r--r--  1 runner runner 172965 Dec  1 17:55 02_aprovar.png
+-rw-r--r--  1 runner runner 243155 Dec  1 17:55 03_tesouro.png
+-rw-r--r--  1 runner runner 227310 Dec  1 17:55 04_diretoria.png
+-rw-r--r--  1 runner runner 109816 Dec  1 17:55 05_esquadroes.png
+-rw-r--r--  1 runner runner 158027 Dec  1 17:55 06_ao_vivo_de_volta.png
+-rw-r--r--  1 runner runner   1374 Dec  1 17:55 RELATORIO.md
+-rw-r--r--  1 runner runner   1489 Dec  1 17:55 adb.log
+-rw-r--r--  1 runner runner   2837 Dec  1 17:55 backend.log
+-rw-r--r--  1 runner runner 416427 Dec  1 17:55 logcat.txt
+[17:54:44] à espera do dispositivo
+[17:54:44] modelo: Android SDK built for x86_64 · Android 11
+[17:54:44] a instalar /tmp/apk/app-debug.apk
+Performing Streamed Install
+Success
+[17:54:45] OK   APK instalado
+[17:54:46] a arrancar com.automaton.holding.debug/com.automaton.holding.MainActivity
+Starting: Intent { cmp=com.automaton.holding.debug/com.automaton.holding.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.automaton.holding.debug/com.automaton.holding.MainActivity
+TotalTime: 3061
+WaitTime: 3063
+Complete
+[17:55:01] OK   processo vivo (pid 2079)
+[17:55:08] OK   aba 'Aprovar' aberta (título "MESA DE APROVAÇÕES" visível)
+[17:55:08] OK   screenshot 02_aprovar.png (172965 bytes)
+[17:55:14] OK   aba 'Tesouro' aberta (título "COFRES" visível)
+[17:55:15] OK   screenshot 03_tesouro.png (243155 bytes)
+[17:55:21] OK   aba 'Diretoria' aberta (título "DIRETORIA" visível)
+[17:55:21] OK   screenshot 04_diretoria.png (227310 bytes)
+[17:55:28] OK   aba 'Esquadrões' aberta (título "ABATIDOS" visível)
+[17:55:28] OK   screenshot 05_esquadroes.png (109816 bytes)
+[17:55:35] OK   aba 'Ao Vivo' aberta (título "TERMINAL DE OPERAÇÕES\|✨ Timeline" visível)
+[17:55:35] OK   screenshot 06_ao_vivo_de_volta.png (158027 bytes)
+[17:55:35] a copiar o logcat
+[17:55:35] OK   sem FATAL EXCEPTION
+[17:55:35] OK   WebSocket ligado ao backend
+[17:55:35] OK   backend recebeu 19 pedidos GET da app
+[17:55:35] OK   backend registou a ligação /ws/live
+[17:55:35] fim: 0 falha(s)
+--- estado do AVD ---
+List of devices attached
+
+total 16
+drwxr-xr-x 3 runner runner 4096 Dec  1 17:54 .
+drwxr-xr-x 3 runner runner 4096 Dec  1 17:54 ..
+drwxr-xr-x 4 runner runner 4096 Dec  1 17:59 test.avd
+-rw-r--r-- 1 runner runner   81 Dec  1 17:54 test.ini
+crw-rw-rw- 1 root kvm 10, 232 Dec  1 17:59 /dev/kvm
+4
+               total        used        free      shared  buff/cache   available
+Mem:           15983        1043        7243          50        8091       14939
+Swap:           3071           0        3071
+--- emulador: processos e erros ---
+runner      4329  1.0  0.0  35032 15496 ?        S    17:59   0:00 /usr/local/lib/android/sdk/emulator/emulator -kill 2765 -sleep 20
