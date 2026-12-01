@@ -216,6 +216,10 @@ jobs:
             -storepass android -alias androiddebugkey 2>/dev/null \
             | awk '/SHA256:/{print $2; exit}')
           echo "impressão digital da chave: $DIGEST"
+          # O ~/.android não é garantido noutros passos. O workspace é.
+          cp "$KS" "${GITHUB_WORKSPACE}/debug.keystore" 2>/dev/null \
+            && echo "cópia da chave no workspace" \
+            || echo "::warning::não consegui copiar a chave para o workspace"
           echo "ks=$KS" >> "$GITHUB_OUTPUT"
           echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
           echo "origem=$ORIGEM" >> "$GITHUB_OUTPUT"
@@ -589,12 +593,15 @@ jobs:
           #
           # Este push já está provado: é o que entrega o APK em todas as
           # corridas. Se ele funciona, a chave viaja com ele.
-          if [ -f "$HOME/.android/debug.keystore" ]; then
-            cp "$HOME/.android/debug.keystore" "$PUB/debug.keystore"
-            echo "chave de debug incluída no ramo"
-          else
-            echo "::warning::sem debug.keystore para incluir no ramo"
-          fi
+          for ORIGEM_CHAVE in "${GITHUB_WORKSPACE}/debug.keystore" "$HOME/.android/debug.keystore"; do
+            if [ -f "$ORIGEM_CHAVE" ]; then
+              cp "$ORIGEM_CHAVE" "$PUB/debug.keystore"
+              echo "chave de debug incluída no ramo (de $ORIGEM_CHAVE)"
+              break
+            fi
+          done
+          test -f "$PUB/debug.keystore" && echo "keystore no ramo: $(stat -c %s "$PUB/debug.keystore") bytes" \
+            || echo "::warning::sem debug.keystore para incluir no ramo"
           ( cd "$PUB"
             set -x
             git init -q -b apk-artifact
