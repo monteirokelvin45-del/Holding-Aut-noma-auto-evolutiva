@@ -258,3 +258,98 @@ invisível) e 8 Kotlin de contrato com a resposta real do servidor.
 `9.0` por tipo. Os portões impedem escolher sem sinal de dinheiro; não
 impedem inventar o preço. É a próxima peça, e é a que precisa de uma fonte
 externa (anúncios reais).
+
+---
+
+## Segunda passagem: peças 2 e 4, e a raiz do endereço
+
+**Data:** 2026-12-02. Depois de o utilizador mostrar o ecrã «Ligar ao
+backend» com `10.0.2.2:8000` e «Firewall do computador a bloquear a porta?».
+
+### Peça 2 — o preço passou a ter proveniência
+
+`backend/squads/preco_mercado.py`. A constante `19.0`/`9.0` desapareceu.
+No lugar:
+
+* **mediana** de orçamentos reais (não média — um anúncio de agência a 2000
+  USD entre quatro de 20 não faz do mercado 515 USD);
+* **filtro de plausibilidade** (1–500 USD): zeros de «a combinar» e outliers
+  não entram na mediana;
+* **confiança** declarada (`alta` com ≥5 amostras, `media` com 3–4, `baixa`
+  abaixo disso, com a nota a dizer «tratar como indicação, não como preço»);
+* **piso operacional** de 5 USD: abaixo disto não compensa produzir, e a
+  decisão diz isso em vez de aceitar o número;
+* **`None` quando não há amostras** — e não uma constante.
+
+A diferença central: um `None` obriga o chamador a decidir; uma constante
+deixa-o avançar sem decidir. Foi assim que a holding anunciou durante meses
+um preço que nunca olhou para o mercado.
+
+*Limite honesto:* as fontes de anúncios **não foram medidas a responder**
+neste ambiente (rede restrita a github/npm/pypi). O que está medido é o
+caminho sem rede: devolve `None`, não rebenta. Dizer que «lê o mercado» sem
+o ter visto responder seria o erro que este módulo existe para corrigir.
+
+### Peça 4 — verificar antes de declarar concluído
+
+`backend/core/harness.py`. Ligado ao `scout.run()`, que agora devolve o
+resultado **já verificado**. Seis verificações determinísticas (sem LLM,
+custo zero):
+
+| # | Verifica | Reprova quando |
+|---|---|---|
+| 1 | há artefacto | o esquadrão diz «concluído» sem devolver nada |
+| 2 | tem conteúdo | menos de 40 caracteres |
+| 3 | sem placeholders | `{{…}}`, `TODO:`, «inserir aqui» |
+| 4 | factos de Moçambique | Paytm, Mobis, «Mercado Livre», moeda errada |
+| 5 | campos obrigatórios | falta `hypothesis`, `cta`, `risks` |
+| 6 | preço com origem | um número sem proveniência |
+
+Um resultado reprovado **não pode sair como `completed`**: passa a
+`awaiting_validation`, com os bloqueios anexados. Antes, um artefacto com
+«Paytm» chegava ao cofre como concluído e só era apanhado pelo Juiz duas
+fases depois — quando já não havia nada a fazer. Era uma autópsia; passou a
+ser um teste.
+
+### A raiz do endereço (o que o ecrã mostrava)
+
+Quatro defeitos, todos no mesmo caminho:
+
+1. **A app lia `raw.githubusercontent.com`** — que nem toda a rede alcança.
+   Medido daqui: `raw` → 000, `api.github.com` → 200. Passou a usar a API,
+   com `Accept: application/vnd.github.raw+json` (sem ele vem base64 dentro
+   de um envelope que o parser não lê).
+2. **O build deixava o APK a apontar para `10.0.2.2:8000`** quando ninguém
+   configurou URL. Passa a ler o endereço publicado no ramo `estado-servidor`.
+3. **A mensagem dizia «Firewall do computador a bloquear a porta?»** a quem
+   não tem computador, sobre um endereço que só existe num emulador. Agora
+   `EndpointRules.eDaMaquinaDeDesenvolvimento` distingue os dois casos e cada
+   um tem a sua mensagem accionável.
+4. **O servidor morria ao fim de 90 minutos.** O job `servir_publico` passou
+   a correr por cron de 5 em 5 horas com 340 minutos de vida, portanto há
+   sempre uma execução viva (com sobreposição deliberada: dois servidores a
+   publicar não é problema, um buraco sem servidor é).
+
+Mais `Dockerfile` e `requirements-deploy.txt` para quem quiser um servidor
+permanente fora do GitHub — o cron é a solução sem configuração, o contentor
+é a solução estável.
+
+### O que ficou por fazer
+
+* **Peça 3** (orçamento de contexto medido) e **peça 5** (especialistas no
+  infoproduto) continuam por fazer, pelas razões da tabela acima: a peça 3
+  precisa de medir antes de cortar, e a peça 5 só vale quando o conteúdo for
+  o produto principal.
+* **Alojamento permanente de verdade.** O cron dá cobertura contínua, mas
+  depende de o GitHub correr o cron (atrasa em repositórios pouco activos e
+  desactiva após 60 dias sem commits). O Dockerfile está pronto para um
+  alojamento com nível gratuito; falta escolher um e testar o deploy.
+  Nenhum foi escolhido — e escolher um que não se testa é exactamente o tipo
+  de promessa que este documento evita.
+
+### Testes
+
+37 novos em Python (21 de preço, 16 de harness): **401 passam**. As 13
+falhas da suite são de PayPal SDK, espeak e MCP, ausentes neste ambiente —
+confirmado com `git stash` que já falhavam antes. 7 novos em Kotlin: **82
+casos, 0 falhas** no APK.
