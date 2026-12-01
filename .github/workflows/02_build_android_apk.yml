@@ -158,7 +158,10 @@ jobs:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
         run: |
-          set -euo pipefail
+          # Sem `-e` de propósito: a assinatura é o objectivo; persistir a
+          # chave é um meio. Um erro a publicar não pode deixar o APK por
+          # construir — foi o que aconteceu no run 46717518631.
+          set -uo pipefail
           KS="$HOME/.android/debug.keystore"
           mkdir -p "$HOME/.android"
           ORIGEM="nova"
