@@ -223,6 +223,10 @@ jobs:
               # outra e o APK deixa de instalar por cima. É exactamente o
               # bug que este passo existe para corrigir.
               echo "::error::Não consegui publicar a chave de debug: $(echo "$PUBLICAR" | head -c 300)"
+              # A mensagem vai para a evidência, que é o que consigo ler.
+              printf 'ERRO ao publicar a chave: %s\nramo criado: %s\n' \
+                "$(echo "$PUBLICAR" | head -c 400)" "$(echo "$CRIAR" | head -c 200)" \
+                > /tmp/erro_chave.txt
               exit 1
             fi
           fi
@@ -486,6 +490,7 @@ jobs:
             git init -q -b apk-verif 2>/dev/null || true
             cp /tmp/verif_trace.log . 2>/dev/null || true
             cp /tmp/apk_evidence.md . 2>/dev/null || true
+            cp /tmp/erro_chave.txt . 2>/dev/null || true
             printf 'run: %s\ncommit: %s\n' "$GITHUB_RUN_ID" "$GITHUB_SHA" > META.txt
             git add -A 2>/dev/null || true
             git -c user.email=ci@automaton -c user.name=ci commit -q -m "verificação $GITHUB_RUN_ID" 2>/dev/null || true
