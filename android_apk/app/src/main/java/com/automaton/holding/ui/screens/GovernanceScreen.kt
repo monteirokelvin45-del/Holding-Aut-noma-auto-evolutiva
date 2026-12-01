@@ -54,6 +54,16 @@ fun GovernanceScreen(
     validation: ValidationReport?,
     ai: AiCatalog?,
     busy: Boolean,
+    /**
+     * Erro de carregamento, se houver.
+     *
+     * Antes a Diretoria não o recebia: quando `/agents` falhava, dois cartões
+     * simplesmente não apareciam. O utilizador via uma página mais curta e
+     * nenhuma explicação — e eu também, durante três runs de CI. Um ecrã que
+     * esconde uma falha de carregamento é indistinguível de um ecrã que tem
+     * menos funcionalidades.
+     */
+    erro: String? = null,
 ) {
     val scroll = rememberScrollState()
     val hr = governance?.hr
@@ -77,6 +87,19 @@ fun GovernanceScreen(
             color = HoldingsColors.TextMuted,
         )
         Spacer(Modifier.height(10.dp))
+
+        // Uma falha de carregamento tem de ser visível AQUI.
+        // Sem isto, `/agents` falhava, dois cartões desapareciam, e o ecrã
+        // parecia apenas mais curto. O erro ficava num fluxo que esta
+        // página não lia.
+        if (erro != null) {
+            Text(
+                "⚠️ $erro",
+                fontSize = 10.sp,
+                color = HoldingsColors.Danger,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+        }
 
         // ------------------------------- RH -------------------------------
         GovernanceCard(

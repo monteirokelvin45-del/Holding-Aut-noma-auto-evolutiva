@@ -417,6 +417,19 @@ class HoldingViewModel(application: Application) : AndroidViewModel(application)
                 api.getSystemStatus().onSuccess { _status.value = it }
                 api.getTreasury().onSuccess { _treasury.value = it }
                 api.getApprovals().onSuccess { _approvals.value = it.items }
+                // O catálogo de agentes também é renovado.
+                //
+                // Antes era carregado UMA vez, no arranque. Se essa chamada
+                // falhasse — e falha, porque a app arranca antes de o
+                // backend estar pronto — o `ai` ficava null para sempre e
+                // dois cartões da Diretoria («Motor de IA» e «AGENTES DE IA
+                // (n)») nunca apareciam. Não havia erro no ecrã, porque a
+                // falha ficava registada num `_error` que a Diretoria não
+                // mostra. O ecrã parecia simplesmente ter menos coisas.
+                //
+                // Detectado no emulador: 3 cartões de 7, sem mensagem de
+                // erro. A app não mentia; apenas não voltava a tentar.
+                api.getAgents().onSuccess { _ai.value = it }
             }
         }
     }

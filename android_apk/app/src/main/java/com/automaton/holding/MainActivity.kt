@@ -406,6 +406,10 @@ fun HoldingApp(
                     validation = validation,
                     ai = ai,
                     busy = loading,
+                    // O erro global (inclui «Falha ao carregar agentes de
+                    // IA»). Antes a Diretoria não o recebia e a falha
+                    // traduzia-se em cartões ausentes, sem explicação.
+                    erro = error,
                 )
 
                 HoldingTab.SQUADS -> SquadsPortfolioScreen(
