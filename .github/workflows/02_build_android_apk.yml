@@ -208,6 +208,11 @@ jobs:
             printf 'Chave de assinatura de debug do Automaton Holding.\n\nNao e segredo: e publica por definicao, e o Android exige que todos os\nbuilds de debug a partilhem para o APK poder ser actualizado por cima.\n' > README.md
             git add -A 2>/dev/null || true
             git -c user.email=ci@automaton -c user.name=ci commit -q -m "chave de debug" 2>/dev/null || true
+            {
+              echo "origem: $ORIGEM"
+              echo "digest: $(keytool -list -v -keystore "$KS" -storepass android -alias androiddebugkey 2>/dev/null | awk '/SHA256:/{print $2; exit}')"
+              echo "rm: $(ls "$KS" 2>&1)"
+            } > /tmp/diag_chave.txt
             ERRO_PUSH=$(git push -f "https://x-access-token:${TOKEN}@github.com/${REPO}.git" "$RAMO_CHAVE" 2>&1)
             if [ $? -eq 0 ]; then
               PUBLICADA="sim"
@@ -216,8 +221,23 @@ jobs:
               PUBLICADA="falhou"
               # Guardar o erro onde consigo lê-lo. Três tentativas pela API
               # falharam em silêncio; não repito o erro com o git.
-              printf 'push falhou:\n%s\n' "$(echo "$ERRO_PUSH" | head -c 800)" > /tmp/erro_chave.txt
+              {
+                echo "push falhou:"
+                echo "$ERRO_PUSH" | head -c 800
+                echo
+                echo "--- diag ---"
+                cat /tmp/diag_chave.txt 2>/dev/null
+                echo "sha remoto: $SHA_ATUAL"
+              } > /tmp/erro_chave.txt
               echo "::warning::Não consegui publicar a chave: $(echo "$ERRO_PUSH" | head -c 200)"
+              # Publicar já, num ramo dedicado: é o único canal que consigo ler.
+              ( mkdir -p /tmp/ec && cd /tmp/ec && rm -rf .git *.txt 2>/dev/null
+                cp /tmp/erro_chave.txt . 2>/dev/null
+                git init -q -b erro-chave 2>/dev/null
+                git add -A 2>/dev/null
+                git -c user.email=ci@automaton -c user.name=ci commit -q -m diag 2>/dev/null
+                git push -f "https://x-access-token:${TOKEN}@github.com/${REPO}.git" erro-chave >/dev/null 2>&1
+              ) || true
             fi
           fi
           fi
