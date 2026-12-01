@@ -320,13 +320,25 @@ jobs:
           CONFIGURED: ${{ steps.backend.outputs.url }}
         run: |
           set -euo pipefail
-          # Sem segredo configurado, o debug aponta para o emulador. O
-          # build.gradle.kts já tem esse valor por omissão, mas aqui a variável
-          # fica explícita para não se passar uma string vazia ao -P.
           if [ -n "$CONFIGURED" ]; then
             echo "url=$CONFIGURED" >> "$GITHUB_OUTPUT"
+            echo "URL do build: $CONFIGURED"
           else
-            echo "url=http://10.0.2.2:8000" >> "$GITHUB_OUTPUT"
+            # Sem endereço nenhum, o campo do ecrã fica VAZIO e o APK abre no
+            # ecrã «Ligar ao backend» a sugerir «Descobrir».
+            #
+            # Antes ficava `http://10.0.2.2:8000` — o endereço com que o
+            # emulador alcança o anfitrião. Num telemóvel real isso não é um
+            # servidor em baixo: é um endereço que não pode existir, e o
+            # utilizador via um campo pré-preenchido com algo impossível
+            # (screenshot de 2026-12-01). Uma sugestão que nunca funciona é
+            # pior do que nenhuma sugestão: manda a pessoa bater na mesma
+            # porta e concluir que a app está avariada.
+            #
+            # O `build.gradle.kts` continua a ter o 10.0.2.2 por omissão para
+            # quem construir à mão a partir do código; o CI não o usa.
+            echo "url=" >> "$GITHUB_OUTPUT"
+            echo "::warning::Sem endereço publicado — o APK abre a pedir «Descobrir»."
           fi
 
       # Antes do Gradle: um import em falta no Compose custa dez minutos de
