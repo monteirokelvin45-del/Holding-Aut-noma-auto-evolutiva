@@ -62,6 +62,44 @@ def extrair_blocos(texto: str) -> list[tuple[int, str]]:
     return blocos
 
 
+def validar_yaml(ficheiro: Path) -> Optional[str]:
+    """O ficheiro é YAML válido? Devolve a mensagem de erro, ou None.
+
+    ## Porque esta verificação faltava e porque importa
+
+    O script original só fazia `bash -n` nos blocos `run:`. Um heredoc com o
+    corpo na coluna 0 passa nesse teste — o shell é válido — mas parte a
+    indentação do bloco YAML e **invalida o ficheiro inteiro**.
+
+    O sintoma não foi um erro de YAML: foi o workflow perder o gatilho
+    `workflow_dispatch` («Workflow does not have 'workflow_dispatch'
+    trigger», HTTP 422), o que fez parecer um problema de permissões ou de
+    registo do workflow. Perdi tempo a procurar no sítio errado porque a
+    única verificação que tinha corria dentro do bloco que estava partido.
+
+    É a mesma lição do `fi` a mais: o que valida tem de ser independente do
+    que é validado.
+    """
+    try:
+        import yaml  # type: ignore
+    except ImportError:
+        # PyYAML não vem com o Python do sistema, e o passo do CI corre com
+        # ele. Sem a biblioteca, a verificação falha em silêncio — e uma
+        # verificação que passa quando não verificou nada é pior do que não
+        # existir. Foi exactamente isto que aconteceu na primeira versão:
+        # testei-a com o `python3` que tinha PyYAML, e o CI não tem.
+        return "PyYAML ausente — não consigo validar o YAML"
+    try:
+        with ficheiro.open() as f:
+            yaml.safe_load(f)
+        return None
+    except Exception as exc:  # ScannerError, ParserError, …
+        # Só a primeira linha: a mensagem completa tem 20 linhas de contexto
+        # e o que interessa é o número da linha.
+        primeira = str(exc).splitlines()
+        return " | ".join(p.strip() for p in primeira[:4] if p.strip())
+
+
 def main() -> int:
     if not WORKFLOWS.exists():
         print(f"não encontrei {WORKFLOWS}", file=sys.stderr)
@@ -69,6 +107,14 @@ def main() -> int:
 
     problemas = 0
     total = 0
+
+    # 0. O ficheiro é YAML válido? Sem isto, as verificações seguintes estão a
+    #    analisar um ficheiro que o GitHub não consegue ler.
+    for ficheiro in sorted(WORKFLOWS.glob("*.yml")):
+        erro = validar_yaml(ficheiro)
+        if erro:
+            problemas += 1
+            print(f"❌ {ficheiro.name}: YAML inválido — {erro}")
     for ficheiro in sorted(WORKFLOWS.glob("*.yml")):
         blocos = extrair_blocos(ficheiro.read_text())
         for linha, script in blocos:

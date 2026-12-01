@@ -366,7 +366,15 @@ jobs:
       # (46717518631) e o APK nem chegou a ser compilado. O GitHub Actions
       # não valida shell antes de correr; este `bash -n` valida em 0,3 s.
       - name: Verificar sintaxe dos workflows
-        run: python3 scripts/verificar_workflows.py
+        run: |
+          set -euo pipefail
+          # PyYAML não vem com o Python do sistema (PEP 668 impede instalar
+          # no global). Um venv de 2 segundos dá a validação de YAML — que é
+          # a que faltava quando um heredoc na coluna 0 fez o workflow perder
+          # o `workflow_dispatch`.
+          python3 -m venv /tmp/vw
+          /tmp/vw/bin/pip install --quiet PyYAML
+          /tmp/vw/bin/python scripts/verificar_workflows.py
 
       - name: Verificar imports Kotlin
         run: python3 scripts/verificar_imports_kotlin.py android_apk/app/src/main/java
@@ -1442,17 +1450,15 @@ jobs:
           # provider=local e falhou. O .txt é para humanos e tem de vir do
           # mesmo momento que o .json.
           python3 scripts/sonda_ia_gratis.py > saida_sonda/sonda.txt 2>&1 || true
-          python3 - <<'PYJSON' > saida_sonda/sonda.json 2>>saida_sonda/erro.txt || true
-import json, os, sys
-sys.path.insert(0, "scripts")
-import sonda_ia_gratis as sonda
-relatorio = sonda.medir(os.environ.get("GITHUB_TOKEN", ""))
-url = os.environ.get("BACKEND_URL", "")
-if url:
-    relatorio["motor"] = sonda.estado_do_motor(url, os.environ.get("BACKEND_TOKEN", "apk-token-publico"))
-    relatorio["backend"] = sonda.testar_backend(url, os.environ.get("BACKEND_TOKEN", "apk-token-publico"))
-print(json.dumps(relatorio, indent=2, ensure_ascii=False))
-PYJSON
+          # Um heredoc com o corpo na COLUNA 0 parte o YAML: o bloco `run: |`
+          # tem de estar todo indentado. Foi assim que o workflow perdeu o
+          # `workflow_dispatch` («Workflow does not have 'workflow_dispatch'
+          # trigger», 422 no dispatch). Corpo indentado a 10, e o `PYJSON`
+          # final também — `<<-` não basta, só remove tabs.
+          #
+          # Ficheiro em vez de heredoc: mais fácil de ler e de testar fora do
+          # YAML. E o script passa a ter um nome.
+          python3 scripts/relatorio_sonda.py > saida_sonda/sonda.json 2>>saida_sonda/erro.txt || true
           cat saida_sonda/sonda.txt || true
 
       - name: Publicar no ramo sonda-ia
