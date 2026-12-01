@@ -1,0 +1,118 @@
+======================================================================
+  SONDA DE MODELOS DE IA GRATUITOS — com prova, não com um 200
+======================================================================
+? llm7_gpt4omini       pedido_recusado      400 às três — o nome do modelo ou o formato do pedido está errado para este serviço
+      aritmetica   [400] 
+      geografia    [400] 
+      livre        [400] 
+? llm7_default         pedido_recusado      400 às três — o nome do modelo ou o formato do pedido está errado para este serviço
+      aritmetica   [400] 
+      geografia    [400] 
+      livre        [400] 
+? llm7_sem_modelo      pedido_recusado      400 às três — o nome do modelo ou o formato do pedido está errado para este serviço
+      aritmetica   [400] 
+      geografia    [400] 
+      livre        [400] 
+✅ pollinations         modelo_real          3/3 perguntas de controlo correctas
+      aritmetica   [200] 4
+      geografia    [200] Maputo
+      livre        [200] A chuva cai sobre Maputo e refresca a cidade.
+✅ pollinations_get     modelo_real          3/3 perguntas de controlo correctas
+      aritmetica   [200] 4
+      geografia    [200] Maputo
+      livre        [200] A chuva cai mansa sobre Maputo, refrescando as suas ruas.
+? github_models        proxy_sem_conteudo   200 com corpo vazio às três perguntas — é um proxy de egress, não um modelo. É o mesmo padrão que já enganou esta holding com 200 text/plain "OK", só com outro sintoma.
+      aritmetica   [200] 
+      geografia    [200] 
+      livre        [200] 
+======================================================================
+modelos reais: ['pollinations', 'pollinations_get']
+======================================================================
+  MOTOR DO SERVIDOR (/agents)
+======================================================================
+{
+  "validation": {
+    "ok": true,
+    "agents": 17,
+    "tasks": 21,
+    "errors": [],
+    "tiers": [
+      "fast",
+      "local",
+      "long_context",
+      "reasoning"
+    ],
+    "gates": [
+      "always",
+      "approval_approved_and_biometric",
+      "cemetery_check",
+      "eval_min_85",
+      "fail_closed",
+      "kill_switch_clear",
+      "smoke_test_passed"
+    ],
+    "files": {
+      "agents": "backend/config/agents.yaml",
+      "tasks": "backend/config/tasks.yaml"
+    }
+  },
+  "bridge": {
+    "crewai_installed": false,
+    "native_engine": "llm_router",
+    "mode": "nativo",
+    "providers": [
+      "llm7",
+      "local"
+    ],
+    "tem_modelo": true,
+    "motor_real": "llm7",
+    "modelos_disponiveis": [
+      "llm7"
+    ]
+  },
+  "guardas_ferramentas": [
+    {
+      "total": 49,
+      "contagem": {
+        "ler": 3,
+        "escrever": 35,
+        "sensivel": 11
+      },
+      "pedem_aprovacao": [
+        {
+          "ferramenta": "rubric_scorer",
+          "acao": "sensivel",
+          "motivo": "a descrição refere: publicar",
+          "requer_aprovacao": true,
+          "servidor": ""
+        },
+        {
+          "ferramenta": "qa_runner",
+          "acao": "sensivel",
+          "motivo": "a descrição refere: publicar",
+          "requer_aprovacao": true,
+          "servidor": ""
+        },
+        {
+          "ferramenta": "youtube_copyright_scanner",
+          "acao": "sensivel",
+          "motivo": "a descrição refere: publicar",
+          "requer_aprovacao": true,
+          "servidor": ""
+        },
+        {
+          "ferramenta": "cycle_runner",
+          "acao": "sensivel",
+          "motivo": "o servidor está marcado como sensitive_action",
+          "requer_aprovacao": true,
+          "servidor": ""
+        },
+        {
+          "ferramenta
+======================================================================
+  CAMINHO COMPLETO (pedido ao backend publicado)
+======================================================================
+⚠️  texto: [MOTOR LOCAL — SEM LLM] Tarefa: fast.
+Resumo: Qual é a moeda oficial de Moçambique? Respon
+   provider=local model=heuristic-v1 is_llm=False
+   acertou Moçambique (Metical/MZN): False em 654 ms
