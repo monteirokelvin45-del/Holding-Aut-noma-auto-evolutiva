@@ -105,12 +105,12 @@ jobs:
       # mas tem de sobreviver entre runs — senão volta a ser nova a cada
       # build e o APK não instala por cima. A chave da cache deriva do
       # repositório, portanto é a mesma para todos os builds do projecto.
-      - name: Cache da chave de debug
-        uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: debug-keystore-${{ github.repository }}-v1
-
+      # Havia aqui um `actions/cache` com chave fixa para o debug.keystore.
+      # Nunca percebi porquê, mas a chave que chegava ao passo 9 não vinha
+      # do ramo: a impressão ficou igual entre builds enquanto o diagnóstico
+      # dizia «origem: nova». Uma cache com chave fixa é uma segunda fonte
+      # de chave, invisível, que não se apaga explicitamente. Havia de haver
+      # uma só. Removida.
       - name: Aceitar licenças do Android SDK
         run: |
           set -euo pipefail
@@ -164,8 +164,15 @@ jobs:
           set -uo pipefail
           KS="$HOME/.android/debug.keystore"
           mkdir -p "$HOME/.android"
-          ORIGEM="nova"
           PUBLICADA="nao"
+          # Se a chave já existe quando o passo começa, veio de fora — e eu
+          # quero saber de onde, porque foi assim que se perdeu tempo a
+          # diagnosticar: o digest não mudava e o passo jurava «nova».
+          if [ -f "$KS" ]; then
+            ORIGEM="pre-existente"
+          else
+            ORIGEM="nova"
+          fi
 
           # A cache do Actions não chegou: medido em três builds seguidos, a
           # impressão do certificado mudou três vezes (6f87ce6b, 15a996e9,
@@ -194,6 +201,9 @@ jobs:
               cp debug.keystore "$KS"
               ORIGEM="ramo"
               echo "chave restaurada do ramo $RAMO_CHAVE"
+            else
+              echo "::warning::não consegui clonar o ramo $RAMO_CHAVE; a gerar chave nova"
+              echo "clone falhou: $(ls -la . 2>&1 | head -3 | tr '\n' ' ')" >> /tmp/diag_chave.txt
             fi
           fi
 
@@ -533,6 +543,22 @@ jobs:
           cat /tmp/diag_chave.txt >> "$OUT" 2>/dev/null || true
           echo "" >> "$OUT"
           echo "impressão esperada: \`${{ steps.chavedebug.outputs.digest }}\`" >> "$OUT"
+
+          # A rede de segurança que faltava. Se a chave veio do ramo, a
+          # impressão TEM de ser a mesma que o keystore tem gravada. Se não
+          # bater, o APK que vai sair não instala por cima do anterior — e é
+          # melhor saber isso aqui, com o motivo escrito, do que no telemóvel
+          # do utilizador a dizer «assinatura inconsistente».
+          #
+          # Só se compara quando há as duas pontas. Num build em que a chave
+          # é gerada de fresco não há com que comparar, e falhar seria
+          # punir o primeiro build de todos.
+          ESPERADO="${{ steps.chavedebug.outputs.digest }}"
+          ORIGEM_CHAVE="${{ steps.chavedebug.outputs.origem }}"
+          if [ "$ORIGEM_CHAVE" = "ramo" ] && [ -n "$ESPERADO" ] && [ "$DIGEST_BUILD" != "$ESPERADO" ]; then
+            echo "::error::A chave veio do ramo mas o APK foi assinado com outra ($DIGEST_BUILD != $ESPERADO). Este APK não instala por cima."
+            exit 1
+          fi
           echo "assinatura: verificável e estável ($DIGEST_BUILD)" >> "$OUT"
 
           echo "**Conteúdo do classes.dex:**" >> "$OUT"
