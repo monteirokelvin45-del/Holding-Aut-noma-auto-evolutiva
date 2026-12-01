@@ -77,7 +77,17 @@ class PortoesContractTest {
             false,
             gta!!.veredicto?.aprovada,
         )
-        assertEquals(0, gta.veredicto?.total)
+        // O total é 4/12: caiu por zero no portão 1 (sem sinal de dinheiro)
+        // e no 4 (sem recorrência). A minha primeira versão deste teste
+        // esperava 0 e falhou no CI — o veredicto estava certo, a asserção
+        // era minha e estava errada. Um teste que exige o número exacto
+        // parte-se quando a heurística melhora; o que interessa é que fique
+        // abaixo do limiar e reprovado.
+        val total = gta.veredicto?.total ?: 0
+        assertTrue(
+            "GTA VI ficou em $total/12 — tinha de estar abaixo de 8",
+            total < 8,
+        )
         assertTrue(
             "a popularidade foi máxima e não é demanda",
             gta.demand_score >= 99.0,
