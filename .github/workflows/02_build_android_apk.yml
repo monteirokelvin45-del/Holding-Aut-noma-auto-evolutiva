@@ -173,17 +173,25 @@ jobs:
           # Android exige que todos os builds de debug a partilhem para se
           # poder actualizar. Guardá-la num ramo do repositório é o que torna
           # isto determinístico: existe uma, e é sempre essa.
+          # Persistência da chave: `git push`, não a API.
+          #
+          # Tentei a API do GitHub (contents + git/refs) e falhou de formas
+          # que eu não conseguia ver: o curl descartava o corpo da resposta,
+          # e o resultado era «publicada: nao» sem motivo. O `git push`
+          # já está provado neste workflow — é assim que os ramos de
+          # evidência são publicados com sucesso em todas as corridas.
           if [ ! -f "$KS" ]; then
             RAMO_CHAVE="chave-debug"
-            if curl -fsS -m 20 -H "Authorization: Bearer $TOKEN" \
-                "https://api.github.com/repos/$REPO/contents/debug.keystore?ref=$RAMO_CHAVE" \
-                -H "Accept: application/vnd.github.raw" -o "$KS" 2>/dev/null && [ -s "$KS" ]; then
+            mkdir -p /tmp/rec && cd /tmp/rec && rm -rf * .git 2>/dev/null
+            if git clone -q --depth 1 --branch "$RAMO_CHAVE" \
+                "https://x-access-token:${TOKEN}@github.com/${REPO}.git" . 2>/dev/null \
+                && [ -f debug.keystore ]; then
+              cp debug.keystore "$KS"
               ORIGEM="ramo"
-              echo "chave de debug restaurada do ramo $RAMO_CHAVE"
+              echo "chave restaurada do ramo $RAMO_CHAVE"
             fi
           fi
 
-          CHAVE_NOVA=0
           if [ ! -f "$KS" ]; then
             CHAVE_NOVA=1
             keytool -genkeypair \
@@ -192,54 +200,22 @@ jobs:
               -alias androiddebugkey \
               -keyalg RSA -keysize 2048 -validity 10000 \
               -dname "CN=Android Debug, O=Android, C=US" >/dev/null 2>&1
-            echo "keystore de debug criado (primeira vez; vai ser publicado)"
-          else
-            echo "keystore de debug restaurado"
-          fi
-
-          # Publicar a chave nova, para o próximo build usar exactamente esta.
-          if [ "$CHAVE_NOVA" = "1" ]; then
-            CONTEUDO=$(base64 -w 0 "$KS")
-            printf '{"message":"chave de debug (publica, para os APKs instalarem por cima)","content":"%s","branch":"chave-debug"}' \
-              "$CONTEUDO" > /tmp/chave.json
-            # O ramo pode não existir: criar a partir do commit actual.
-            SHA_ATUAL=$(curl -fsS -H "Authorization: Bearer $TOKEN" \
-              "https://api.github.com/repos/$REPO/git/ref/heads/main" \
-              | sed -n 's/.*"sha": "\([a-f0-9]*\)".*/\1/p' | head -1)
-            CRIAR=$(curl -sS -o /tmp/criar.json -w 'HTTP %{http_code}' -X POST \
-              -H "Authorization: Bearer $TOKEN" \
-              -H "Accept: application/vnd.github+json" \
-              "https://api.github.com/repos/$REPO/git/refs" \
-              -d "{\"ref\":\"refs/heads/chave-debug\",\"sha\":\"$SHA_ATUAL\"}" 2>&1)
-            echo "criar ramo: $CRIAR $(head -c 160 /tmp/criar.json 2>/dev/null)"
-            PUBLICAR=$(curl -sS -o /tmp/pub.json -w 'HTTP %{http_code}' -X PUT -H "Authorization: Bearer $TOKEN" \
-              -H "Accept: application/vnd.github+json" \
-              "https://api.github.com/repos/$REPO/contents/debug.keystore" \
-              -d @/tmp/chave.json 2>&1)
-            PUBLICAR="$PUBLICAR $(head -c 300 /tmp/pub.json 2>/dev/null)"
-            if echo "$PUBLICAR" | grep -q '"commit"'; then
+            echo "keystore de debug criado"
+            # Publicar com git push, que funciona.
+            mkdir -p /tmp/pk && cd /tmp/pk && rm -rf .git debug.keystore 2>/dev/null
+            cp "$KS" debug.keystore
+            git init -q -b "$RAMO_CHAVE" 2>/dev/null || true
+            printf 'Chave de assinatura de debug do Automaton Holding.\n\nNao e segredo: e publica por definicao, e o Android exige que todos os\nbuilds de debug a partilhem para o APK poder ser actualizado por cima.\n' > README.md
+            git add -A 2>/dev/null || true
+            git -c user.email=ci@automaton -c user.name=ci commit -q -m "chave de debug" 2>/dev/null || true
+            if git push -f "https://x-access-token:${TOKEN}@github.com/${REPO}.git" "$RAMO_CHAVE" >/dev/null 2>&1; then
               PUBLICADA="sim"
-              echo "chave publicada no ramo chave-debug"
-            elif echo "$CRIAR" | grep -q "HTTP 422"; then
-              # O ramo já existe com outra chave: não é falha deste build.
-              # A app já instalada foi assinada com essa, e publicar outra
-              # por cima não ajudaria ninguém. Avança-se com a deste build.
-              PUBLICADA="ja_existia"
-              echo "ramo chave-debug já existe (422) — chave anterior mantida"
+              echo "chave publicada no ramo $RAMO_CHAVE"
             else
-              # Não silenciar: sem a chave publicada, o build seguinte usa
-              # outra e o APK deixa de instalar por cima. É exactamente o
-              # bug que este passo existe para corrigir.
-              echo "::error::Não consegui publicar a chave de debug: $(echo "$PUBLICAR" | head -c 300)"
-              # A mensagem vai para a evidência, que é o que consigo ler.
-              printf 'ERRO ao publicar a chave: %s\nramo: %s\n' \
-                "$(echo "$PUBLICAR" | head -c 400)" "$CRIAR" > /tmp/erro_chave.txt
+              PUBLICADA="falhou"
+              echo "::warning::Não consegui publicar a chave no ramo — o próximo build pode usar outra."
             fi
-            # Diagnóstico sempre, sucesso ou não: sem isto não se distingue
-            # «já existia» de «falhou por outra razão».
-            printf 'resultado: %s | criar: %s\nput: %s\n' \
-              "$PUBLICADA" "$CRIAR" "$(echo "$PUBLICAR" | head -c 300)" \
-              >> /tmp/erro_chave.txt
+          fi
           fi
           # Assinatura da chave, para o log provar qual foi usada: se dois
           # builds mostrarem impressões diferentes, é este o problema.
