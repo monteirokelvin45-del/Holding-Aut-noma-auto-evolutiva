@@ -182,9 +182,25 @@ class Settings:
     #: Caminho directo para um GGUF local — o motor que **não** precisa de
     #: Ollama nem de chave. É o que corre quando o Ollama não está instalado
     #: (sandbox, runner sem Docker): abre o ficheiro .gguf e responde.
-    #: Liga os endpoints públicos SEM chave (LLM7, Pollinations). Desligados
-    #: por omissão: num ambiente sem rede aberta, tentá-los só gasta tempo.
-    llm_sem_chave_ativo: bool = False
+    #: Liga os endpoints públicos SEM chave (LLM7, Pollinations).
+    #:
+    #: Estavam desligados por omissão porque nunca tinham sido medidos — «num
+    #: ambiente sem rede aberta, tentá-los só gasta tempo». A premissa caiu:
+    #: medidos no runner em 2026-12-02 (`scripts/sonda_ia_gratis.py`, ramo
+    #: `sonda-ia`), a pollinations respondeu **3/3** às perguntas de controlo:
+    #:
+    #:   Quanto é 2+2?                       -> 4
+    #:   Qual é a capital de Moçambique?     -> Maputo
+    #:   Uma frase sobre chuva em Maputo.    -> «A chuva cai sobre Maputo e
+    #:                                          refresca a cidade.»
+    #:
+    #: Passa a estar ligado por omissão. A ordem da cadeia põe o motor local
+    #: antes destes, e o limite da pollinations (1 resposta/45 s por IP) torna
+    #: o Ollama/GGUF preferível sempre que exista — mas quando não existe,
+    #: isto é a diferença entre a holding pensar e a holding reorganizar
+    #: palavras. Nota: o llm7 deu 400 e o models.github.ai devolveu 200 sem
+    #: corpo; só a pollinations é usada.
+    llm_sem_chave_ativo: bool = True
 
     local_gguf_path: str = ""
     #: Contexto do motor GGUF. 2048 chega para os prompts dos esquadrões e
@@ -204,9 +220,15 @@ class Settings:
 
     llm_provider_order: List[str] = field(
         default_factory=lambda: [
-            # Ordem = qualidade/cota. GitHub Models entra em segundo porque a
-            # cota gratuita é a mais previsível num runner.
-            "groq", "gemini", "github_models", "openrouter", "ollama", "local",
+            # Ordem = qualidade/cota. As duas listas (aqui e em
+            # `llm_provider_order` do `Settings`) têm de ser iguais: duas
+            # cópias divergentes já esconderam um provider antes.
+            #
+            # `pollinations` antes do `local`: medido a responder 3/3 em
+            # 2026-12-02. Um modelo real grátis é melhor do que reorganizar
+            # palavras. Depois do Ollama/GGUF, que não têm limite de pedidos.
+            "groq", "gemini", "local_gguf", "ollama", "pollinations", "llm7",
+            "github_models", "openrouter", "local",
         ]
     )
     #: Fracção do limite de um provedor a partir da qual se muda de rota, antes
@@ -484,7 +506,7 @@ def _build_settings() -> Settings:
         ollama_model=env_str("OLLAMA_MODEL", "llama3.2:3b"),
         ollama_enabled=env_bool("OLLAMA_ENABLED", False),
         letreiro_activo=env_bool("LETREIRO_ACTIVO", True),
-        llm_sem_chave_ativo=env_bool("LLM_SEM_CHAVE_ATIVO", False),
+        llm_sem_chave_ativo=env_bool("LLM_SEM_CHAVE_ATIVO", True),
         local_gguf_path=_gguf_configurado(),
         local_gguf_ctx=env_int("LOCAL_GGUF_CTX", 2048),
         kokoro_modelo_onnx=env_str("KOKORO_MODELO_ONNX", "models/kokoro/kokoro-q8.onnx"),
@@ -495,8 +517,11 @@ def _build_settings() -> Settings:
             "LLM_PROVIDER_ORDER",
             # Duas cópias da lista já causaram um provider invisível: o
             # default do dataclass e este env_str. Mantêm-se iguais.
-            ["groq", "gemini", "local_gguf", "ollama", "github_models",
-             "openrouter", "local"],
+            # Os sem chave entram antes do `local` (heurístico): se existe um
+            # modelo real grátis, ele é melhor do que reorganizar palavras.
+            # Depois do Ollama/GGUF, que não têm limite de pedidos.
+            ["groq", "gemini", "local_gguf", "ollama", "pollinations",
+             "llm7", "github_models", "openrouter", "local"],
         ),
         llm_failover_threshold=env_float("LLM_FAILOVER_THRESHOLD", 0.85),
         langfuse_enabled=env_bool("LANGFUSE_ENABLED", False),

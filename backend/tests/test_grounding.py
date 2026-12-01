@@ -313,18 +313,56 @@ def test_endpoint_sem_chave_envia_pedido_valido_e_sem_autenticacao(
     assert resposta.cost_usd == 0.0
 
 
-def test_endpoints_sem_chave_ficam_desligados_por_omissao():
-    """Sem LLM_SEM_CHAVE_ATIVO não entram na cadeia.
+def test_endpoints_sem_chave_entram_na_cadeia_por_omissao():
+    """Os endpoints sem chave passaram a estar ligados, e com prova.
 
-    Num sítio sem rede aberta, declará-los disponíveis faria cada chamada
-    esperar por um timeout antes de chegar ao motor local.
+    A versão anterior deste teste exigia o contrário — «desligados por
+    omissão», com a justificação de que «num sítio sem rede aberta,
+    declará-los disponíveis faria cada chamada esperar por um timeout».
+
+    A justificação era sólida e a premissa era falsa: nunca tinham sido
+    medidos. Medidos no runner em 2026-12-02 (`scripts/sonda_ia_gratis.py`,
+    ramo `sonda-ia`), a pollinations respondeu 3/3 às perguntas de controlo
+    (2+2=4, Maputo, e uma frase sobre chuva em Maputo). O llm7 deu 400 às
+    três e o models.github.ai devolveu 200 sem corpo — esses dois continuam
+    inúteis e é por isso que a sonda os distingue.
+
+    O que o teste antigo protegia de verdade — não gastar um timeout antes de
+    chegar ao motor local — continua protegido pela ORDEM: o
+    `local_gguf` e o `ollama` vêm antes destes na cadeia.
     """
-    from backend.core.llm_router import LLMRouter, _motivo_indisponivel
+    from backend.core.llm_router import LLMRouter
+    from backend.config.settings import settings
 
     st = LLMRouter().status()
     for nome in ("llm7", "pollinations"):
-        assert st["providers"][nome]["configured"] is False
-        assert _motivo_indisponivel(nome) == "desligado_por_omissao"
+        assert st["providers"][nome]["configured"] is True
+
+    ordem = list(settings.llm_provider_order)
+    # A garantia que interessa: um modelo local, se existir, é tentado antes
+    # de qualquer endpoint público.
+    for local in ("local_gguf", "ollama"):
+        assert ordem.index(local) < ordem.index("pollinations")
+        assert ordem.index(local) < ordem.index("llm7")
+
+
+def test_o_heuristico_e_o_ultimo():
+    """O `local` (heurístico) não é um modelo: só entra se nada mais houver."""
+    from backend.config.settings import settings
+
+    ordem = list(settings.llm_provider_order)
+    assert ordem[-1] == "local"
+
+
+def test_as_duas_listas_de_ordem_sao_iguais():
+    """Duas cópias divergentes já esconderam um provider neste projecto."""
+    from backend.config.settings import Settings, settings
+
+    padrao = Settings().llm_provider_order
+    assert list(settings.llm_provider_order) == list(padrao), (
+        "o default do dataclass e o env_str divergiram — um provider fica "
+        "invisível quando isto acontece"
+    )
 
 
 def test_endpoint_sem_chave_falha_com_elegancia_e_a_cadeia_continua(monkeypatch):
@@ -418,3 +456,111 @@ def test_as_rotas_de_escrita_do_apk_respondem():
     r = cliente.post("/cycle/run", json={"force_scan": False}, headers={})
     assert r.status_code == 401, r.text   # sem token não passa
 
+
+
+# =============================================================================
+# O caminho até ao modelo real — provado com a resposta medida em 2026-12-02.
+# =============================================================================
+
+#: Resposta real da pollinations, capturada no run 46737483427 pelo
+#: `scripts/sonda_ia_gratis.py`. Não é inventada: é o corpo que voltou.
+RESPOSTA_REAL_POLLINATIONS = {
+    "choices": [
+        {
+            "message": {
+                "role": "assistant",
+                "content": "A chuva cai sobre Maputo e refresca a cidade.",
+            },
+            "finish_reason": "stop",
+        }
+    ],
+    "usage": {"prompt_tokens": 28, "completion_tokens": 12, "total_tokens": 40},
+}
+
+
+def test_a_cadeia_chega_ao_modelo_sem_chave(monkeypatch):
+    """Sem chaves e sem GGUF, a chamada vai ao endpoint público — e volta.
+
+    Este teste fecha o ciclo que a sonda abriu. A sonda provou que o serviço
+    responde de fora; este prova que o `llm_router` lá chega, interpreta o
+    envelope e marca a resposta como LLM real.
+    """
+    from backend.config.settings import settings as cfg
+    from backend.core import llm_router as mod
+
+    capturado = {}
+
+    def finge_post(url, payload, headers, timeout=60):
+        capturado["url"] = url
+        capturado["payload"] = payload
+        capturado["headers"] = headers
+        return RESPOSTA_REAL_POLLINATIONS
+
+    monkeypatch.setattr(mod, "_http_post_json", finge_post)
+    object.__setattr__(cfg, "local_gguf_path", "")
+    object.__setattr__(cfg, "ollama_enabled", False)
+
+    resposta = mod.llm_router.complete(
+        mod.LLMRequest(prompt="Escreve uma frase sobre chuva em Maputo.", task="fast")
+    )
+
+    assert resposta.is_llm is True, "o modelo respondeu mas a resposta não foi marcada como LLM"
+    assert "Maputo" in resposta.text
+    assert resposta.cost_usd == 0.0
+    assert capturado["url"].startswith("https://text.pollinations.ai/")
+    # Nunca enviamos chave nenhuma: este endpoint não pede.
+    assert not any(
+        k.lower() in ("authorization", "x-api-key") for k in capturado["headers"]
+    )
+
+
+def test_o_system_ancorado_vai_para_o_endpoint_sem_chave(monkeypatch):
+    """Os factos de Moçambique chegam ao modelo público como a qualquer outro.
+
+    A ancoragem foi escrita para um Qwen3-0.6B local. Não há razão nenhuma
+    para não valer também para um modelo remoto — e há uma forte para valer:
+    um modelo grande também alucina sobre Moçambique se não souber.
+    """
+    from backend.config.settings import settings as cfg
+    from backend.core import llm_router as mod
+
+    capturado = {}
+
+    def finge_post(url, payload, headers, timeout=60):
+        capturado["payload"] = payload
+        return RESPOSTA_REAL_POLLINATIONS
+
+    monkeypatch.setattr(mod, "_http_post_json", finge_post)
+    object.__setattr__(cfg, "local_gguf_path", "")
+    object.__setattr__(cfg, "ollama_enabled", False)
+
+    mod.llm_router.complete(
+        mod.LLMRequest(prompt="Qual é a moeda?", task="fast")
+    )
+
+    mensagens = capturado["payload"]["messages"]
+    assert mensagens[0]["role"] == "system"
+    assert grounding.MARCA in mensagens[0]["content"]
+    assert "Metical" in mensagens[0]["content"]
+
+
+def test_o_relatorio_diz_qual_modelo_respondeu(monkeypatch):
+    """`status()` tem de nomear o modelo, não só dizer «online».
+
+    O ecrã do APK mostra `motorReal`. Se o router não o preencher, o ecrã
+    mostra «HEURISTIC-V1 (STUB)» num servidor onde há um modelo a responder —
+    ou o contrário, que é pior.
+    """
+    from backend.config.settings import settings as cfg
+    from backend.core import llm_router as mod
+
+    object.__setattr__(cfg, "local_gguf_path", "")
+    object.__setattr__(cfg, "ollama_enabled", False)
+
+    st = mod.LLMRouter().status()
+    assert st["tem_modelo"] is True, (
+        "sem GGUF e sem Ollama, o único modelo é o endpoint sem chave — "
+        "e ele existe desde 2026-12-02"
+    )
+    assert "pollinations" in st["modelos_disponiveis"]
+    assert st["motor_real"] != "heuristic-v1 (stub)"
