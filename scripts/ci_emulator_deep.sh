@@ -510,6 +510,12 @@ PYC
   # Diretoria — e todas as conclusões seguintes seriam sobre outro sítio.
   # Os dois primeiros cartões são «RH de IA» e «Contabilidade & Impostos»
   # (este último escapado como `&amp;`).
+  # O ViewModel regista a falha de `/agents` numa mensagem visível. Se o
+  # catálogo não descodificar, o ecrã diz «Falha ao carregar agentes de IA:
+  # ...» — e essa linha é a explicação que faltava para os cartões ausentes.
+  if echo "$ECRA" | grep -qi "Falha ao carregar"; then
+    registar "  (ERRO DA APP) $(echo "$ECRA" | grep -i "Falha ao carregar" | head -2 | tr '|' ' ')"
+  fi
   for marca in "RH de IA" "Contabilidade"; do
     if echo "$ECRA" | grep -q "$marca"; then
       registar "  (confirmação) «$marca» presente — é a Diretoria"
