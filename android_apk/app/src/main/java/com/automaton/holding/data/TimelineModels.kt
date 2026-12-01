@@ -47,7 +47,16 @@ data class Phase(
         get() = when {
             !temArtefacto -> ""
             artifactKind == "pdf" || artifactPath.endsWith(".pdf", ignoreCase = true) -> "Ver PDF"
-            artifactKind == "video" || artifactPath.endsWith(".mp4", ignoreCase = true) -> "Ver vídeo"
+            // .mov e .webm contam como vídeo: o backend aceita-os em
+            // `artifact_kind`, e a extensão é só a rede de segurança para um
+            // backend antigo que não mande o tipo. O teste apanhou a
+            // diferença entre Kotlin e Python aqui — no Python a lista era
+            // maior, e uma lista mais curta no APK dava «Ver ficheiro» para
+            // um vídeo.
+            artifactKind == "video" ||
+                artifactPath.endsWith(".mp4", ignoreCase = true) ||
+                artifactPath.endsWith(".mov", ignoreCase = true) ||
+                artifactPath.endsWith(".webm", ignoreCase = true) -> "Ver vídeo"
             else -> "Ver ficheiro"
         }
 }
