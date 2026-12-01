@@ -525,7 +525,12 @@ jobs:
             exit 1
           fi
           echo "chave de debug: ${{ steps.chavedebug.outcome }} | origem: ${{ steps.chavedebug.outputs.origem }} | publicada: ${{ steps.chavedebug.outputs.publicada }}" >> "$OUT"
-          cat /tmp/diag_chave.txt 2>/dev/null >> "$OUT"
+          # `2>/dev/null` NÃO salva um `cat` de um ficheiro ausente: o
+          # comando devolve 1 e, com o `bash -e` que o Actions usa, o passo
+          # morre. Foi assim que este passo passou a falhar no run 46719272112
+          # — e, ao falhar, o passo seguinte (que deposita o APK e a chave no
+          # ramo) foi saltado.
+          cat /tmp/diag_chave.txt >> "$OUT" 2>/dev/null || true
           echo "" >> "$OUT"
           echo "impressão esperada: \`${{ steps.chavedebug.outputs.digest }}\`" >> "$OUT"
           echo "assinatura: verificável e estável ($DIGEST_BUILD)" >> "$OUT"

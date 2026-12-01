@@ -86,8 +86,27 @@ def main() -> int:
                 detalhe = erro[0].replace(caminho, f"{ficheiro.name}:{linha}") if erro else "?"
                 print(f"❌ {ficheiro.name} (bloco na linha {linha}): {detalhe}")
 
+    # Segunda classe de erro, que também já custou runs: `cmd 2>/dev/null`
+    # num comando que devolve != 0 mata o passo, porque o Actions corre os
+    # blocos com `bash -e`. O `2>/dev/null` esconde a mensagem mas não o
+    # código de saída. A cura é `|| true`.
+    #
+    # Detecta o padrão conservador: `cat`/`head`/`grep` de ficheiro com
+    # redireccionamento de stderr para /dev/null, sem `|| true` na linha.
+    RISCO = re.compile(
+        r"^\s*(cat|head|tail|grep|stat|ls)\s+[^|]*2>\s*/dev/null(?!.*\|\|)"
+    )
+    for ficheiro in sorted(WORKFLOWS.glob("*.yml")):
+        for n, linha in enumerate(ficheiro.read_text().splitlines(), 1):
+            if RISCO.match(linha) and ">>" in linha:
+                problemas += 1
+                print(
+                    f"❌ {ficheiro.name}:{n}: `2>/dev/null` esconde a mensagem "
+                    f"mas não o código de saída — acrescentar `|| true`"
+                )
+
     print(f"\n{total} blocos em {len(list(WORKFLOWS.glob('*.yml')))} workflows, "
-          f"{problemas} com sintaxe inválida")
+          f"{problemas} problemas")
     return 1 if problemas else 0
 
 
