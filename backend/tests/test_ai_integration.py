@@ -136,7 +136,7 @@ def test_pipeline_respeita_ordem_das_dependencias() -> None:
     assert all("gate" in item for item in result["results"])
 
 
-def test_provedor_llm_simulado_marca_is_llm_verdadeiro(monkeypatch) -> None:
+def test_provedor_llm_simulado_marca_is_llm_verdadeiro(monkeypatch, sem_cassettes) -> None:
     """Quando um provedor responde, a resposta é marcada como LLM real."""
     from backend.core import llm_router as router_module
     from backend.core.crew_bridge import crew_bridge

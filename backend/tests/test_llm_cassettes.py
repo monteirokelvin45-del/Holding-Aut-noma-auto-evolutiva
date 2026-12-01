@@ -16,14 +16,51 @@ import pytest
 from backend.core import llm_cassettes as cap
 
 
-def test_modo_desligado_nao_le_nem_grava(tmp_path, monkeypatch):
+def test_modo_por_omissao_e_auto(tmp_path, monkeypatch):
+    """Sem nada configurado, o modo é `auto` — e não `desligado`.
+
+    A versão anterior deste teste exigia `desligado`. Mudou por medição: a
+    pollinations dá 1 resposta a cada 45 segundos por IP, e sem cache a mesma
+    pergunta duas vezes paga o limite duas e a segunda cai no heurístico —
+    observado no servidor publicado (o mesmo pedido devolveu
+    provider=pollinations numa chamada e provider=local na seguinte).
+    """
     monkeypatch.setattr(cap, "DIR_PADRAO", tmp_path)
     monkeypatch.delenv("LLM_CASSETTES_MODE", raising=False)
+    assert cap.modo() == "auto"
+    assert cap.deve_gravar() is True
+
+
+def test_modo_desligado_nao_le(tmp_path, monkeypatch):
+    monkeypatch.setattr(cap, "DIR_PADRAO", tmp_path)
     pedido = {"prompt": "olá", "system": "s", "temperature": 0.2, "max_tokens": 50}
-    assert cap.modo() == "desligado"
-    assert cap.interceptar(pedido) is None
-    cap.gravar(pedido, {"text": "resposta"})
-    assert len(list(tmp_path.glob("*.json"))) == 1
+    with cap.cassettes_modo("desligado"):
+        assert cap.modo() == "desligado"
+        assert cap.deve_gravar() is False
+        assert cap.interceptar(pedido) is None
+
+
+def test_auto_grava_e_reproduz(tmp_path, monkeypatch):
+    """`auto` usa o que existe e grava o que não existe. Nunca falha."""
+    monkeypatch.setattr(cap, "DIR_PADRAO", tmp_path)
+    pedido = {"prompt": "2+2?", "system": "", "temperature": 0.0, "max_tokens": 10}
+    with cap.cassettes_modo("auto"):
+        assert cap.interceptar(pedido) is None  # não existe
+        cap.gravar(pedido, {"text": "4", "provider": "pollinations"})
+        resposta = cap.interceptar(pedido)  # existe
+    assert resposta["text"] == "4"
+
+
+def test_auto_nao_falha_quando_falta():
+    """Ao contrário de `reproduzir`, o `auto` não levanta excepção.
+
+    Um cache que falha alto quando está vazio é um cache que impede o
+    trabalho de ser feito. `reproduzir` continua a falhar alto — é o modo dos
+    testes, onde uma cassette em falta tem de ser visível.
+    """
+    pedido = {"prompt": "nunca gravado xyz", "system": "", "temperature": 0.0}
+    with cap.cassettes_modo("auto"):
+        assert cap.interceptar(pedido) is None
 
 
 def test_gravar_e_reproduzir_devolve_o_mesmo(tmp_path, monkeypatch):

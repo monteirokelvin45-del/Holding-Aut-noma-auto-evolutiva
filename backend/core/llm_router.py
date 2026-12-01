@@ -1340,6 +1340,7 @@ class LLMRouter:
 
             self.limiter.record(provider, response.usage.total_tokens, response.cost_usd)
             response.fallback_chain = chain
+            self._gravar_cassette(request, prompt, system, response)
             self._publish(response, request)
             return response
 
@@ -1369,6 +1370,59 @@ class LLMRouter:
         )
         self._publish(response, request)
         return response
+
+    def _gravar_cassette(
+        self,
+        request: LLMRequest,
+        prompt: str,
+        system: str,
+        response: LLMResponse,
+    ) -> None:
+        """Grava a resposta no disco, se o modo o permitir.
+
+        Porquê: a pollinations dá 1 resposta a cada 45 segundos por IP. Sem
+        cache, a mesma pergunta feita duas vezes paga o limite duas vezes, e
+        o segundo pedido cai no heurístico — que é exactamente o que se viu
+        no servidor publicado: o mesmo pedido devolveu `provider=pollinations`
+        numa chamada e `provider=local` na seguinte.
+
+        Nunca sobrescreve (ver `llm_cassettes.gravar`): a primeira resposta é
+        a verdadeira, e uma gravação que se reescreve não é um registo.
+
+        Falhar aqui não pode partir a chamada: o cache é uma optimização, não
+        um requisito.
+        """
+        if not llm_cassettes.deve_gravar():
+            return
+        if not response.is_llm:
+            # O heurístico não se grava. Uma resposta do stub guardada como
+            # se fosse de um modelo é a mentira que as cassettes existem para
+            # impedir — e ficaria a responder para sempre.
+            return
+        try:
+            llm_cassettes.gravar(
+                {
+                    "prompt": prompt,
+                    "system": system,
+                    "temperature": getattr(request, "temperature", None),
+                    "max_tokens": getattr(request, "max_tokens", None),
+                    "json_mode": getattr(request, "json_mode", False),
+                },
+                {
+                    "text": response.text,
+                    "provider": response.provider,
+                    "model": response.model,
+                    "usage": response.usage.to_dict(),
+                    "latency_ms": response.latency_ms,
+                    "fallback_chain": response.fallback_chain,
+                    "error": response.error,
+                    # Marca de origem: uma cassette de modelo real distingue-se
+                    # de uma do stub para sempre.
+                    "is_llm": True,
+                },
+            )
+        except Exception as exc:  # disco cheio, permissões, o que for
+            log.debug("não consegui gravar a cassette: %s", exc)
 
     def _publish(self, response: LLMResponse, request: LLMRequest) -> None:
         with self._lock:

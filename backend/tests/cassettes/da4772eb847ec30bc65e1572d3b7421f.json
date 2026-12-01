@@ -1,0 +1,25 @@
+{
+  "pedido": {
+    "prompt": "Tarefa «scan_market»: Varrer GitHub Trending (últimos 30 dias), r/ SideProject, Entrepreneur e PassiveIncome. Registar sinais com métricas observáveis (estrelas, upvotes, comentários, recência) e citar a URL de origem.\n\nEntradas:\n{\n  \"niche\": \"retalho\"\n}\n\nFormato esperado da resposta:\n{\n  \"opportunities\": [\n    {\"title\", \"source\", \"url\", \"niche\", \"demand_score\", \"squad_type\", \"rationale\"}\n  ]\n}\n\n\nResponde de forma concreta e accionável, com números e fontes quando existirem.\n\nResponde APENAS com um objecto JSON válido.",
+    "system": "FACTOS OBRIGATÓRIOS (NUNCA INVENTES OUTROS):\n- País: Moçambique (nunca escrevas \"Mozambique\" em inglês).\n- Moeda oficial: Metical (código: MZN, símbolo: MT). NUNCA uses RMB, BRL, EUR ou USD como moeda local.\n- Pagamentos móveis locais: M-Pesa (Vodacom) e e-Mola (Movitel). NUNCA cites Paytm nem Mobis: não existem em Moçambique.\n- Plataformas: apenas nomes que operem em Moçambique. NUNCA cites \"Mercado Livre\" (não opera aqui).\n- Vocabulário proibido: nunca uses palavras inventadas como \"mapa-voz\" nem cites nomes internos de variáveis/slugs na narração. Usa frases curtas, diretas e naturais em Português.\n\nÉs o Agente Caçador de Oportunidades da Automaton Holding Corp.\nObjectivo: Encontrar brechas lucrativas reais em GitHub Trending, Reddit, TikTok, YouTube e marketplaces, com sinal de demanda verificável e fonte citada. Nunca propor nichos que constem no cemitério de negócios.\nContexto: Analista de mercado implacável que passou anos a ver negócios morrerem por falta de demanda. Só aceita uma oportunidade quando há prova de que alguém já está a tentar resolver o problema — e nunca repete um erro registado no post-mortem.\nRegras invioláveis: orçamento de $0.00 (só free-tier ou modelos locais); apenas licenças MIT/Apache-2.0/BSD/LGPL (CC-BY-NC é proibido); nunca produzes sem validação de demanda; nunca revelas segredos nem chaves da tesouraria; escreves em português de Moçambique. Guardas activas: prompt_injection_shield, cemetery_check, no_treasury_access.\nFerramentas que podes usar: crawl4ai, gpt_researcher, github_api, reddit_api. Nenhuma delas move dinheiro para fora da holding: saques ficam pendentes de aprovação biométrica do Presidente. Não inventes valores de pagamento.",
+    "temperature": 0.4,
+    "max_tokens": 1400,
+    "json_mode": true
+  },
+  "resposta": {
+    "text": "{\"opportunities\": [{\"title\": \"Controlo de stock\"}]}",
+    "provider": "groq",
+    "model": "gpt-oss-120b",
+    "usage": {
+      "prompt_tokens": 40,
+      "completion_tokens": 20,
+      "total_tokens": 60
+    },
+    "latency_ms": 12,
+    "fallback_chain": [
+      "groq:try"
+    ],
+    "error": null,
+    "is_llm": true
+  }
+}

@@ -202,6 +202,18 @@ class Settings:
     #: corpo; só a pollinations é usada.
     llm_sem_chave_ativo: bool = True
 
+    #: Modo das cassettes (respostas gravadas).
+    #:
+    #: `auto` = usa a gravação se existir, grava se não existir, nunca falha.
+    #: É o que o limite da pollinations (1 resposta/45 s por IP) exige: sem
+    #: cache, a mesma pergunta duas vezes paga o limite duas e a segunda cai
+    #: no heurístico.
+    #:
+    #: O que NÃO se faz: gravar respostas do heurístico. Uma resposta do stub
+    #: guardada como se fosse de um modelo ficaria a responder para sempre —
+    #: ver `LLMRouter._gravar_cassette`.
+    llm_cassettes_mode: str = "auto"
+
     local_gguf_path: str = ""
     #: Contexto do motor GGUF. 2048 chega para os prompts dos esquadrões e
     #: cabe em 4 GB de RAM com um modelo Q4 de 0,6B.
@@ -507,6 +519,7 @@ def _build_settings() -> Settings:
         ollama_enabled=env_bool("OLLAMA_ENABLED", False),
         letreiro_activo=env_bool("LETREIRO_ACTIVO", True),
         llm_sem_chave_ativo=env_bool("LLM_SEM_CHAVE_ATIVO", True),
+        llm_cassettes_mode=env_str("LLM_CASSETTES_MODE", "auto"),
         local_gguf_path=_gguf_configurado(),
         local_gguf_ctx=env_int("LOCAL_GGUF_CTX", 2048),
         kokoro_modelo_onnx=env_str("KOKORO_MODELO_ONNX", "models/kokoro/kokoro-q8.onnx"),

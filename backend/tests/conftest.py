@@ -123,3 +123,48 @@ def _sem_rede_para_llm(monkeypatch):
     finally:
         for campo, valor in anteriores.items():
             object.__setattr__(mod.settings, campo, valor)
+
+
+# --------------------------------------------------------------------------- #
+# Cassettes: o cache de respostas de modelos reais
+# --------------------------------------------------------------------------- #
+# Porquê: o modo passou a `auto` em 2026-12-02 — qualquer resposta de um
+# modelo real fica gravada e é servida outra vez. É o comportamento certo em
+# produção (a pollinations dá 1 resposta a cada 45 segundos por IP) e o
+# errado num teste.
+#
+# A assinatura do problema foi clássica: três testes passavam isolados e
+# falhavam em conjunto. O primeiro gravava uma resposta para o prompt
+# «Qual é a moeda?»; o segundo fazia o mesmo prompt, recebia a resposta do
+# cache, e nunca chegava a chamar o provider falso que observava. O erro era
+# `KeyError: 'url'` — um teste a queixar-se de uma chamada que não aconteceu.
+#
+# Um teste que depende da ordem em que corre é pior do que nenhum: passa no
+# portátil de quem o escreveu e falha no CI.
+@pytest.fixture(autouse=True)
+def _sem_cassettes_por_omissao(monkeypatch, tmp_path):
+    """Cada teste corre com o cache desligado e um directório seu.
+
+    Quem quiser testar o próprio cache usa `cassettes_modo(...)`
+    explicitamente — os testes de `test_llm_cassettes.py` fazem isso.
+    """
+    import os
+
+    from backend.core import llm_cassettes
+
+    monkeypatch.setenv("LLM_CASSETTES_MODE", "desligado")
+    monkeypatch.setattr(llm_cassettes, "DIR_PADRAO", tmp_path / "cassettes", raising=False)
+    yield
+
+
+@pytest.fixture
+def sem_cassettes():
+    """Alias explícito, para testes que já o pedem na assinatura.
+
+    Mantido para os testes escritos a 2026-12-02 não dependerem de saber que
+    existe agora uma fixture automática com o mesmo efeito.
+    """
+    from backend.core import llm_cassettes
+
+    with llm_cassettes.cassettes_modo("desligado"):
+        yield

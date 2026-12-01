@@ -86,7 +86,7 @@ def test_limpar_nao_toca_em_palavras_parecidas():
     assert feitas == []
 
 
-def test_o_router_ancora_todas_as_chamadas(monkeypatch):
+def test_o_router_ancora_todas_as_chamadas(monkeypatch, sem_cassettes):
     """A ancoragem é feita no router, não confiada a cada esquadrão.
 
     Se ficasse a cargo dos esquadrões, bastava um esquecer-se para os factos
@@ -462,6 +462,9 @@ def test_as_rotas_de_escrita_do_apk_respondem():
 # O caminho até ao modelo real — provado com a resposta medida em 2026-12-02.
 # =============================================================================
 
+# A fixture `sem_cassettes` vive no `conftest.py` — é usada em mais de
+# um ficheiro e uma cópia local divergiria.
+
 #: Resposta real da pollinations, capturada no run 46737483427 pelo
 #: `scripts/sonda_ia_gratis.py`. Não é inventada: é o corpo que voltou.
 RESPOSTA_REAL_POLLINATIONS = {
@@ -478,7 +481,7 @@ RESPOSTA_REAL_POLLINATIONS = {
 }
 
 
-def test_a_cadeia_chega_ao_modelo_sem_chave(monkeypatch):
+def test_a_cadeia_chega_ao_modelo_sem_chave(monkeypatch, sem_cassettes):
     """Sem chaves e sem GGUF, a chamada vai ao endpoint público — e volta.
 
     Este teste fecha o ciclo que a sonda abriu. A sonda provou que o serviço
@@ -514,7 +517,7 @@ def test_a_cadeia_chega_ao_modelo_sem_chave(monkeypatch):
     )
 
 
-def test_o_system_ancorado_vai_para_o_endpoint_sem_chave(monkeypatch):
+def test_o_system_ancorado_vai_para_o_endpoint_sem_chave(monkeypatch, sem_cassettes):
     """Os factos de Moçambique chegam ao modelo público como a qualquer outro.
 
     A ancoragem foi escrita para um Qwen3-0.6B local. Não há razão nenhuma

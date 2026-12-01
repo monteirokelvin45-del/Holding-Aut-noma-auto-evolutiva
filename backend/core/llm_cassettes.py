@@ -37,18 +37,50 @@ from typing import Any, Dict, Iterator, Optional
 
 DIR_PADRAO = Path(os.environ.get("LLM_CASSETTES_DIR", "backend/tests/cassettes"))
 
-_estado: Dict[str, str] = {"modo": "desligado"}
+#: `None` = ninguém forçou um modo; ver `modo()`.
+#: Era `"desligado"` e isso tornava «desligado» indistinguível de «não
+#: definido» — o `cassettes_modo("desligado")` dos testes era ignorado e o
+#: modo caía para o setting (`auto`). Apanhado por
+#: `test_modo_desligado_nao_le`.
+_estado: Dict[str, Optional[str]] = {"modo": None}
 _estatisticas: Dict[str, int] = {"gravadas": 0, "reproduzidas": 0, "faltaram": 0}
 
 
 def modo() -> str:
-    return os.environ.get("LLM_CASSETTES_MODE", _estado["modo"])
+    """O modo em vigor.
+
+    Prioridade: o `cassettes_modo()` explícito (usado nos testes) > a variável
+    de ambiente > o valor de `settings`. A variável vem antes do setting para
+    os testes poderem forçar sem tocar no objecto global de configuração.
+
+    O `_estado` começa em `"desligado"`, e o default do settings é `"auto"` —
+    portanto sem nada configurado o comportamento é o `auto`: usa a gravação
+    se existir e grava se não existir. Isso é intencional e está explicado em
+    `settings.llm_cassettes_mode`.
+    """
+    if _estado["modo"] is not None:
+        return _estado["modo"]
+    do_ambiente = os.environ.get("LLM_CASSETTES_MODE", "").strip()
+    if do_ambiente:
+        return do_ambiente
+    try:
+        from ..config.settings import settings
+
+        return str(getattr(settings, "llm_cassettes_mode", "desligado") or "desligado")
+    except Exception:
+        return "desligado"
 
 
 @contextmanager
 def cassettes_modo(novo: str) -> Iterator[None]:
-    """Muda o modo temporariamente: `gravar`, `reproduzir` ou `desligado`."""
-    if novo not in {"gravar", "reproduzir", "desligado"}:
+    """Muda o modo temporariamente.
+
+    `gravar`      — usa o que existe, grava o que não existe
+    `reproduzir`  — usa o que existe, falha alto se faltar
+    `auto`        — igual a `gravar`, mas nunca falha (ver `interceptar`)
+    `desligado`   — ignora as gravações
+    """
+    if novo not in {"gravar", "reproduzir", "auto", "desligado"}:
         raise ValueError(f"modo inválido: {novo}")
     anterior = _estado["modo"]
     _estado["modo"] = novo
@@ -118,6 +150,22 @@ def gravar(pedido: Dict[str, Any], resposta: Dict[str, Any]) -> Path:
         )
         _estatisticas["gravadas"] += 1
     return ficha
+
+
+def deve_gravar() -> bool:
+    """O modo actual grava respostas novas?
+
+    `auto` grava e nunca falha — existe por causa do limite da pollinations
+    (1 resposta a cada 45 segundos por IP). Sem isto, cada pedido igual paga
+    o limite outra vez; com isto, o segundo pedido igual é servido do disco
+    em milissegundos e o limite fica para o que é novo.
+
+    O preço honesto: uma resposta gravada é um instantâneo. Se o modelo
+    mudasse de comportamento, o cache não saberia. Numa empresa de conteúdo
+    isso é aceitável — o mesmo prompt duas vezes deve dar a mesma coisa — e
+    o cache é por hash do prompt completo, nunca por semelhança.
+    """
+    return modo() in {"gravar", "auto"}
 
 
 def interceptar(pedido: Dict[str, Any]) -> Optional[Dict[str, Any]]:
