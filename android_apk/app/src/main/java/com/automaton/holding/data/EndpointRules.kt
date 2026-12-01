@@ -10,6 +10,33 @@ package com.automaton.holding.data
  */
 object EndpointRules {
 
+    /**
+     * Este endereço só existe numa máquina de desenvolvimento?
+     *
+     * É a pergunta que faltava nas mensagens de erro. O APK saía apontado para
+     * `10.0.2.2:8000` — o endereço com que o emulador Android alcança o
+     * `localhost` do computador anfitrião. Num telemóvel real isso não é «um
+     * servidor em baixo»: é um endereço que **não pode** existir. E o
+     * utilizador recebia «Firewall do computador a bloquear a porta?», que é
+     * um conselho sobre uma máquina que ele não tem.
+     *
+     * `10.0.2.2` e `localhost` são os dois que aparecem por omissão num build
+     * de debug. Um IP privado da RFC 1918 *pode* ser um servidor real na
+     * mesma Wi-Fi, portanto não entra aqui — esse caso tem conselho próprio.
+     */
+    fun eDaMaquinaDeDesenvolvimento(url: String): Boolean {
+        val anfitriao = try {
+            java.net.URI(url.trim()).host.orEmpty().lowercase()
+        } catch (e: Exception) {
+            return false
+        }
+        return anfitriao == "10.0.2.2" ||
+            anfitriao == "localhost" ||
+            anfitriao == "127.0.0.1" ||
+            anfitriao == "::1"
+    }
+
+
     sealed class Validacao {
         data class Ok(val url: String) : Validacao()
         data class Erro(val motivo: String) : Validacao()

@@ -34,11 +34,47 @@ from ..core.llm_router import LLMRequest, llm_router
 from ..core.logger import get_logger
 from ..core.security_guard import prompt_shield
 from ..core.shared_memory import shared_memory
-from . import portoes
+from ..core import harness
+from . import portoes, preco_mercado
 from .research_backends import research_backends
 from .squad_base import BaseSquad, SquadRunResult
 
 log = get_logger("squads.scout")
+
+
+def _preco_final(tipo: str, sugerido: float) -> Optional[float]:
+    """Preço final: mercado se houver, senão a sugestão do modelo."""
+    resultado = _decidir_preco(tipo, sugerido)
+    valor = resultado.get("preco_usd")
+    return round(float(valor), 2) if valor is not None else None
+
+
+def _origem_do_preco(tipo: str, sugerido: float) -> str:
+    return str(_decidir_preco(tipo, sugerido).get("origem") or "desconhecido")
+
+
+def _decidir_preco(tipo: str, sugerido: float) -> Dict[str, Any]:
+    try:
+        return preco_mercado.decidir(tipo, preco_sugerido_pelo_llm=sugerido)
+    except Exception as exc:
+        log.warning("preço de mercado indisponível para %s: %s", tipo, exc)
+        return {"preco_usd": None, "origem": "erro"}
+
+
+def _preco_do_tipo(tipo: str) -> Tuple[Optional[float], str]:
+    """Preço de mercado para este tipo de esquadrão, e a sua origem.
+
+    Devolve `(None, "desconhecido")` quando não há amostras — e é isso que
+    se quer. Um preço `None` obriga quem lê a decidir; uma constante
+    `19.0` deixa passar sem decidir. Foi assim que a holding durante meses
+    anunciou um preço que nunca olhou para o mercado.
+    """
+    try:
+        decisao = preco_mercado.decidir(tipo)
+        return decisao.get("preco_usd"), str(decisao.get("origem") or "desconhecido")
+    except Exception as exc:  # nunca deixar o preço partir a varredura
+        log.warning("preço de mercado indisponível para %s: %s", tipo, exc)
+        return None, "erro"
 
 HTTP_TIMEOUT = 25
 SOURCE_LABELS = {
@@ -642,7 +678,12 @@ class ScoutHunter(BaseSquad):
                     f"{settings.smoke_min_days}-{settings.smoke_max_days} dias."
                 ),
                 "cta": "Quero entrar na lista VIP",
-                "price_anchor_usd": 19.0 if target["squad_type"] == "infoproducts_affiliate" else 9.0,
+                # O preço deixou de ser uma constante nossa (19.0 / 9.0).
+                # Passa a vir de `preco_mercado.decidir`, que devolve None
+                # quando não há amostras — e um None é honesto. Ver o
+                # docstring desse módulo para o porquê.
+                "price_anchor_usd": _preco_do_tipo(target["squad_type"])[0],
+                "price_origin": _preco_do_tipo(target["squad_type"])[1],
                 "risks": [
                     "Validar ToS da fonte antes de automatizar recolha.",
                     "Confirmar licença de qualquer ferramenta reutilizada.",
@@ -672,7 +713,13 @@ class ScoutHunter(BaseSquad):
             "idea": idea,
             "hypothesis": str(data.get("hypothesis") or "")[:400],
             "cta": str(data.get("cta") or "Quero entrar na lista VIP")[:160],
-            "price_anchor_usd": max(0.0, price),
+            # O LLM pode sugerir um preço, mas não decide sozinho: se houver
+            # amostras de mercado para este tipo, elas sobrepõem-se. Um modelo
+            # de 0,6B a inventar preços é exactamente o problema que este
+            # campo tinha; deixá-lo continuar a mandar seria mudar a fonte da
+            # constante, não a natureza dela.
+            "price_anchor_usd": _preco_final(target["squad_type"], max(0.0, price)),
+            "price_origin": _origem_do_preco(target["squad_type"], max(0.0, price)),
             "risks": [str(r)[:200] for r in risks][:6],
             "demand_score": target["demand_score"],
             "engine": response.provider,
@@ -733,7 +780,7 @@ class ScoutHunter(BaseSquad):
                 }
             ]
         )
-        return SquadRunResult(
+        return self._verificar_antes_de_concluir(SquadRunResult(
             squad_id="scout",
             squad_type=self.squad_type,
             action="scan",
@@ -756,6 +803,42 @@ class ScoutHunter(BaseSquad):
             blockers=blockers,
             llm_provider="router",
             is_llm=any(p.get("is_llm") for p in proposals),
+        ))
+
+    def _verificar_antes_de_concluir(
+        self, resultado: SquadRunResult
+    ) -> SquadRunResult:
+        """Passa o resultado pelo harness antes de o devolver.
+
+        Ordem invertida em relação ao que existia: antes o esquadrão
+        declarava conclusão e o Juiz avaliava depois — quando o artefacto já
+        estava no cofre e o custo já tinha sido gasto. Agora o harness
+        verifica primeiro o que é verificável sem LLM (artefacto presente,
+        sem placeholders, factos de Moçambique certos, preço com proveniência)
+        e só depois é que o `status` pode dizer `completed`.
+
+        Um resultado reprovado sai como `awaiting_validation`. É o estado
+        honesto: o trabalho existe, não está aprovado.
+        """
+        dicionario = harness.aplicar(
+            resultado.to_dict(),
+            campos_obrigatorios=harness.CAMPOS_OBRIGATORIOS_SCOUT,
+        )
+        if dicionario.get("status") == resultado.status:
+            return resultado
+        return SquadRunResult(
+            squad_id=resultado.squad_id,
+            squad_type=resultado.squad_type,
+            action=resultado.action,
+            status=str(dicionario.get("status") or resultado.status),
+            summary=str(dicionario.get("summary") or resultado.summary),
+            artifacts=resultado.artifacts,
+            metrics={**resultado.metrics, "harness": dicionario.get("harness", {})},
+            next_actions=resultado.next_actions,
+            blockers=list(dicionario.get("blockers") or resultado.blockers),
+            llm_provider=resultado.llm_provider,
+            is_llm=resultado.is_llm,
+            created_at=resultado.created_at,
         )
 
 

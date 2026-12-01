@@ -379,11 +379,35 @@ class HoldingViewModel(application: Application) : AndroidViewModel(application)
                     "morrem com o processo que os criou. Se é um IP de casa, " +
                     "confirme que o telemóvel está na mesma Wi-Fi."
             is java.net.ConnectException ->
-                "\"$alvo\" recusou a ligação. O backend está a correr? Está " +
-                    "publicado com --host 0.0.0.0 (e não 127.0.0.1)?"
+                if (EndpointRules.eDaMaquinaDeDesenvolvimento(alvo)) {
+                    "\"$alvo\" recusou a ligação. O backend está a correr? Está " +
+                        "publicado com --host 0.0.0.0 (e não 127.0.0.1)?"
+                } else {
+                    "\"$alvo\" recusou a ligação. O servidor está no ar?"
+                }
             is java.net.SocketTimeoutException ->
-                "\"$alvo\" não respondeu a tempo. Firewall do computador a " +
-                    "bloquear a porta?"
+                // A mensagem anterior era «Firewall do computador a bloquear a
+                // porta?» — dita a quem não tem computador. Apareceu no ecrã
+                // do utilizador (screenshot de 2026-12-01) a apontar para
+                // `10.0.2.2:8000`, um endereço que só existe dentro do
+                // emulador. Os dois erros juntos: uma sugestão impossível para
+                // um aparelho impossível.
+                //
+                // `10.0.2.2` é o endereço do emulador, e o APK saía a apontar
+                // para lá por omissão. Num telemóvel real a ligação fica
+                // pendurada até expirar, e o utilizador recebe conselhos sobre
+                // firewalls de um computador que não tem.
+                //
+                // Uma mensagem de erro tem de ser accionável por quem a lê.
+                if (EndpointRules.eDaMaquinaDeDesenvolvimento(alvo)) {
+                    "\"$alvo\" é o endereço do emulador Android — só existe num " +
+                        "computador com o emulador a correr. No telemóvel não " +
+                        "responde nunca. Carregue em «Descobrir» para usar o " +
+                        "servidor publicado."
+                } else {
+                    "\"$alvo\" não respondeu a tempo. Pode estar a arrancar, ou " +
+                        "o servidor desligou-se. Tente «Descobrir» outra vez."
+                }
             is ApiException -> when (erro.code) {
                 401 -> "o backend respondeu, mas o token não serve (401)."
                 404 -> "o backend respondeu, mas /health não existe (404). " +

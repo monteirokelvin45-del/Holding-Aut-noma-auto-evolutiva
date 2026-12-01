@@ -40,10 +40,44 @@ import kotlinx.serialization.json.jsonPrimitive
  */
 object PublicacaoDeLigacao {
 
-    /** Onde o servidor escreve. Caminho público, sem autenticação. */
+    /**
+     * Onde o servidor escreve. Público, sem autenticação.
+     *
+     * ## Porque não é `raw.githubusercontent.com`
+     *
+     * Era, e durante meses foi um endereço que ninguém testou do lado de
+     * onde a app corre. Medido em 2026-12-01 a partir de uma rede que só
+     * alcança github.com/api.github.com:
+     *
+     *   raw.githubusercontent.com/…  ->  000 (não resolve)
+     *   github.com/…/raw/…           ->  302 (redirecciona para o raw)
+     *   api.github.com/…/contents/…  ->  200 JSON limpo
+     *
+     * Um 302 não serve: o OkHttp segue-o e vai bater no mesmo raw que está
+     * bloqueado. A API do GitHub é a única das três que devolve o conteúdo
+     * sem passar pelo domínio de ficheiros estáticos — e é o mesmo domínio
+     * que a app já usa para o Gist e para o `haRede()`, portanto não
+     * acrescenta dependência nenhuma.
+     *
+     * O `Accept` é o que faz a API devolver o ficheiro em bruto em vez do
+     * envelope `{name, path, content: "<base64>", …}`.
+     */
     const val CAMINHO_PADRAO =
-        "https://raw.githubusercontent.com/monteirokelvin45-del/" +
-            "Holding-Aut-noma-auto-evolutiva/estado-servidor/ligacao.json"
+        "https://api.github.com/repos/monteirokelvin45-del/" +
+            "Holding-Aut-noma-auto-evolutiva/contents/" +
+            "ligacao.json?ref=estado-servidor"
+
+    /**
+     * Cabeçalhos que a API do GitHub precisa para entregar o ficheiro cru.
+     *
+     * Sem `raw+json` vem um envelope com o conteúdo em base64 — que o
+     * `extrair()` não sabe ler. Ficaria a dizer «não há publicação» com o
+     * ficheiro a estar lá.
+     */
+    fun cabecalhos(): Map<String, String> = mapOf(
+        "Accept" to "application/vnd.github.raw+json",
+        "X-GitHub-Api-Version" to "2022-11-28",
+    )
 
     /** Quantas linhas de README.md se aceitam como fonte alternativa. */
     private const val MAX_LINHAS = 200

@@ -170,10 +170,14 @@ object EndpointDiscovery {
      * app deve poder dizer qual das duas é.
      */
     fun lerPublicacao(caminho: String): Pair<String, String>? {
-        val pedido = Request.Builder()
-            .url(caminho)
-            .header("Accept", "application/json, text/plain")
-            .build()
+        val construtor = Request.Builder().url(caminho)
+        // O endereço padrão é a API do GitHub, que só devolve o ficheiro cru
+        // com `Accept: application/vnd.github.raw+json`. Um caminho que não
+        // seja a API ignora estes cabeçalhos sem prejuízo.
+        for ((nome, valor) in PublicacaoDeLigacao.cabecalhos()) {
+            construtor.header(nome, valor)
+        }
+        val pedido = construtor.build()
         return try {
             cliente.newCall(pedido).execute().use { resposta ->
                 if (!resposta.isSuccessful) return null

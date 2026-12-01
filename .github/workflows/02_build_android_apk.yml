@@ -13,6 +13,22 @@
 name: 02 · Build Android APK
 
 on:
+  # O backend tem de estar no ar sem ninguém pedir. Sem isto, cada vez que o
+  # túnel morria (90 minutos) o utilizador ficava com um ecrã vermelho e tinha
+  # de vir pedir outro run — que é exactamente o problema que se quer eliminar.
+  #
+  # Como o relógio funciona: cada execução do job `servir_publico` dura até
+  # ~350 minutos e publica o seu URL no ramo `estado-servidor`. Este cron
+  # arranca uma nova de 5 em 5 horas (300 min), portanto há sempre uma viva —
+  # há sobreposição. A sobreposição é de propósito: dois servidores a publicar
+  # ao mesmo tempo não é um problema (o último push ganha), mas um buraco sem
+  # servidor é.
+  #
+  # Nota honesta: o GitHub atrasa crons em repositórios com pouca actividade,
+  # e desactiva crons após 60 dias sem commits. Se o backend desaparecer, é
+  # este o primeiro sítio a olhar.
+  schedule:
+    - cron: "0 */5 * * *"
   push:
     branches: [main]
     paths:
@@ -256,12 +272,36 @@ jobs:
         env:
           SECRET_URL: ${{ secrets.AUTOMATON_BASE_URL }}
           INPUT_URL: ${{ github.event.inputs.base_url }}
+          REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           # Prioridade: input manual > segredo do repositório.
           # Não há valor por omissão: um APK a apontar para um domínio que não
           # existe falha em runtime com "erro de rede" e ninguém descobre porquê.
           BASE_URL="${INPUT_URL:-${SECRET_URL:-}}"
+
+          # Se ninguém configurou um endereço, usa o que o servidor publicou
+          # no ramo `estado-servidor`. É a diferença entre um APK que abre a
+          # apontar para um servidor que existe e um que abre a apontar para
+          # `10.0.2.2:8000` — o endereço do emulador, que num telemóvel não
+          # responde nunca. Foi isso que o utilizador viu no ecrã.
+          #
+          # Lê-se da API do GitHub e não do `raw.githubusercontent.com`: o raw
+          # é um domínio à parte, e já se provou nesta sessão que nem toda a
+          # rede que alcança github.com alcança o raw.
+          if [ -z "$BASE_URL" ]; then
+            PUBLICADO=$(curl -sf --max-time 15 \
+              -H "Accept: application/vnd.github.raw+json" \
+              "https://api.github.com/repos/${REPO}/contents/ligacao.json?ref=estado-servidor" \
+              2>/dev/null | python3 -c                 "import json,sys; print(json.load(sys.stdin).get('url',''))" 2>/dev/null || true)
+            if [ -n "${PUBLICADO:-}" ]; then
+              BASE_URL="$PUBLICADO"
+              echo "endereço lido do ramo estado-servidor: $BASE_URL"
+            else
+              echo "::warning::Nenhum endereço publicado no ramo estado-servidor."
+            fi
+          fi
+
           if [ -z "$BASE_URL" ]; then
             # Sem URL configurada, o debug fica com o alias do emulador
             # (10.0.2.2:8000) que o build.gradle.kts já usa por omissão.
@@ -1334,7 +1374,15 @@ jobs:
   # ===========================================================================
   servir_publico:
     name: Servir backend público
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.servir_publico }}
+    # Corre por cron (o backend fica no ar sem ninguém pedir) e por dispatch
+    # manual. Antes só corria a pedido, o que fazia do endereço do backend uma
+    # coisa que o utilizador tinha de vir pedir — e o problema que isto resolve
+    # é precisamente não ter de pedir nada.
+    if: >-
+      ${{
+        github.event_name == 'schedule'
+        || (github.event_name == 'workflow_dispatch' && inputs.servir_publico)
+      }}
     runs-on: ubuntu-latest
     timeout-minutes: 360
 
@@ -1354,6 +1402,12 @@ jobs:
         run: |
           set -uo pipefail
           MIN="${{ inputs.minutos_publico }}"
+          # Por cron não há input: sem valor, usa o máximo que cabe no
+          # timeout de 360 minutos com margem. Quanto mais tempo no ar, menos
+          # vezes o utilizador apanha o servidor em baixo.
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            MIN=340
+          fi
           # Guardas: o timeout do job é 360 e o fim precisa de margem para
           # publicar o resumo. Um valor inválido não pode rebentar o passo.
           MIN=$(printf '%s' "$MIN" | tr -cd '0-9')
