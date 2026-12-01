@@ -1,0 +1,223 @@
+# A mina de ouro — o que os vizinhos mais próximos têm
+
+Pesquisa feita em 2026-12-01 com a API do GitHub (estrelas, licenças e
+código lidos na fonte, não de memória). Complementa
+`projectos_comparaveis.md`, que cobria os projectos grandes e genéricos
+(MetaGPT, crewAI, LangGraph). Aqui estão os **idênticos** — os que tentam
+fazer o mesmo que nós: uma empresa inteira movida por agentes.
+
+## O panorama: quem realmente é como nós
+
+| Projecto | ★ | Licença | O que é | Integrar? |
+|---|---|---|---|---|
+| `Claw-Company/clawcompany` | 489 | **MIT** | Sistema operativo de empresa com IA. 38 papéis, 6 modelos, memória em 4 camadas | ✅ referência forte |
+| `andrew-yangy/gru-ai` | 156 | **MIT** | Equipa de agentes para empresas de uma pessoa: idea → build → review → ship | ✅ referência |
+| `GreenSheep01201/claw-empire` | 1466 | Apache-2.0 | Simulador de escritório de agentes, local-first | ❌ não MIT |
+| `nicepkg/auto-company` | 209 | **sem licença** | Empresa 100% autónoma 24/7, 14 agentes | ❌ sem licença = todos os direitos reservados |
+| `ANVEAI/idea-hunt-skill` | 8 | **MIT** | Descobrir dor real com evidência antes de construir | ✅ **o mais útil de todos** |
+| `arturseo-geo/content-pipeline-skill` | 21 | **MIT** | 6 agentes especialistas em produção de conteúdo | ✅ aplicável ao esquadrão de infoprodutos |
+| `emergencescience/agent-valley` | 4 | **MIT** | Simulação do ecossistema de startups com IA | ⚪ académico, não operacional |
+| `CalebTraxler/thejobcafe` | 1 | **MIT** | Mercado onde agentes aceitam trabalhos reais | ⚪ imaturo, mas conceito certo |
+| `bolivian-peru/marketplace-service-template` | 16 | **MIT** | Agentes ganham dinheiro a vender serviços | ⚪ imaturo |
+
+**Conclusão do panorama:** ninguém tem o que nós temos — tesouraria,
+aprovações humanas, pagamentos, teste de demanda com prova de carteira. O
+`clawcompany` é o mais completo em *organização*, e mesmo assim não tem
+tesouraria nem portões de aprovação. Continuamos sozinhos na parte que
+interessa. Mas três deles têm peças que nos faltam, e são MIT.
+
+---
+
+## Peça 1 — O `scout` caça tendências, não dor (a lacuna mais grave)
+
+**Fonte:** `ANVEAI/idea-hunt-skill`, `SKILL.md` (MIT).
+
+O nosso `scout_hunter.py` procura: repositórios do GitHub criados nos
+últimos 30 dias com > 25 estrelas, e posts quentes de subreddits. Chama a
+isso «dor real» — mas **estrelas num repositório não são dor**, são
+interesse de programadores. E mede a viabilidade por `stars`/`forks`/
+`upvotes`, que não dizem se alguém paga.
+
+O `idea-hunt` inverte isto e é explícito sobre porquê:
+
+> «Não inventes uma ideia. Encontra um fluxo de trabalho penoso, que já é
+> pago, e que a IA agora consegue fazer como trabalho acabado — e mata-o
+> depressa se não aparecer dinheiro real.»
+
+**Três sinais que validam um alvo** (deles):
+1. **Dinheiro já flui** — alguém paga hoje a uma ferramenta, agência,
+   freelancer ou VA para fazer isto. Se ninguém paga pela solução má de
+   hoje, a IA não os fará começar a pagar.
+2. **A dor é repetitiva, específica e actual** — semanal ou diária, com um
+   dono identificável («recepcionistas de clínicas», «lojas Shopify
+   > $10k/mês»).
+3. **A IA muda a economia unitária a sério** — a tarefa é linguagem,
+   extracção, classificação, redacção ou julgamento.
+
+**Os 6 portões de eliminação** (`demand_validator` nosso não tem nenhum
+equivalente pontuado; temos só «está no cemitério?»):
+
+| # | Portão | Falha se… |
+|---|---|---|
+| 1 | Dor / gasto existente | Ninguém paga hoje; é «nice-to-have» |
+| 2 | Encaixe nativo em IA | A IA é decorativa; o trabalho real é físico ou regulado |
+| 3 | Dono estreito e alcançável | O comprador é «toda a gente» |
+| 4 | Urgência e recorrência | Dor anual ou «um dia» |
+| 5 | Fresta construível em ≤72h | Precisa de dados/integrações que não existem |
+| 6 | Fosso durável | Wrapper de um prompt que qualquer um clona num fim de semana |
+
+Pontuação 0/1/2 por portão; **rejeitar qualquer 0 ou total < 8/12**.
+
+**O dado que devia mudar a nossa atitude** (citado por eles): 42% das
+startups falham por **falta de mercado** — a causa nº 1, à frente de ficar
+sem dinheiro. E 60–70% dos «wrappers» de IA ganham $0.
+
+**Aplicação a nós, verificada no código** (`scout_hunter.py`):
+
+* `demand_score` é calculado por `_score_demand(primary=stars,
+  secondary=forks, engagement=issues)` — **só popularidade**. Não há uma
+  única chamada a preço, orçamento ou gasto em todo o ficheiro.
+* `price_anchor_usd` — o preço que a proposta usa para a pré-venda — é
+  **fixo por tipo**: `19.0` para infoprodutos, `9.0` para o resto. Não é
+  lido do mercado; é uma constante escolhida por nós.
+* A `hypothesis` gerada diz «se existe demanda visível em {fonte}
+  ({score}/100)» — ou seja, trata a popularidade *como* demanda, por
+  escrito, no artefacto que vai para o cofre.
+
+Ou seja: a holding escolhe o que produzir com base em popularidade, e o
+preço com base numa constante. As duas decisões que determinam se ganha
+dinheiro são as duas que não olham para o dinheiro.
+
+**A correcção é barata e o sinal é grátis:** anúncios no Upwork/Fiverr para
+a tarefa são provas de compra — o valor anunciado é o preço de referência
+real. Uma pesquisa por «[tarefa] freelancer» devolve, de graça, quem já está
+a pagar quanto. É o mesmo tipo de chamada HTTP que o scout já faz ao
+GitHub.
+
+---
+
+## Peça 2 — Não temos estratégia por saldo (`earn/save/survive`)
+
+**Fonte:** `Claw-Company/clawcompany`, `packages/model-router/src/index.ts`
+(MIT).
+
+```ts
+getStrategyMode(balance: number): StrategyMode {
+  if (balance > 5) return 'earn';    // gastar em modelos bons
+  if (balance > 1) return 'save';    // modelos médios
+  return 'survive';                  // o mais barato que sirva
+}
+```
+
+E cada papel tem **o seu modelo** conforme a exigência da tarefa: trabalho
+profissional usa o modelo topo, trabalho de rotina usa o mais barato —
+«30× mais barato do que topo para tudo».
+
+Nós temos um tecto global (`per_agent_daily_cap_usd`) e **um modelo só**
+para todos os agentes. Com zero chaves de API o custo é sempre zero, portanto
+isto não urge em dinheiro. Mas urge em **comportamento**: um agente que
+faz trabalho de rotina e um que faz julgamento de qualidade recebem hoje o
+mesmo esforço. O `survive` é o que nos falta quando o saldo for baixo: hoje,
+saldo baixo significa apenas «o tecto corta», não «a holding muda de
+estratégia».
+
+**O que vale copiar:** não a tabela de preços deles (que é de modelos
+pagos), mas a **ideia de que o comportamento muda com o saldo**, e que essa
+decisão é explícita e testável. Um teste nosso poderia dizer: saldo $0.50
+→ o ciclo não tenta produzir ebook completo.
+
+---
+
+## Peça 3 — Memória de empresa com orçamento de contexto
+
+**Fonte:** `clawcompany`, `packages/shared/src/memory.ts` (MIT, 220 linhas).
+
+Duas camadas: **Presidente** (língua, estilo, domínios, preferências) e
+**Empresa** (missões concluídas, aprendizagens, padrões que funcionaram,
+últimas 10 missões). Tudo injectado no `system` como **~200–400 tokens** —
+contra 4 000–10 000 de projectos vizinhos.
+
+O que me interessa não é o armazenamento (temos o cofre) é a **disciplina de
+orçamento**: eles orgulham-se de injetar 1/13 do contexto com a mesma
+qualidade. Nós injetamos os factos de Moçambique em todas as chamadas e não
+medimos quantos tokens isso custa. Com `n_ctx=2048` num Qwen3-0.6B, **cada
+token de contexto rouba espaço à resposta**. Esta é uma ligação directa ao
+nosso constrangimento de hardware que eles não têm.
+
+E a actualização de memória é **sem chamada ao LLM** — heurísticas puras
+(extrair domínios por palavras-chave, classificar o tipo de missão). Custa
+zero, que é o nosso requisito.
+
+**O que vale copiar:** o formato compacto e a extracção por heurística. O
+que **não** vale: as quatro camadas com compressão por LLM — com 0,6B de
+parâmetros, comprimir texto com o próprio modelo é pedir alucinação.
+
+---
+
+## Peça 4 — `gru-ai`: o pipeline com revisão antes de publicar
+
+**Fonte:** `andrew-yangy/gru-ai` (MIT, 156★).
+
+Pipeline: `brainstorm → build → review → ship`, com «context engineering +
+harness engineering». A peça que nos interessa é o **review como etapa
+obrigatória e separada** — o mesmo princípio do nosso Juiz Eval, mas aplicado
+ao processo e não só ao resultado.
+
+Já temos Juiz Eval com limiar 85/100. O que não temos é o *harness* — o
+conjunto de verificações que corre **antes** de o agente declarar que
+acabou. Os nossos agentes declaram conclusão e só depois o Juiz avalia. Se o
+Juiz reprovar, o trabalho já foi feito e o custo já foi gasto.
+
+**O que vale copiar:** a inversão — verificar antes de declarar concluído,
+não depois. É a diferença entre um teste e uma autópsia.
+
+---
+
+## Peça 5 — `content-pipeline-skill`: 6 especialistas, não um generalista
+
+**Fonte:** `arturseo-geo/content-pipeline-skill` (MIT, 21★), pasta `agents/`.
+
+Seis agentes especialistas em vez de um que faz tudo. O nosso esquadrão de
+infoprodutos tem `seo_writer`, `gumroad_client`, `lemonsqueezy_client`,
+`affiliate_builder` — ferramentas separadas, mas **um só escritor**.
+
+Vale a pena ver quando o conteúdo é o produto: separar *investigação*,
+*estrutura*, *redacção*, *verificação de factos*, *SEO* e *revisão* em
+passos com contexto próprio significa que cada passo pode usar o modelo
+certo (peça 2) e ser verificado isoladamente (peça 4). Um escritor único que
+faz tudo é onde a alucinação entra sem ninguém ver.
+
+---
+
+## Prioridade, com o porquê
+
+| # | Peça | Custo | Porquê agora |
+|---|---|---|---|
+| 1 | **Portões de eliminação no `scout`** (peça 1) | zero — heurísticas e a API do GitHub | O scout é a primeira fase do ciclo. Se escolhe mal, todas as outras cinco fases trabalham no vazio. É a falha mais cara que temos. |
+| 2 | **«Quem paga hoje?» como campo obrigatório** (peça 1) | zero | Complementa o `demand_validator`: ele prova que há demanda *depois* de escolher; isto impede escolher sem sinal de dinheiro. |
+| 3 | **Review antes de concluir** (peça 4) | baixo | Muda o Juiz Eval de autópsia para teste. |
+| 4 | **Estratégia por saldo** (peça 2) | baixo | Só importa quando houver dinheiro, mas o desenho é barato agora e caro depois. |
+| 5 | **Orçamento de contexto medido** (peça 3) | baixo | Ligação directa ao `n_ctx=2048`. Medir primeiro, cortar depois. |
+| 6 | **Especialistas no infoproduto** (peça 5) | médio | Só quando o conteúdo for o produto principal. |
+
+## O que deliberadamente não vamos copiar
+
+* **`claw-empire`** (Apache-2.0) — a regra é só MIT. Serve de referência
+  visual, não de dependência.
+* **`auto-company`** — **sem licença**. Sem licença não é «grátis», é «todos
+  os direitos reservados». Não se toca.
+* **Memória com compressão por LLM** — com um modelo de 0,6B, pedir-lhe para
+  comprimir texto é pedir-lhe para inventar.
+* **Múltiplos fornecedores de modelo** — nós temos um (local). A cadeia de
+  fallback deles resolve um problema que o requisito «zero chaves de API»
+  elimina.
+* **Interfaces web próprias** — o produto é o APK. O utilizador não tem
+  computador.
+
+## O que isto muda na prática
+
+A descoberta mais desconfortável: **o nosso `scout` mede popularidade e
+chama-lhe demanda.** O `idea-hunt` mostra que a pergunta certa é outra —
+«quem paga por isto hoje?» — e que ela tem resposta grátis e verificável.
+Não é uma questão de gosto: 42% das startups morrem por falta de mercado, e
+o nosso mecanismo de escolha não verifica mercado nenhum.
