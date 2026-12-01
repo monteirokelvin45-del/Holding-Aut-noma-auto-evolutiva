@@ -74,9 +74,22 @@ on:
         required: false
         default: false
 
+# Um grupo só, com cancel-in-progress, e o servidor público morre sempre.
+#
+# Medido: o run 46739293702 subiu o backend em
+# `upgrading-parliamentary-subtle-autos.trycloudflare.com`; o run seguinte
+# (46739565543, uma sonda) cancelou-o, o túnel fechou, e o pedido ao backend
+# devolveu `HTTP 530` — que é o erro do Cloudflare quando a origem morreu.
+# O URL no ramo `estado-servidor` continuava a apontar para lá. O utilizador
+# via «não respondeu a tempo».
+#
+# Agora: o build cancela-se a si mesmo (compilações antigas não interessam) e
+# o servidor público tem o seu próprio grupo, que nunca é cancelado. É a
+# razão pela qual um job de longa duração não pode partilhar grupo com um de
+# curta duração.
 concurrency:
-  group: android-apk-${{ github.ref }}
-  cancel-in-progress: true
+  group: android-apk-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.servir_publico && 'servidor' || 'build' }}
+  cancel-in-progress: ${{ !(github.event_name == 'workflow_dispatch' && inputs.servir_publico) }}
 
 permissions:
   contents: write      # publicar o APK num ramo (ver passo final)

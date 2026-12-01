@@ -198,6 +198,23 @@ def _julgar(respostas: List[Dict[str, Any]]) -> Dict[str, Any]:
     """
     textos = [r.get("texto", "").lower() for r in respostas]
 
+    # ORDEM IMPORTA e já me enganou uma vez neste ficheiro: a verificação do
+    # corpo vazio tem de vir ANTES da do envelope. O `github_models` devolve
+    # 200 com corpo vazio, portanto `envelope_ok` é False e a primeira
+    # condição apanhava o caso — a mensagem «é um proxy» nunca chegava a
+    # aparecer. Vi isto no run 46739565543: a correcção estava escrita e não
+    # corria.
+    vazios = [r for r in respostas if not (r.get("texto") or "").strip()]
+    if len(vazios) == len(respostas) and all(r.get("http") == 200 for r in respostas):
+        return {
+            "veredicto": "proxy_sem_conteudo",
+            "motivo": (
+                "200 com corpo vazio às três perguntas — é um proxy de egress, "
+                "não um modelo. É o mesmo padrão que já enganou esta holding "
+                "com 200 text/plain \"OK\", só com outro sintoma."
+            ),
+        }
+
     if not all(r.get("envelope_ok") for r in respostas):
         codigos = [r.get("http") for r in respostas]
         if 402 in codigos:
