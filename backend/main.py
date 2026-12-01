@@ -937,6 +937,34 @@ def scout_scan() -> Dict[str, Any]:
     return scout_hunter.run(max_viable=3).to_dict()
 
 
+@app.get("/squads/scout/portoes", tags=["esquadrões"], dependencies=[Depends(require_token)])
+def scout_portoes() -> Dict[str, Any]:
+    """Os portões de eliminação, com a última varredura avaliada.
+
+    Existe porque a pergunta «porque é que a holding não produziu nada?» tem
+    de ter resposta visível. Antes dos portões, o scout dizia «8 viáveis» e
+    produzia sobre «correr GTA VI num PC». Agora diz «0 viáveis» — e sem
+    esta rota o utilizador veria zero sem saber porquê.
+    """
+    from .squads import portoes as _portoes
+
+    ultimo = scout_hunter.scan_sources(["github_trending"])
+    return {
+        "limiar": _portoes.LIMIAR_APROVACAO,
+        "portoes": _portoes.PORTOES,
+        "resumo": ultimo.get("portoes", {}),
+        "total_encontradas": ultimo.get("total_found", 0),
+        "amostra": [
+            {
+                "title": o.get("title", ""),
+                "demand_score": o.get("demand_score", 0.0),
+                "veredicto": o.get("veredicto", {}),
+            }
+            for o in (ultimo.get("opportunities") or [])[:5]
+        ],
+    }
+
+
 @app.post("/squads/video/produce", tags=["esquadrões"], dependencies=[Depends(require_token)])
 def produce_video(payload: VideoRequest) -> Dict[str, Any]:
     return video_factory.run(

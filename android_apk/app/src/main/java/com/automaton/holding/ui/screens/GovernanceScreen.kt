@@ -318,6 +318,54 @@ fun GovernanceScreen(
             )
         }
 
+        // --------------------------- Portões de eliminação -----------------
+        // A holding escolhia o que produzir por estrelas e upvotes — e
+        // chamava a isso «demanda». Numa varredura real: 8 oportunidades,
+        // 0 com sinal de que alguém pague. A primeira tinha pontuação
+        // máxima de popularidade e era «correr GTA VI num PC».
+        //
+        // Este cartão existe para o utilizador ver a decisão, não só o
+        // resultado. Um «0 viáveis» sem explicação parece uma avaria.
+        if (ai != null) {
+            val resumo = ai.portoes?.resumo
+            val amostra = ai.portoes?.amostra ?: emptyList()
+            if (resumo != null) {
+                GovernanceCard(
+                    icon = Icons.Filled.Rule,
+                    title = "PORTÕES DE ELIMINAÇÃO",
+                    accent = HoldingsColors.Accent,
+                ) {
+                    Text(
+                        "Aprovadas " + (resumo.aprovadas ?: 0).toString() +
+                            " de " + (resumo.avaliadas ?: 0).toString() +
+                            " — o limiar é " + (ai.portoes?.limiar ?: 8).toString() +
+                            "/12. Nada é produzido sem sinal de que alguém pague.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = HoldingsColors.TextMuted,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    amostra.take(3).forEach { item ->
+                        val v = item.veredicto
+                        val marca = if (v?.aprovada == true) "✅" else "❌"
+                        Text(
+                            marca + " " + (v?.total ?: 0).toString() + "/12  " +
+                                (item.title ?: "").take(46),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (v?.aprovada == true)
+                                HoldingsColors.Success else HoldingsColors.Danger,
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "«Popularidade não é pagamento»: uma pontuação de " +
+                            "100/100 num repositório não diz que alguém paga.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = HoldingsColors.TextMuted,
+                    )
+                }
+            }
+        }
+
         // --------------------------- Catálogo de agentes -------------------
         // Vem de /agents. Antes este campo não existia no modelo Kotlin e a
         // lista era descartada em silêncio: 17 agentes no servidor, zero no

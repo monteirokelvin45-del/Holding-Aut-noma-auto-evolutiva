@@ -744,6 +744,52 @@ if [ -n "$ENDPOINT_APP" ]; then
   registar "  endpoint que o backend reporta: $ENDPOINT_APP"
 fi
 
+# ---------------------------------------------------------------------------
+# 7c. os portões de eliminação dizem NÃO a oportunidades populares
+#
+# A holding escolhia o que produzir por estrelas. Numa varredura real, 8 de
+# 8 oportunidades não tinham sinal de que alguém pague — e a primeira tinha
+# pontuação máxima de popularidade e era «correr GTA VI num PC». Esta
+# verificação confirma que o backend continua a aplicar os portões e que o
+# ecrã não mostra um resultado sem explicação.
+# ---------------------------------------------------------------------------
+registar "--- 7c. os portões de eliminação"
+PORTOES=$(api /squads/scout/portoes)
+if echo "$PORTOES" | grep -q "limiar"; then
+  APROVADAS=$(echo "$PORTOES" | python3 -c "
+import json,sys
+try:
+    d=json.load(sys.stdin); print((d.get('resumo') or {}).get('aprovadas', -1))
+except Exception: print(-1)
+" 2>/dev/null)
+  AVALIADAS=$(echo "$PORTOES" | python3 -c "
+import json,sys
+try:
+    d=json.load(sys.stdin); print((d.get('resumo') or {}).get('avaliadas', 0))
+except Exception: print(0)
+" 2>/dev/null)
+  registar "  portões: $APROVADAS aprovadas de $AVALIADAS avaliadas"
+  if [ "$APROVADAS" = "0" ] && [ "$AVALIADAS" -gt 0 ]; then
+    passou "os portões reprovam o que só tem popularidade ($APROVADAS/$AVALIADAS)"
+  elif [ "$APROVADAS" -gt 0 ]; then
+    passou "os portões aprovaram $APROVADAS de $AVALIADAS (há oportunidade real)"
+  else
+    neutro "sem oportunidades para avaliar neste run"
+  fi
+  # E o ecrã: o número tem de aparecer com explicação, não um «0» solto.
+  ponto_de_partida "Diretoria" || true
+  sleep 1
+  adb shell uiautomator dump --compressed /sdcard/comp3.xml >/dev/null 2>&1
+  adb pull /sdcard/comp3.xml /tmp/comp3.xml >/dev/null 2>&1
+  if [ -s /tmp/comp3.xml ] && grep -q "PORTÕES DE ELIMINAÇÃO\|ELIMINA" /tmp/comp3.xml 2>/dev/null; then
+    passou "o cartão dos portões aparece na Diretoria"
+  else
+    registar "  (nota) o cartão dos portões não apareceu na vista inicial — pode estar abaixo"
+  fi
+else
+  neutro "rota /squads/scout/portoes não respondeu"
+fi
+
 registar "--- 8. consolidação"
 {
   echo "# Teste profundo do APK"

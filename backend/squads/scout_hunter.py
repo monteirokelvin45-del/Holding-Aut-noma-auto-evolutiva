@@ -34,6 +34,7 @@ from ..core.llm_router import LLMRequest, llm_router
 from ..core.logger import get_logger
 from ..core.security_guard import prompt_shield
 from ..core.shared_memory import shared_memory
+from . import portoes
 from .research_backends import research_backends
 from .squad_base import BaseSquad, SquadRunResult
 
@@ -415,14 +416,28 @@ class ScoutHunter(BaseSquad):
                 item.cemetery_status = "risky"
 
         clean = [o for o in ranked if o.cemetery_status != "blocked"]
+
+        # ---- portões de eliminação -----------------------------------
+        # Antes de uma oportunidade virar proposta, tem de dizer quem paga
+        # hoje por este trabalho. `demand_score` mede popularidade; não é a
+        # mesma coisa e o nome enganava. Ver `portoes.py`.
+        # Aplicado a TODAS as encontradas, não só às que sobreviveram ao
+        # cemitério: uma oportunidade eliminada sem veredicto não pode ser
+        # explicada, e o ecrã precisa de mostrar porque caiu. Foi um teste
+        # de contrato que o apanhou — o veredicto vinha `{}`.
+        todas = [o.to_dict() for o in ranked]
+        aprovadas = portoes.pontuar_lote(todas)
+        resumo_portoes = portoes.resumo_do_lote(todas)
+
         return {
-            "opportunities": [o.to_dict() for o in ranked],
-            "viable": [o.to_dict() for o in clean],
+            "opportunities": todas,
+            "viable": aprovadas,
+            "portoes": resumo_portoes,
             "sources_fetched": fetched,
             "sources_skipped": skipped,
             "per_source": per_source,
             "total_found": len(ranked),
-            "viable_count": len(clean),
+            "viable_count": len(aprovadas),
             "deep_research": research_used,
             "research_engines": research_backends.availability(),
             "scanned_at": utcnow_iso(),
@@ -696,16 +711,15 @@ class ScoutHunter(BaseSquad):
         self.record_agent_execution(success=bool(scan["total_found"]), tokens=tokens)
         self.publish(
             "scout_scan_completed",
-            f"Scout encontrou {scan['total_found']} sinais, "
-            f"{scan['viable_count']} viáveis, {len(proposals)} propostas.",
+            _mensagem_do_scan(scan),
             viable=scan["viable_count"],
             skipped=scan["sources_skipped"],
         )
 
         status = "completed" if scan["total_found"] else "blocked"
         summary = (
-            f"{scan['total_found']} oportunidades encontradas "
-            f"({scan['viable_count']} viáveis após cruzar com o cemitério). "
+            f"{scan['total_found']} oportunidades encontradas, "
+            f"{scan['viable_count']} passaram os portões. "
             f"Fontes consultadas: {', '.join(scan['sources_fetched']) or 'nenhuma'}."
         )
         blockers = (
@@ -729,6 +743,7 @@ class ScoutHunter(BaseSquad):
             metrics={
                 "total_found": scan["total_found"],
                 "viable": scan["viable_count"],
+                "portoes": scan.get("portoes", {}),
                 "proposals": len(proposals),
                 "sources_fetched": scan["sources_fetched"],
                 "sources_skipped": scan["sources_skipped"],
@@ -742,6 +757,28 @@ class ScoutHunter(BaseSquad):
             llm_provider="router",
             is_llm=any(p.get("is_llm") for p in proposals),
         )
+
+
+def _mensagem_do_scan(scan: Dict[str, Any]) -> str:
+    """Uma frase que diz o que aconteceu e, se nada passou, porquê.
+
+    Antes: «8 sinais, 8 viáveis». Depois dos portões, a mesma varredura real
+    dá «8 sinais, 0 viáveis» — e uma frase dessas, sozinha, parece uma avaria.
+    Tem de dizer onde caíram.
+    """
+    base = (
+        f"Scout encontrou {scan['total_found']} sinais, "
+        f"{scan['viable_count']} passaram os portões de eliminação"
+    )
+    resumo = scan.get("portoes") or {}
+    por_portao = resumo.get("eliminadas_por_portao") or {}
+    if scan["viable_count"] == 0 and por_portao:
+        pior = max(por_portao.items(), key=lambda kv: kv[1])
+        return (
+            f"{base}. A causa mais comum: {pior[0]} "
+            f"({pior[1]} de {resumo.get('eliminadas', 0)} eliminadas)."
+        )
+    return base + "."
 
 
 def sanitize(text: str) -> str:

@@ -442,6 +442,44 @@ data class AiCatalog(
     // inteiro — e o ecrã da Diretoria aparecia vazio, sem erro visível, porque
     // a falha ficava no Result.
     val tasks: List<JsonObject> = emptyList(),
+    /**
+     * Portões de eliminação. Vem de `/squads/scout/portoes`.
+     *
+     * Nullable e com omissão `null` para os servidores antigos continuarem a
+     * descodificar: um campo novo obrigatório partiria o catálogo inteiro, e
+     * já se viu nesta sessão o que isso faz ao ecrã (a Diretoria fica vazia
+     * sem dizer porquê).
+     */
+    val portoes: PortoesDto? = null,
+)
+
+/** Os seis portões e o resultado da última varredura. */
+@Serializable
+data class PortoesDto(
+    val limiar: Int = 8,
+    val resumo: PortoesResumoDto? = null,
+    val amostra: List<PortaoAmostraDto> = emptyList(),
+)
+
+@Serializable
+data class PortoesResumoDto(
+    val avaliadas: Int = 0,
+    val aprovadas: Int = 0,
+    val eliminadas: Int = 0,
+)
+
+@Serializable
+data class PortaoAmostraDto(
+    val title: String = "",
+    val demand_score: Double = 0.0,
+    val veredicto: PortaoVeredictoDto? = null,
+)
+
+@Serializable
+data class PortaoVeredictoDto(
+    val aprovada: Boolean = false,
+    val total: Int = 0,
+    val resumo: String = "",
 )
 
 // ------------------------------------------------------------- validação --
