@@ -297,11 +297,58 @@ def medir(token: str = "") -> Dict[str, Any]:
     }
 
 
+def testar_backend(url: str, token: str) -> Dict[str, Any]:
+    """Pergunta ao backend que está a correr, não só ao fornecedor.
+
+    A sonda mede o fornecedor de fora. Isto mede o caminho completo:
+    pedido HTTP → FastAPI → router → modelo → resposta, com a ancoragem de
+    factos aplicada. São duas perguntas diferentes, e a segunda é a que o
+    utilizador vê no APK.
+
+    Devolve um dicionário com a resposta e a meta do router — `provider`,
+    `is_llm` e `model` dizem de onde veio.
+    """
+    corpo = json.dumps({
+        "prompt": "Qual é a moeda oficial de Moçambique? Responde só com o nome.",
+        "task": "fast",
+    }).encode()
+    pedido = urllib.request.Request(
+        url.rstrip("/") + "/llm/chat",
+        data=corpo,
+        headers={"Content-Type": "application/json", "X-Automaton-Token": token},
+        method="POST",
+    )
+    inicio = time.monotonic()
+    try:
+        with urllib.request.urlopen(pedido, timeout=120) as resposta:
+            dados = json.loads(resposta.read().decode())
+    except Exception as exc:
+        return {"ok": False, "erro": f"{type(exc).__name__}: {exc}"[:300]}
+    meta = dados.get("meta") or {}
+    texto = (dados.get("text") or "").strip()
+    return {
+        "ok": True,
+        "http_ms": int((time.monotonic() - inicio) * 1000),
+        "texto": texto[:200],
+        "provider": meta.get("provider"),
+        "model": meta.get("model"),
+        "is_llm": meta.get("is_llm"),
+        "acertou": "metical" in texto.lower() or "mzn" in texto.lower(),
+    }
+
+
 def main() -> int:
     token = ""
     import os
     token = os.environ.get("GITHUB_TOKEN", "") or os.environ.get("GH_TOKEN", "")
     relatorio = medir(token)
+
+    # Se houver um backend publicado, medir o caminho completo.
+    import os
+    url_backend = os.environ.get("BACKEND_URL", "")
+    token_backend = os.environ.get("BACKEND_TOKEN", "apk-token-publico")
+    if url_backend:
+        relatorio["backend"] = testar_backend(url_backend, token_backend)
     if "--json" in sys.argv:
         print(json.dumps(relatorio, indent=2, ensure_ascii=False))
         return 0
@@ -318,6 +365,19 @@ def main() -> int:
             print(f"      {resposta['pergunta']:<12} [{resposta['http']}] {resposta['texto'][:70]}")
     print("=" * 70)
     print(f"modelos reais: {relatorio['modelos_reais'] or 'nenhum'}")
+
+    backend = relatorio.get("backend")
+    if backend:
+        print("=" * 70)
+        print("  CAMINHO COMPLETO (pedido ao backend publicado)")
+        print("=" * 70)
+        if not backend.get("ok"):
+            print(f"❌ o backend não respondeu: {backend.get('erro')}")
+        else:
+            marca = "✅" if backend.get("acertou") else "⚠️ "
+            print(f"{marca} texto: {backend['texto'][:90]}")
+            print(f"   provider={backend['provider']} model={backend['model']} is_llm={backend['is_llm']}")
+            print(f"   acertou Moçambique (Metical/MZN): {backend['acertou']} em {backend['http_ms']} ms")
     return 0
 
 

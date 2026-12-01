@@ -1405,9 +1405,22 @@ jobs:
       - name: Medir os modelos
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          # Se houver um backend publicado, a sonda mede também o caminho
+          # completo: pedido HTTP -> FastAPI -> router -> modelo -> resposta.
+          # É a diferença entre «o fornecedor responde» e «a holding responde».
+          BACKEND_TOKEN: apk-token-publico
         run: |
           set -uo pipefail
           mkdir -p saida_sonda
+          # Ler o URL publicado agora — o conteúdo muda a cada arranque do
+          # túnel, portanto tem de ser lido no momento, não guardado.
+          BACKEND_URL=$(curl -sf --max-time 20 \
+            -H "Accept: application/vnd.github.raw+json" \
+            "https://api.github.com/repos/${REPO}/contents/ligacao.json?ref=estado-servidor" \
+            2>/dev/null | python3 -c "import json,sys; print(json.load(sys.stdin).get('url',''))" 2>/dev/null || true)
+          echo "backend publicado: ${BACKEND_URL:-nenhum}"
+          export BACKEND_URL
           python3 scripts/sonda_ia_gratis.py --json > saida_sonda/sonda.json 2>saida_sonda/erro.txt || true
           python3 scripts/sonda_ia_gratis.py > saida_sonda/sonda.txt 2>&1 || true
           cat saida_sonda/sonda.txt || true
