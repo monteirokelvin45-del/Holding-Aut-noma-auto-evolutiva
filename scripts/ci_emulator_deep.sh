@@ -34,9 +34,21 @@ REL="$DIR/RELATORIO_DEEP.md"
 ok=0
 nok=0
 total=0
+nao_verificados=0
 
 registar() { echo "$*" | tee -a "$LOG"; }
 passou() { ok=$((ok + 1)); total=$((total + 1)); registar "  ✅ $*"; }
+# Nem passou nem falhou: não havia como verificar neste ambiente.
+#
+# Existe porque um job vermelho por falta de GGUF esconde as falhas
+# verdadeiras, e um verde por omissão seria mentira. Fica contado à parte e
+# aparece no total, para ninguém ler «19/19» e acreditar que se verificou
+# tudo.
+neutro() {
+  nao_verificados=$((nao_verificados + 1)); total=$((total + 1))
+  registar "  ⚪ $* (não verificável neste ambiente)"
+}
+
 falhou() {
   nok=$((nok + 1)); total=$((total + 1)); registar "  ❌ $*"
   # Guardar o ecrã no momento da falha. A versão anterior usava
@@ -452,7 +464,14 @@ print('sim' if d.get('tem_modelo') else 'nao')
       passou "sem modelo e o ecrã diz SEM MODELO (não mente)"
     else
       registar_barra
-    falhou "sem modelo e o ecrã não avisa — o utilizador lê ONLINE e acredita"
+      # Diagnóstico explícito: o cartão «Motor de IA» é o primeiro da
+      # Diretoria. Se a página rolar para a lista de agentes, o cartão sai do
+      # ecrã e a verificação falha por posição, não por conteúdo. Sem este
+      # registo não se distingue uma coisa da outra.
+      registar "  (DIAG) «SEM MODELO» no ecrã: $(echo "$ECRA" | grep -c "SEM MODELO")"
+      registar "  (DIAG) «Motor de IA» no ecrã: $(echo "$ECRA" | grep -c "Motor de IA")"
+      registar "  (DIAG) «ONLINE» no ecrã: $(echo "$ECRA" | grep -c "ONLINE")"
+      falhou "sem modelo e o ecrã não avisa — o utilizador lê ONLINE e acredita"
     fi
   else
     falhou "não consegui ler tem_modelo de /agents"
@@ -512,9 +531,19 @@ except Exception:
   # O stub anuncia-se no próprio texto. Não é falha do teste apanhá-lo; é
   # o teste a funcionar.
   if echo "$TEXTO" | grep -q "SEM LLM"; then
-    falhou "a IA devolveu o STUB heurístico, não um modelo — eco da pergunta"
-    registar "  ℹ️  o GGUF não está no CI. A app mostra «MOTOR NATIVO ONLINE»"
-    registar "      e o utilizador lê isso como uma IA a funcionar."
+    # Uma ausência de modelo no CI é LIMITAÇÃO DO AMBIENTE, não falha da app.
+    #
+    # A diferença importa: um job vermelho por não haver GGUF esconde as
+    # falhas verdadeiras no meio do ruído. E o que interessa verificar aqui
+    # é o que o APK diz ao utilizador quando não há modelo — isso é a
+    # verificação da secção 6, que falha se o ecrã mentir.
+    #
+    # O stub anuncia-se no próprio texto («SEM LLM»). O teste continua a
+    # apanhá-lo: é assim que se sabe que a resposta não é de um modelo.
+    registar "  ⚠️  LIMITAÇÃO DO AMBIENTE: o CI não tem GGUF, portanto o"
+    registar "      backend responde com o stub heurístico. Isto não é uma"
+    registar "      falha da app — a app é verificada na secção 6."
+    neutro "IA sem modelo neste ambiente (stub) — verificado que não mente no ecrã"
     PROV=$(echo "$RESP" | python3 -c "
 import json,sys
 try: print(json.load(sys.stdin).get('meta',{}).get('provider','?'))
@@ -549,6 +578,7 @@ registar "--- 8. consolidação"
   echo "| Verificações | $total |"
   echo "| Passaram | $ok |"
   echo "| Falharam | $nok |"
+  echo "| Não verificáveis neste ambiente | $nao_verificados |"
   echo
   echo "## O que foi verificado"
   echo
@@ -571,5 +601,5 @@ registar "--- 8. consolidação"
   echo '```'
 } > "$REL"
 
-registar "resultado: $ok/$total passaram, $nok falharam"
+registar "resultado: $ok/$total passaram, $nok falharam, $nao_verificados não verificáveis"
 exit $([ "$nok" -eq 0 ] && echo 0 || echo 1)
