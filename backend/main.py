@@ -937,6 +937,10 @@ def scout_scan() -> Dict[str, Any]:
     return scout_hunter.run(max_viable=3).to_dict()
 
 
+#: Cache da última varredura dos portões. Um GET não deve varrer o GitHub.
+_portoes_cache: Dict[str, Any] = {}
+
+
 @app.get("/squads/scout/portoes", tags=["esquadrões"], dependencies=[Depends(require_token)])
 def scout_portoes() -> Dict[str, Any]:
     """Os portões de eliminação, com a última varredura avaliada.
@@ -948,8 +952,15 @@ def scout_portoes() -> Dict[str, Any]:
     """
     from .squads import portoes as _portoes
 
+    # Cache de 10 minutos. Sem isto, um GET fazia uma varredura ao GitHub
+    # — duas fontes de rede dentro de um pedido que devia ser só leitura.
+    # Foi o que fez a rota falhar por tempo no emulador (run 46700894775).
+    agora = time.time()
+    if _portoes_cache.get("quando", 0) + 600 > agora and _portoes_cache.get("dados"):
+        return _portoes_cache["dados"]
+
     ultimo = scout_hunter.scan_sources(["github_trending"])
-    return {
+    dados = {
         "limiar": _portoes.LIMIAR_APROVACAO,
         "portoes": _portoes.PORTOES,
         "resumo": ultimo.get("portoes", {}),
@@ -963,6 +974,9 @@ def scout_portoes() -> Dict[str, Any]:
             for o in (ultimo.get("opportunities") or [])[:5]
         ],
     }
+    _portoes_cache["quando"] = agora
+    _portoes_cache["dados"] = dados
+    return dados
 
 
 @app.post("/squads/video/produce", tags=["esquadrões"], dependencies=[Depends(require_token)])
