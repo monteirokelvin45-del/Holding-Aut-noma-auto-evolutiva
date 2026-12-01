@@ -461,6 +461,15 @@ jobs:
           mkdir -p /tmp/lg && cd /tmp/lg
           git init -q -b apk-log
           cp "$GITHUB_WORKSPACE/android_apk/build.log" .
+          # Relatório dos testes unitários. Sem ele, quando o passo 16 falha
+          # só se sabe QUE falhou; o `build.log` do Gradle não diz qual teste
+          # nem porquê. Foi o que aconteceu no run 46700087714.
+          for f in $(find "$GITHUB_WORKSPACE/android_apk/app/build/reports/tests" \
+                      "$GITHUB_WORKSPACE/android_apk/app/build/test-results" \
+                      -type f \( -name "*.html" -o -name "*.xml" \) 2>/dev/null | head -40); do
+            cp "$f" "./teste_$(basename "$f")" 2>/dev/null || true
+          done
+          ls -1 | head -20
           printf 'run: %s\ncommit: %s\nevento: %s\n' "$GITHUB_RUN_ID" "$GITHUB_SHA" "$GITHUB_EVENT_NAME" > META.txt
           git add -A
           git -c user.email=ci@automaton -c user.name=ci commit -q -m "log do run $GITHUB_RUN_ID"
