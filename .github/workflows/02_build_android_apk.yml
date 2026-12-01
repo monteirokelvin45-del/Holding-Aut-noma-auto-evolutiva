@@ -161,6 +161,8 @@ jobs:
           set -euo pipefail
           KS="$HOME/.android/debug.keystore"
           mkdir -p "$HOME/.android"
+          ORIGEM="nova"
+          PUBLICADA="nao"
 
           # A cache do Actions não chegou: medido em três builds seguidos, a
           # impressão do certificado mudou três vezes (6f87ce6b, 15a996e9,
@@ -176,6 +178,7 @@ jobs:
             if curl -fsS -m 20 -H "Authorization: Bearer $TOKEN" \
                 "https://api.github.com/repos/$REPO/contents/debug.keystore?ref=$RAMO_CHAVE" \
                 -H "Accept: application/vnd.github.raw" -o "$KS" 2>/dev/null && [ -s "$KS" ]; then
+              ORIGEM="ramo"
               echo "chave de debug restaurada do ramo $RAMO_CHAVE"
             fi
           fi
@@ -213,6 +216,7 @@ jobs:
               "https://api.github.com/repos/$REPO/contents/debug.keystore" \
               -d @/tmp/chave.json 2>&1)
             if echo "$PUBLICAR" | grep -q '"commit"'; then
+                PUBLICADA="sim"
               echo "chave publicada no ramo chave-debug"
             else
               # Não silenciar: sem a chave publicada, o build seguinte usa
@@ -230,6 +234,8 @@ jobs:
           echo "impressão digital da chave: $DIGEST"
           echo "ks=$KS" >> "$GITHUB_OUTPUT"
           echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
+          echo "origem=$ORIGEM" >> "$GITHUB_OUTPUT"
+          echo "publicada=$PUBLICADA" >> "$GITHUB_OUTPUT"
 
       - name: Preparar keystore de release
         id: keystore
@@ -523,11 +529,8 @@ jobs:
             echo "::error::Não consegui ler o sha256 do certificado do APK."
             exit 1
           fi
-          if [ "${{ steps.chavedebug.outcome }}" = "success" ]; then
-            echo "chave de debug preparada nesta job: sim" >> "$OUT"
-          else
-            echo "chave de debug preparada nesta job: NÃO" >> "$OUT"
-          fi
+          echo "chave de debug: ${{ steps.chavedebug.outcome }} | origem: ${{ steps.chavedebug.outputs.origem }} | publicada: ${{ steps.chavedebug.outputs.publicada }}" >> "$OUT"
+          echo "impressão esperada: \`${{ steps.chavedebug.outputs.digest }}\`" >> "$OUT"
           echo "assinatura: verificável e estável ($DIGEST_BUILD)" >> "$OUT"
 
           echo "**Conteúdo do classes.dex:**" >> "$OUT"
