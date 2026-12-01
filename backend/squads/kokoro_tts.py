@@ -172,6 +172,12 @@ class KokoroLocal:
     def _style(self, voz: str, posicao: int):
         import numpy as np  # type: ignore
 
+        # `sintetizar(voz="masculina")` chegava aqui com "masculina" e
+        # procurava `masculina.bin` — que não existe. As vozes têm nomes
+        # Kokoro (pm_alex, pf_dora, pm_santa). O erro só aparecia ao
+        # sintetizar, não em `disponivel()`, porque o teste de
+        # disponibilidade usava VOZES_PT. Aceitam-se os dois nomes.
+        voz = VOZES_PT.get(voz, voz)
         caminho = self.vozes_dir / f"{voz}.bin"
         if voz not in self._cache_vozes:
             dados = np.fromfile(caminho, dtype=np.float32)
@@ -254,7 +260,7 @@ class KokoroLocal:
             self._carregar()
             import numpy as np  # type: ignore
 
-            voz_escolhida = voz or VOZES_PT["feminina"]
+            voz_escolhida = VOZES_PT.get(voz or "", voz) or VOZES_PT["feminina"]
             pedacos = []
             for bloco in self._blocos(texto):
                 ids = self._ids(self._fonemas(bloco))

@@ -138,6 +138,24 @@ class ClienteMCP:
         self.ferramentas: List[Dict[str, Any]] = []
         self.avisos: List[str] = []
 
+    def _garantir_directorios(self) -> None:
+        """Cria os directórios autorizados que o servidor espera encontrar.
+
+        Só actua sobre argumentos que são caminhos relativos/absolutos do
+        próprio repositório ou temporários — nunca sobre nomes de pacotes
+        (`@modelcontextprotocol/...`) nem bandeiras (`-y`).
+        """
+        for arg in self.servidor.args:
+            if not arg or arg.startswith("-") or arg.startswith("@"):
+                continue
+            if not any(arg.startswith(p) for p in ("./", "../", "/", "~")):
+                continue
+            caminho = os.path.expanduser(arg)
+            try:
+                os.makedirs(caminho, exist_ok=True)
+            except OSError as exc:  # permissões, caminho inválido, etc.
+                self.avisos.append(f"não criei {caminho}: {exc}")
+
     # ------------------------------------------------------------- ciclo de vida
     def __enter__(self) -> "ClienteMCP":
         self.iniciar()
@@ -151,6 +169,12 @@ class ClienteMCP:
             raise ErroMCP(
                 f"servidor {self.servidor.nome} indisponível: {self.servidor.motivo()}"
             )
+        # O servidor-filesystem do MCP **exige** que os directórios
+        # autorizados existam: se não existirem, escreve o erro no stderr e
+        # sai, e o cliente só vê "EOF a espera de initialize" — que não diz
+        # nada sobre a causa. Numa instalação nova `vault_data/artifacts`
+        # ainda não existe, portanto o MCP ficava partido sem explicação.
+        self._garantir_directorios()
         ambiente = {**os.environ, **self.servidor.env}
         try:
             self._proc = subprocess.Popen(
