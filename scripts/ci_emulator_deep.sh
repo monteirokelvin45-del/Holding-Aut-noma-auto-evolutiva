@@ -435,6 +435,17 @@ fi
 registar "--- 6. motor de IA e agentes"
 if ponto_de_partida "Diretoria"; then
   sleep 2
+  # Rolar até ao topo ANTES de julgar o motor de IA.
+  #
+  # Medido no run 46664222214: a Diretoria abre já rolada para a lista de
+  # agentes. O DIAG mostrou «Motor de IA» com 0 ocorrências no ecrã — o
+  # cartão existe (é o primeiro da página), está é acima da dobra. Julgar o
+  # estado do motor a partir do fundo da página é julgar o sítio errado, e
+  # a conclusão sairia «a app não avisa» quando a app avisa lá em cima.
+  for _ in 1 2 3; do
+    adb shell input swipe 540 700 540 1800 200 >/dev/null 2>&1
+    sleep 1
+  done
   dump_ui "deep" >/dev/null 2>&1
   ECRA=$(texto_do_ecra)
   # O ecrã tem de dizer a VERDADE sobre o motor, não «ONLINE» sempre.
