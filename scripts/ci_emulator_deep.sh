@@ -195,6 +195,16 @@ esperar_texto() {  # $1 = texto, $2 = tentativas
   return 1
 }
 
+# Que abas estão à vista agora?
+#
+# Sem isto, uma falha «o ecrã não diz SEM MODELO» não distingue «a aba não
+# abriu» de «a app diz outra coisa». Já gastei duas rondas de CI com essa
+# ambiguidade.
+registar_barra() {
+  dump_ui deep >/dev/null 2>&1 || { registar "  (sem dump para a barra)"; return 0; }
+  registar "  abas visíveis: $(texto_do_ecra | tr '\n' '|' | cut -c1-200)"
+}
+
 api() { curl -fsS -m 20 "$BASE$1" 2>/dev/null; }
 
 # Volta ao ecrã de partida antes de uma verificação.
@@ -245,6 +255,7 @@ if ponto_de_partida "Ao Vivo"; then
   if esperar_texto "Timeline" 8; then
     passou "sub-aba «Timeline» presente na aba «Ao Vivo»"
   else
+    registar_barra
     falhou "«Timeline» ausente — APK sem a funcionalidade nova"
   fi
 else
@@ -297,6 +308,7 @@ if ponto_de_partida "Ao Vivo" && tocar_aba "Terminal"; then
     falhou "aba Terminal abre mas parece vazia"
   fi
 else
+  registar_barra
   falhou "não encontrei o botão «Terminal»"
 fi
 
@@ -386,7 +398,8 @@ print('sim' if d.get('tem_modelo') else 'nao')
     if echo "$ECRA" | grep -qi "SEM MODELO"; then
       passou "sem modelo e o ecrã diz SEM MODELO (não mente)"
     else
-      falhou "sem modelo e o ecrã não avisa — o utilizador lê ONLINE e acredita"
+      registar_barra
+    falhou "sem modelo e o ecrã não avisa — o utilizador lê ONLINE e acredita"
     fi
   else
     falhou "não consegui ler tem_modelo de /agents"
