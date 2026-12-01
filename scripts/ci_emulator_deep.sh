@@ -561,6 +561,32 @@ print('sim' if d.get('tem_modelo') else 'nao')
       # o cartão está desenhado onde o dump não chega. Distinguir as duas é
       # o que faltava há três runs.
       registar "  (SONDA) agentes na página (cfo treasury): $(echo "$ECRA" | grep -c "cfo treasury")"
+      # O cartão «Motor de IA» é o 4.º de 7. O dump parece parar antes dele:
+      # os últimos textos lidos são do 3.º cartão (Juiz Eval). Rolar e reler
+      # a página inteira é a única forma de o ver sem depender do scroll
+      # inicial — e a lista de agentes empurra-o para baixo.
+      adb shell input swipe 540 1700 540 700 300 >/dev/null 2>&1
+      sleep 1
+      adb shell input swipe 540 1700 540 700 300 >/dev/null 2>&1
+      sleep 1
+      adb shell uiautomator dump --compressed /sdcard/comp2.xml >/dev/null 2>&1
+      adb pull /sdcard/comp2.xml /tmp/comp2.xml >/dev/null 2>&1
+      if [ -s /tmp/comp2.xml ]; then
+        DEPOIS=$(python3 - <<'PYD' 2>/dev/null
+import re
+try:
+    bruto = open("/tmp/comp2.xml", encoding="utf-8", errors="ignore").read()
+except OSError:
+    raise SystemExit
+for m in re.finditer(r'(?:text|content-desc)="([^"]+)"', bruto):
+    print(m.group(1))
+PYD
+)
+        echo "$DEPOIS" | tr '|' '\n' > "$DIR/textos_diretoria_rolado.txt" 2>/dev/null || true
+        ECRA="$ECRA
+$DEPOIS"
+        registar "  (SONDA) depois de rolar: $(echo "$DEPOIS" | grep -c "Motor de IA") «Motor de IA»"
+      fi
       registar "  (DIAG) «SEM MODELO» no ecrã: $(echo "$ECRA" | grep -c "SEM MODELO")"
       registar "  (DIAG) «Motor de IA» no ecrã: $(echo "$ECRA" | grep -c "Motor de IA")"
       registar "  (DIAG) «ONLINE» no ecrã: $(echo "$ECRA" | grep -c "ONLINE")"
