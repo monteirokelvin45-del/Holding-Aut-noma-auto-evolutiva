@@ -207,10 +207,11 @@ api() { curl -fsS -m 20 "$BASE$1" 2>/dev/null; }
 # procurava a barra.
 ponto_de_partida() {  # $1 = aba onde queremos estar
   local destino="$1"
-  # Já lá estamos? Não tocar evita marcar falha por um toque redundante.
-  if dump_ui deep >/dev/null 2>&1 && texto_do_ecra | grep -qx -- "$destino"; then
-    return 0
-  fi
+  # NUNCA decidir por «a etiqueta está no ecrã»: a barra inferior mostra
+  # sempre as cinco etiquetas, portanto «Ao Vivo» está visível mesmo quando
+  # estamos no Tesouro. Essa foi a razão de as verificações continuarem a
+  # falhar: o `ponto_de_partida` dizia «já estou lá» e não tocava em nada.
+  # Tocar é idempotente; adivinhar onde estamos não é.
   if tocar_aba "$destino"; then return 0; fi
   # Se a aba não estiver à vista, pode haver um diálogo por cima: recuar
   # uma vez costuma chegar (o diálogo só se abre por acção nossa).
