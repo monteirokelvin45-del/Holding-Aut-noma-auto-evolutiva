@@ -184,7 +184,9 @@ jobs:
           # já está provado neste workflow — é assim que os ramos de
           # evidência são publicados com sucesso em todas as corridas.
           if [ ! -f "$KS" ]; then
-            RAMO_CHAVE="chave-debug"
+            # O ramo apk-artifact, não um ramo só para a chave: é o único
+            # onde o push está provado.
+            RAMO_CHAVE="apk-artifact"
             mkdir -p /tmp/rec && cd /tmp/rec && rm -rf * .git 2>/dev/null
             if git clone -q --depth 1 --branch "$RAMO_CHAVE" \
                 "https://x-access-token:${TOKEN}@github.com/${REPO}.git" . 2>/dev/null \
@@ -204,50 +206,9 @@ jobs:
               -keyalg RSA -keysize 2048 -validity 10000 \
               -dname "CN=Android Debug, O=Android, C=US" >/dev/null 2>&1
             echo "keystore de debug criado"
-            # Publicar com git push, que funciona.
-            mkdir -p /tmp/pk && cd /tmp/pk && rm -rf .git debug.keystore 2>/dev/null
-            cp "$KS" debug.keystore
-            # `git init` está fora do `cd /tmp/pk` por segurança: se o mkdir
-            # falhar, não se cria um repositório na raiz do checkout.
-            cd /tmp/pk || true
-            git init -q -b "$RAMO_CHAVE" 2>&1 | head -2
-            echo "repo em: $(pwd)"; ls -a | head -5
-            printf 'Chave de assinatura de debug do Automaton Holding.\n\nNao e segredo: e publica por definicao, e o Android exige que todos os\nbuilds de debug a partilhem para o APK poder ser actualizado por cima.\n' > README.md
-            git add -A 2>/dev/null || true
-            git -c user.email=ci@automaton -c user.name=ci commit -q -m "chave de debug" 2>/dev/null || true
-            {
-              echo "origem: $ORIGEM"
-              echo "pwd: $(pwd)"
-              echo "digest: $(keytool -list -v -keystore "$KS" -storepass android -alias androiddebugkey 2>/dev/null | awk '/SHA256:/{print $2; exit}')"
-              echo "rm: $(ls "$KS" 2>&1)"
-            } > /tmp/diag_chave.txt
-            ERRO_PUSH=$(git push -f "https://x-access-token:${TOKEN}@github.com/${REPO}.git" "$RAMO_CHAVE" 2>&1)
-            echo "push: $(echo "$ERRO_PUSH" | head -c 300)"
-            if [ $? -eq 0 ]; then
-              PUBLICADA="sim"
-              echo "chave publicada no ramo $RAMO_CHAVE"
-            else
-              PUBLICADA="falhou"
-              # Guardar o erro onde consigo lê-lo. Três tentativas pela API
-              # falharam em silêncio; não repito o erro com o git.
-              {
-                echo "push falhou:"
-                echo "$ERRO_PUSH" | head -c 800
-                echo
-                echo "--- diag ---"
-                cat /tmp/diag_chave.txt 2>/dev/null
-                echo "sha remoto: $SHA_ATUAL"
-              } > /tmp/erro_chave.txt
-              echo "::warning::Não consegui publicar a chave: $(echo "$ERRO_PUSH" | head -c 200)"
-              # Publicar já, num ramo dedicado: é o único canal que consigo ler.
-              ( mkdir -p /tmp/ec && cd /tmp/ec && rm -rf .git *.txt 2>/dev/null
-                cp /tmp/erro_chave.txt . 2>/dev/null
-                git init -q -b erro-chave 2>/dev/null
-                git add -A 2>/dev/null
-                git -c user.email=ci@automaton -c user.name=ci commit -q -m diag 2>/dev/null
-                git push -f "https://x-access-token:${TOKEN}@github.com/${REPO}.git" erro-chave >/dev/null 2>&1
-              ) || true
-            fi
+            # A publicação acontece no passo «Depositar o APK num ramo»,
+            # que é o único push comprovadamente fiável neste workflow.
+            PUBLICADA="no_passo_do_apk"
           fi
           # Assinatura da chave, para o log provar qual foi usada: se dois
           # builds mostrarem impressões diferentes, é este o problema.
@@ -620,6 +581,20 @@ jobs:
           PUB=/tmp/apk_publicado
           rm -rf "$PUB"; mkdir -p "$PUB"
           cp "$APK" "$PUB/app-debug.apk"
+          # A chave de debug vai ao lado do APK, no MESMO ramo e no MESMO
+          # push. Tentativas anteriores de a publicar à parte falharam todas
+          # em silêncio (API do GitHub, git push para um ramo novo) e o
+          # resultado era a chave mudar a cada build — exactamente o defeito
+          # que impede o APK de instalar por cima.
+          #
+          # Este push já está provado: é o que entrega o APK em todas as
+          # corridas. Se ele funciona, a chave viaja com ele.
+          if [ -f "$HOME/.android/debug.keystore" ]; then
+            cp "$HOME/.android/debug.keystore" "$PUB/debug.keystore"
+            echo "chave de debug incluída no ramo"
+          else
+            echo "::warning::sem debug.keystore para incluir no ramo"
+          fi
           ( cd "$PUB"
             set -x
             git init -q -b apk-artifact
