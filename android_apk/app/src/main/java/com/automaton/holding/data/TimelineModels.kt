@@ -24,10 +24,32 @@ data class Phase(
     val status: String = "waiting",
     val progress: Int = 0,
     val eventos: Int = 0,
+    /**
+     * Caminho do PDF/MP4 gerado nesta fase, ou "" se não houve nenhum.
+     *
+     * A sub-aba Timeline só mostra «[Ver PDF/MP4]» quando isto vem
+     * preenchido. Um botão que não abre nada é pior do que nenhum botão —
+     * o utilizador carrega, não acontece nada, e conclui que a app está
+     * avariada em vez de concluir que ainda não há ficheiro.
+     */
+    @SerialName("artifact_path") val artifactPath: String = "",
+    @SerialName("artifact_kind") val artifactKind: String = "",
 ) {
     val concluida: Boolean get() = status == "done"
     val aCorrer: Boolean get() = status == "running"
     val falhou: Boolean get() = status == "failed"
+
+    /** Há ficheiro para abrir? */
+    val temArtefacto: Boolean get() = artifactPath.isNotBlank()
+
+    /** Etiqueta do botão: «Ver PDF» ou «Ver vídeo», conforme o tipo. */
+    val etiquetaArtefacto: String
+        get() = when {
+            !temArtefacto -> ""
+            artifactKind == "pdf" || artifactPath.endsWith(".pdf", ignoreCase = true) -> "Ver PDF"
+            artifactKind == "video" || artifactPath.endsWith(".mp4", ignoreCase = true) -> "Ver vídeo"
+            else -> "Ver ficheiro"
+        }
 }
 
 @Serializable
@@ -45,7 +67,11 @@ data class TimelineEvent(
     @SerialName("duration_ms") val durationMs: Int = 0,
     val timestamp: String = "",
     val sequence: Int = 0,
+    @SerialName("artifact_path") val artifactPath: String = "",
+    @SerialName("artifact_kind") val artifactKind: String = "",
 ) {
+    val temArtefacto: Boolean get() = artifactPath.isNotBlank()
+
     /** Identidade estável para a `LazyColumn` não recriar tudo a cada evento. */
     val chave: String get() = "$phaseId-$sequence-$timestamp"
 }

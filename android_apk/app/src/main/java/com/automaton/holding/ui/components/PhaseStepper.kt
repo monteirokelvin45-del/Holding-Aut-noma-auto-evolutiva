@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -41,6 +42,14 @@ fun PhaseStepper(
     fases: List<Phase>,
     progresso: Int,
     modifier: Modifier = Modifier,
+    /**
+     * Abre o PDF/MP4 de uma fase. Recebe o caminho que veio do backend.
+     *
+     * É um parâmetro e não uma chamada directa aqui dentro: o componente
+     * não deve saber se o ficheiro se abre no browser, num `Intent` ou num
+     * leitor interno. Assim também se testa sem Android.
+     */
+    onAbrirArtefacto: ((fase: Phase) -> Unit)? = null,
 ) {
     if (fases.isEmpty()) return
 
@@ -120,6 +129,40 @@ fun PhaseStepper(
                     .clip(RoundedCornerShape(2.dp))
                     .background(HoldingsColors.Accent),
             )
+        }
+
+        // ---- «[Ver PDF/MP4]» por fase que produziu ficheiro
+        //
+        // Só aparece quando `artifactPath` vem preenchido. Não pomos o botão
+        // sempre visível e desactivado: o utilizador que carrega num botão
+        // morto conclui que a app está avariada; sem botão, conclui (bem)
+        // que ainda não há ficheiro.
+        val comArtefacto = fases.filter { it.temArtefacto }
+        if (comArtefacto.isNotEmpty() && onAbrirArtefacto != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                comArtefacto.forEach { fase ->
+                    TextButton(
+                        onClick = { onAbrirArtefacto.invoke(fase) },
+                        modifier = Modifier.height(28.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                            horizontal = 6.dp,
+                        ),
+                    ) {
+                        Text(
+                            text = "📄 ${fase.etiquetaArtefacto}",
+                            fontSize = 10.sp,
+                            color = HoldingsColors.Accent,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+            }
         }
     }
 }

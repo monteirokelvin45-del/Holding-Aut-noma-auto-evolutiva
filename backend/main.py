@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+from pathlib import Path
 import threading
 import time
 import contextlib
@@ -32,6 +33,7 @@ from fastapi import (
     WebSocketDisconnect,
 )
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
@@ -1647,6 +1649,47 @@ def timeline_current() -> Dict[str, Any]:
     guardou em disco. Aqui a resposta é sempre a verdade do momento.
     """
     return mission_timeline.snapshot()
+
+
+# ---------------------------------------------------------------------------
+# O ficheiro que o botão «Ver» do APK abre.
+#
+# O caminho vem da timeline, que o constrói a partir de eventos — mas um
+# caminho que vem de fora **nunca** é servido às cegas. Servir
+# `/api/artifact?path=../../etc/passwd` seria entregar o servidor inteiro a
+# quem tem o token. Aqui só se serve o que está dentro de `artifacts/` ou do
+# cofre, e depois de `resolve()`, para `..` não escapar.
+# ---------------------------------------------------------------------------
+DIRECTORIOS_ARTEFACTOS = ("artifacts", "vault_data/artifacts", "saida_video", "models/../artifacts")
+
+
+@app.get("/api/artifact", tags=["timeline"])
+def ler_artifact(path: str = Query(..., description="caminho do PDF/MP4 na timeline")) -> FileResponse:
+    """Devolve o PDF ou MP4 de um artefacto da missão.
+
+    Procura o ficheiro **relativo à raiz do repositório** e confirma que o
+    resultado continua dentro de um directório autorizado. Não confia no
+    caminho: a timeline é escrita por agentes, e um agente pode ser
+    convencido a escrever `../../`.
+    """
+    pedido = (path or "").strip()
+    if not pedido:
+        raise HTTPException(status_code=400, detail="path vazio")
+
+    raiz = Path(__file__).resolve().parent.parent
+    alvo = (raiz / pedido).resolve()
+
+    autorizados = [(raiz / d).resolve() for d in DIRECTORIOS_ARTEFACTOS]
+    if not any(alvo == aut or aut in alvo.parents for aut in autorizados):
+        raise HTTPException(status_code=403, detail="caminho fora dos directórios de artefactos")
+    if not alvo.is_file():
+        raise HTTPException(status_code=404, detail="artefacto inexistente")
+
+    tipo = {".pdf": "application/pdf", ".mp4": "video/mp4"}.get(alvo.suffix.lower())
+    if tipo is None:
+        raise HTTPException(status_code=415, detail=f"tipo não servível: {alvo.suffix}")
+    # `filename=` dá ao Android um nome útil na pasta de transferências.
+    return FileResponse(alvo, media_type=tipo, filename=alvo.name)
 
 
 @app.get("/api/timeline/fases", tags=["timeline"])

@@ -111,6 +111,11 @@ class EventoTimeline:
     progress: int  # 0-100
     summary: str
     detail: str = ""
+    # Caminho do PDF/MP4 gerado, quando o evento representa um artefacto.
+    # Vazio quando o evento não produziu ficheiro nenhum — e nesse caso o
+    # APK não mostra botão nenhum, em vez de mostrar um botão que não abre.
+    artifact_path: str = ""
+    artifact_kind: str = ""  # "pdf" | "video" | ""
     tokens: int = 0
     cost_usd: float = 0.0
     duration_ms: int = 0
@@ -129,6 +134,8 @@ class EventoTimeline:
             # guardada em disco. Um segredo aqui vaza duas vezes.
             "summary": redact(self.summary)[:300],
             "detail": redact(self.detail)[:4000],
+            "artifact_path": self.artifact_path,
+            "artifact_kind": self.artifact_kind,
             "tokens": int(self.tokens),
             "cost_usd": round(float(self.cost_usd), 6),
             "duration_ms": int(self.duration_ms),
@@ -183,6 +190,15 @@ class MissionTimeline:
                         status, progresso = "waiting", ultimo.progress
                     else:
                         status, progresso = "done", 100
+                # O artefacto mais recente desta fase, se houver. O APK
+                # mostra «[Ver PDF/MP4]» só quando este campo vem
+                # preenchido — um botão que não abre é pior do que nenhum.
+                artefacto = ""
+                tipo = ""
+                for ev in reversed(eventos):
+                    if ev.artifact_path:
+                        artefacto, tipo = ev.artifact_path, ev.artifact_kind
+                        break
                 saida.append(
                     {
                         "id": f.id,
@@ -193,6 +209,8 @@ class MissionTimeline:
                         "status": status,
                         "progress": progresso,
                         "eventos": len(eventos),
+                        "artifact_path": artefacto,
+                        "artifact_kind": tipo,
                     }
                 )
             return saida
@@ -254,6 +272,8 @@ class MissionTimeline:
         duracao_ms: int = 0,
         sequence: int = 0,
         timestamp: str = "",
+        artifact_path: str = "",
+        artifact_kind: str = "",
     ) -> Optional[EventoTimeline]:
         """Acrescenta um marco. Devolve ``None`` se o evento não for de fase nenhuma.
 
@@ -293,6 +313,15 @@ class MissionTimeline:
                 duration_ms=duracao_ms,
                 timestamp=timestamp or utcnow_iso(),
                 sequence=sequence,
+                artifact_path=artifact_path,
+                artifact_kind=artifact_kind
+                or (
+                    "pdf"
+                    if artifact_path.lower().endswith(".pdf")
+                    else "video"
+                    if artifact_path.lower().endswith((".mp4", ".webm", ".mov"))
+                    else ""
+                ),
             )
             self._eventos.append(evento)
             if len(self._eventos) > self._capacidade:

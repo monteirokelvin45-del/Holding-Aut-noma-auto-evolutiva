@@ -367,6 +367,10 @@ fun HoldingApp(
                     eventoExpandido = eventoExpandido,
                     onExpandirEvento = timelineVm::alternarExpansao,
                     onRefreshTimeline = timelineVm::refresh,
+                    // O URL que a app já usa para falar com o backend — o
+                    // mesmo que o EndpointDiscovery resolve. Não há um
+                    // segundo endereço para o utilizador copiar.
+                    baseUrl = endpoint,
                 )
 
                 HoldingTab.APPROVALS -> ApprovalDeckScreen(

@@ -1,5 +1,7 @@
 package com.automaton.holding.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -30,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.automaton.holding.data.Mission
@@ -58,7 +61,10 @@ fun AgentsTimelineScreen(
     onExpandir: (String) -> Unit,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
+    /** URL do backend já descoberto, para compor o link do artefacto. */
+    baseUrl: String = "",
 ) {
+    val contexto = LocalContext.current
     val estadoLista = rememberLazyListState()
     var utilizadorMexeu by remember { mutableStateOf(false) }
 
@@ -111,7 +117,22 @@ fun AgentsTimelineScreen(
             Spacer(Modifier.height(10.dp))
 
             if (missao.fases.isNotEmpty()) {
-                PhaseStepper(fases = missao.fases, progresso = missao.progresso)
+                PhaseStepper(
+                    fases = missao.fases,
+                    progresso = missao.progresso,
+                    onAbrirArtefacto = { fase ->
+                        // O link leva o caminho que o backend deu, codificado:
+                        // o nome de um PDF pode ter espaços ou acentos.
+                        val link = baseUrl.trimEnd('/') +
+                            "/api/artifact?path=" +
+                            Uri.encode(fase.artifactPath)
+                        contexto.startActivity(
+                            Intent(Intent.ACTION_VIEW, Uri.parse(link)).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            },
+                        )
+                    },
+                )
             }
 
             Spacer(Modifier.height(10.dp))

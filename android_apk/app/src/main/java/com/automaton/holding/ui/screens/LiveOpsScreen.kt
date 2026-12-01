@@ -83,6 +83,8 @@ fun LiveOpsScreen(
     eventoExpandido: String?,
     onExpandirEvento: (String) -> Unit,
     onRefreshTimeline: () -> Unit,
+    /** URL do backend já descoberto (a app descobre-o sozinha). */
+    baseUrl: String = "",
 ) {
     var vista by rememberSaveable { mutableStateOf("timeline") }
 
@@ -114,6 +116,7 @@ fun LiveOpsScreen(
                 expandido = eventoExpandido,
                 onExpandir = onExpandirEvento,
                 onRefresh = onRefreshTimeline,
+                baseUrl = baseUrl,
             )
         } else {
             LiveOpsTerminal(
