@@ -754,7 +754,13 @@ fi
 # ecrã não mostra um resultado sem explicação.
 # ---------------------------------------------------------------------------
 registar "--- 7c. os portões de eliminação"
-PORTOES=$(api /squads/scout/portoes)
+# Sem `-f`: quero ver o código HTTP, não só «falhou». Um 404 é rota
+# inexistente; um 401 é token; um 500 é excepção no servidor. «Não
+# respondeu» não distingue nenhum dos três, e já me custou dois runs.
+PORTOES=$(curl -sS -m 30 -w '\n__HTTP__%{http_code}' "$BASE/squads/scout/portoes" 2>&1)
+CODIGO_PORTOES=$(echo "$PORTOES" | sed -n 's/.*__HTTP__//p')
+registar "  (diag) HTTP $CODIGO_PORTOES, ${#PORTOES} bytes"
+PORTOES=$(echo "$PORTOES" | sed 's/__HTTP__.*//')
 if echo "$PORTOES" | grep -q "limiar"; then
   APROVADAS=$(echo "$PORTOES" | python3 -c "
 import json,sys
@@ -787,7 +793,8 @@ except Exception: print(0)
     registar "  (nota) o cartão dos portões não apareceu na vista inicial — pode estar abaixo"
   fi
 else
-  neutro "rota /squads/scout/portoes não respondeu"
+  registar "  (diag) resposta: $(echo "$PORTOES" | head -c 300)"
+  neutro "rota /squads/scout/portoes não respondeu (HTTP $CODIGO_PORTOES)"
 fi
 
 registar "--- 8. consolidação"
