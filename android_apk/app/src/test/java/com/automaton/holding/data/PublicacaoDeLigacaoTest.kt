@@ -197,3 +197,47 @@ class PublicacaoDeLigacaoTest {
         )
     }
 }
+
+/**
+ * Regressão do endereço de publicação.
+ *
+ * O caminho padrão apontava para `raw.githubusercontent.com`, que **não é
+ * alcançável** de toda a rede que alcança `github.com` (medido em
+ * 2026-12-01: raw → 000; api.github.com → 200). O resultado era a app dizer
+ * «o servidor não está publicado» com o servidor publicado.
+ *
+ * Este teste existe para o endereço não voltar atrás: um `raw.` aqui é a
+ * diferença entre a descoberta funcionar e não funcionar.
+ */
+class PublicacaoDeLigacaoEnderecoTest {
+
+    @Test
+    fun `o caminho padrao usa a api do github e nao o raw`() {
+        val caminho = PublicacaoDeLigacao.CAMINHO_PADRAO
+        assertTrue(
+            "o caminho padrão não pode apontar para raw.githubusercontent.com: $caminho",
+            !caminho.contains("raw.githubusercontent.com")
+        )
+        assertTrue(
+            "o caminho padrão deve usar api.github.com: $caminho",
+            caminho.startsWith("https://api.github.com/")
+        )
+    }
+
+    @Test
+    fun `o caminho padrao aponta para o ramo estado-servidor`() {
+        assertTrue(
+            PublicacaoDeLigacao.CAMINHO_PADRAO.contains("estado-servidor")
+        )
+        assertTrue(PublicacaoDeLigacao.CAMINHO_PADRAO.endsWith("ligacao.json"))
+    }
+
+    @Test
+    fun `os cabecalhos pedem o ficheiro em bruto`() {
+        // Sem `raw+json` a API devolve um envelope com base64 no campo
+        // `content`, que o `extrair()` não sabe ler — e a app diria «não há
+        // publicação» com o ficheiro a estar lá.
+        val cabecalhos = PublicacaoDeLigacao.cabecalhos()
+        assertEquals("application/vnd.github.raw+json", cabecalhos["Accept"])
+    }
+}
