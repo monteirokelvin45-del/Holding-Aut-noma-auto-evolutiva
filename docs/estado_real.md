@@ -11,7 +11,8 @@ diz isso.
 
 | O quê | Como foi verificado | Resultado |
 |---|---|---|
-| Testes Python | `pytest backend/tests -q` num venv **limpo** | **335 passaram, 0 falharam, 5 saltados** |
+| Testes Python | `pytest backend/tests -q` num venv **limpo** | **342 passaram, 0 falharam, 5 saltados** |
+| Cassettes de IA | `pytest test_llm_cassettes.py` | 7 passaram, incl. teste de que não guarda chaves |
 | Kokoro fala português | `kokoro_local.sintetizar(...)` nas 3 vozes PT | amplitudes **16499 / 14686 / 20460** (0 seria silêncio) |
 | Pesos do Kokoro íntegros | `sha256sum models/kokoro/kokoro-q8.onnx` | `fbae9257…1478`, igual ao instalador |
 | Vozes portuguesas presentes | `ls models/kokoro/voices` | 54 ficheiros, com `pf_dora`, `pm_alex`, `pm_santa` |
@@ -24,11 +25,11 @@ diz isso.
 
 | O quê | Porque não |
 |---|---|
-| As abas do APK abrem no emulador | O dump do ecrã saía com 0 bytes. Corrigido (`adb pull`), **à espera de run verde** |
+| As abas do APK abrem no emulador | Corrigido em duas frentes: o dump (0 bytes por `adb shell cat`) e o sítio onde o teste corre (emulador desligado). **À espera de run verde** |
 | O APK actual compila | Compilou no run `46643209053` (job ✅), mas o código mudou depois |
 | A IA responde com um modelo | No CI não há GGUF; o teste reporta `provider: local` = stub. É o comportamento correcto, não uma falha |
 | O APK no link serve | O ficheiro no workspace é antigo; só depois de run verde de compilação |
-| 336 -> agora 335 | Um dos testes antigos foi substituído por 4 novos; o total mudou de composição, não de saúde |
+| 336 -> 342 | +4 do ciclo resiliente, +7 das cassettes, -5 de testes substituídos. O total subiu; o que interessa é que num venv limpo não há falhas |
 
 ## 3. O que mudou nesta ronda
 
@@ -43,15 +44,24 @@ num ambiente já “gordo”:
    chamam-se `pm_alex`. `disponivel()` dizia «pronto» e a falha só aparecia na
    síntese.
 3. **O dump do emulador usava `adb shell cat`** — passa pelo pty e trunca.
-   Quatro rondas de CI a culpar o `tocar_aba`, que estava correcto. O script
-   de botões, no mesmo emulador, abre as mesmas abas com `adb pull`.
+   O script de botões, no mesmo emulador, abre as mesmas abas com `adb pull`.
+4. **O teste profundo corria com o emulador desligado.** O
+   `android-emulator-runner` desliga o AVD quando o bloco `script` dele
+   acaba; o teste profundo era um passo *seguinte* do workflow. Não era
+   intermitente: era impossível que passasse. Onze falhas durante quatro
+   rondas, todas com a mesma causa — `adb: no devices/emulators found`.
+
+A lição do ponto 4: foram precisas quatro rondas de CI porque eu corrigia
+a peça que *parecia* errada (`tocar_aba`) em vez de perguntar porque é que
+o ecrã não podia ser lido. Quando o diagnóstico finalmente imprimiu o
+stderr do `adb`, a resposta estava na primeira linha.
 
 ## 4. O que ainda falta, por ordem de importância
 
 1. **Verde no emulador** — saber que as 14 verificações passam, não 3.
-2. **Cassettes de LLM** — comparar com crewAI (242 cassettes) mostrou que os
-   testes de LLM deles não tocam na rede. Nós não temos nenhuma: cada teste de
-   IA depende de haver modelo. Sem isto, a IA nunca é testada no CI.
+2. ~~Cassettes de LLM~~ — **feito** (`backend/core/llm_cassettes.py`, 7 testes).
+   Falta gravar as cassettes do modelo real: neste ambiente não há GGUF, e uma
+   cassette inventada seria pior do que nenhuma.
 3. **`[Ver PDF/MP4]` por `artifact_path`** na sub-aba Timeline — o artefacto é
    produzido e o caminho existe, mas o APK não dá para o abrir.
 4. **Testes Kotlin novos** (14) escritos e nunca corridos.
