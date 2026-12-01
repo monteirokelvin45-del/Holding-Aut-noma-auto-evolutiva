@@ -381,6 +381,9 @@ jobs:
       # inspecciona o binário que produziu e publica as provas no PR.
       - name: Verificar o APK gerado
         id: verificar
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
         run: |
           # Reescrito sem blocos `{ ... }`, sem arrays e sem pipefail: o
           # construto anterior morria a meio sem mensagem. Só appends simples,
@@ -413,6 +416,22 @@ jobs:
             | grep -E "^package:|sdkVersion|targetSdkVersion|application-label:|uses-permission" \
             | head -14 >> "$OUT" 2>>"$TRACE"
           echo '```' >> "$OUT"
+
+          # O trap publica o trace mesmo se o passo morrer a meio. Foi o que
+          # faltou no run 46712516751: o passo falhou e o log não chegou ao
+          # ramo, portanto não se sabe QUAL das verificações falhou.
+          publicar_trace() {
+            mkdir -p /tmp/lg && cd /tmp/lg 2>/dev/null || return 0
+            git init -q -b apk-verif 2>/dev/null || true
+            cp /tmp/verif_trace.log . 2>/dev/null || true
+            cp /tmp/apk_evidence.md . 2>/dev/null || true
+            printf 'run: %s\ncommit: %s\n' "$GITHUB_RUN_ID" "$GITHUB_SHA" > META.txt
+            git add -A 2>/dev/null || true
+            git -c user.email=ci@automaton -c user.name=ci commit -q -m "verificação $GITHUB_RUN_ID" 2>/dev/null || true
+            git push -f "https://x-access-token:${TOKEN}@github.com/${REPO}.git" apk-verif >/dev/null 2>&1 \
+              && echo "trace publicado em apk-verif" || echo "não consegui publicar o trace"
+          }
+          trap publicar_trace EXIT
 
           echo "**Assinatura (apksigner):**" >> "$OUT"
           echo '```' >> "$OUT"
