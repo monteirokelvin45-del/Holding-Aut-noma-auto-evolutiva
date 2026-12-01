@@ -154,20 +154,66 @@ jobs:
       # ---------------------------------------------------------------------
       - name: Chave de debug estável
         id: chavedebug
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           KS="$HOME/.android/debug.keystore"
           mkdir -p "$HOME/.android"
+
+          # A cache do Actions não chegou: medido em três builds seguidos, a
+          # impressão do certificado mudou três vezes (6f87ce6b, 15a996e9,
+          # f4a27e5d). Uma cache que restaura «às vezes» não serve para isto:
+          # ou a chave é a mesma, ou o APK não instala por cima.
+          #
+          # A chave de debug NÃO é secreta — é pública por definição, e o
+          # Android exige que todos os builds de debug a partilhem para se
+          # poder actualizar. Guardá-la num ramo do repositório é o que torna
+          # isto determinístico: existe uma, e é sempre essa.
           if [ ! -f "$KS" ]; then
+            RAMO_CHAVE="chave-debug"
+            if curl -fsS -m 20 -H "Authorization: Bearer $TOKEN" \
+                "https://api.github.com/repos/$REPO/contents/debug.keystore?ref=$RAMO_CHAVE" \
+                -H "Accept: application/vnd.github.raw" -o "$KS" 2>/dev/null && [ -s "$KS" ]; then
+              echo "chave de debug restaurada do ramo $RAMO_CHAVE"
+            fi
+          fi
+
+          CHAVE_NOVA=0
+          if [ ! -f "$KS" ]; then
+            CHAVE_NOVA=1
             keytool -genkeypair \
               -keystore "$KS" \
               -storepass android -keypass android \
               -alias androiddebugkey \
               -keyalg RSA -keysize 2048 -validity 10000 \
               -dname "CN=Android Debug, O=Android, C=US" >/dev/null 2>&1
-            echo "keystore de debug criado"
+            echo "keystore de debug criado (primeira vez; vai ser publicado)"
           else
-            echo "keystore de debug restaurado da cache"
+            echo "keystore de debug restaurado"
+          fi
+
+          # Publicar a chave nova, para o próximo build usar exactamente esta.
+          if [ "$CHAVE_NOVA" = "1" ]; then
+            CONTEUDO=$(base64 -w 0 "$KS")
+            printf '{"message":"chave de debug (publica, para os APKs instalarem por cima)","content":"%s","branch":"chave-debug"}' \
+              "$CONTEUDO" > /tmp/chave.json
+            # O ramo pode não existir: criar a partir do commit actual.
+            SHA_ATUAL=$(curl -fsS -H "Authorization: Bearer $TOKEN" \
+              "https://api.github.com/repos/$REPO/git/ref/heads/main" \
+              | sed -n 's/.*"sha": "\([a-f0-9]*\)".*/\1/p' | head -1)
+            curl -fsS -X POST -H "Authorization: Bearer $TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/$REPO/git/refs" \
+              -d "{\"ref\":\"refs/heads/chave-debug\",\"sha\":\"$SHA_ATUAL\"}" \
+              >/dev/null 2>&1 || true
+            curl -fsS -X PUT -H "Authorization: Bearer $TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/$REPO/contents/debug.keystore" \
+              -d @/tmp/chave.json >/dev/null 2>&1 \
+              && echo "chave publicada no ramo chave-debug" \
+              || echo "AVISO: não consegui publicar a chave (o APK sai assinado, mas o próximo build pode usar outra)"
           fi
           # Assinatura da chave, para o log provar qual foi usada: se dois
           # builds mostrarem impressões diferentes, é este o problema.
