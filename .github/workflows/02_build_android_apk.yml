@@ -53,6 +53,11 @@ on:
         type: boolean
         required: false
         default: false
+      sonda_ia:
+        description: "Medir quais modelos de IA gratuitos respondem de verdade (com prova)"
+        type: boolean
+        required: false
+        default: false
       servir_publico:
         description: "Servir o backend num URL público (para o APK no telemóvel, sem computador)"
         type: boolean
@@ -1368,6 +1373,65 @@ jobs:
           if [ -f saida_emulador/RELATORIO.md ]; then
             cat saida_emulador/RELATORIO.md >> "$GITHUB_STEP_SUMMARY"
           fi
+
+  # ===========================================================================
+  # Sonda de modelos de IA gratuitos — com prova, não com um 200.
+  #
+  # A holding nunca teve resposta medida a «as IAs estão ligadas?». Houve uma
+  # resposta errada (um proxy de egress que devolvia 200 "OK" a tudo), e a
+  # partir daí a pergunta ficou sem resposta em vez de ficar respondida.
+  #
+  # Vive no runner porque é lá que há internet aberta: o sandbox de
+  # desenvolvimento só alcança github, npm e pypi. O resultado é publicado no
+  # ramo `sonda-ia` — o único canal que se consegue ler de fora.
+  # ===========================================================================
+  sonda_ia:
+    name: Sonda de IA gratuita
+    if: >-
+      ${{
+        github.event_name == 'schedule'
+        || (github.event_name == 'workflow_dispatch' && inputs.sonda_ia)
+      }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Medir os modelos
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          mkdir -p saida_sonda
+          python3 scripts/sonda_ia_gratis.py --json > saida_sonda/sonda.json 2>saida_sonda/erro.txt || true
+          python3 scripts/sonda_ia_gratis.py > saida_sonda/sonda.txt 2>&1 || true
+          cat saida_sonda/sonda.txt || true
+
+      - name: Publicar no ramo sonda-ia
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -uo pipefail
+          cd saida_sonda || exit 0
+          git init -q -b sonda-ia
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          printf 'run: %s\n' "$GITHUB_RUN_ID" > META.txt
+          git add -A
+          git -c user.email=ci@automaton -c user.name=ci commit -q -m "sonda $GITHUB_RUN_ID" || true
+          git push -f "https://x-access-token:${TOKEN}@github.com/${REPO}.git" sonda-ia \
+            && echo "sonda publicada no ramo sonda-ia" \
+            || echo "::warning::não consegui publicar a sonda"
+
+      - name: Resumo
+        if: always()
+        run: cat saida_sonda/sonda.txt >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
 
   # ===========================================================================
   # Backend público — para testar o APK sem computador.
