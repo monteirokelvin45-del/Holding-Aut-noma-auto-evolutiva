@@ -59,10 +59,24 @@ PERGUNTAS: List[Tuple[str, str, str]] = [
 #: usam nomes diferentes; um nome errado dá 400, não uma resposta errada.
 CANDIDATOS: List[Dict[str, Any]] = [
     {
-        "id": "llm7",
+        "id": "llm7_gpt4omini",
         "url": "https://api.llm7.io/v1/chat/completions",
         "modelo": "gpt-4o-mini",
-        "nota": "llm7.io — tier público, limite de pedidos por minuto",
+        "nota": "llm7.io — tier público, sem chave",
+    },
+    {
+        # Um 400 pode ser o nome do modelo, não a ausência do serviço. Vale a
+        # pena medir os dois antes de concluir que o endpoint não serve.
+        "id": "llm7_default",
+        "url": "https://api.llm7.io/v1/chat/completions",
+        "modelo": "gpt-4.1-nano",
+        "nota": "llm7.io com outro nome de modelo",
+    },
+    {
+        "id": "llm7_sem_modelo",
+        "url": "https://api.llm7.io/v1/chat/completions",
+        "modelo": "",
+        "nota": "llm7.io sem campo model",
     },
     {
         "id": "pollinations",
@@ -119,12 +133,13 @@ def _extrair_texto(corpo: str) -> Optional[str]:
 
 
 def _perguntar_post(candidato: Dict[str, Any], pergunta: str, token: str) -> Dict[str, Any]:
-    payload = {
-        "model": candidato["modelo"],
+    payload: Dict[str, Any] = {
         "messages": [{"role": "user", "content": pergunta}],
         "max_tokens": 60,
         "temperature": 0,
     }
+    if candidato.get("modelo"):
+        payload["model"] = candidato["modelo"]
     inicio = time.monotonic()
     codigo, corpo = _post(candidato["url"], payload, token)
     latencia = int((time.monotonic() - inicio) * 1000)
@@ -161,6 +176,20 @@ def _perguntar_get(pergunta: str) -> Dict[str, Any]:
     }
 
 
+def _segundos_pedidos(texto: str, padrao: float = 10.0) -> float:
+    """Lê «Please wait 27 seconds» de um 402 e devolve quanto esperar.
+
+    Um limite de pedidos não é uma avaria: é uma instrução com um número. Ler
+    o número que o serviço dá é mais fiável do que adivinhar um intervalo.
+    """
+    import re
+
+    encontrado = re.search(r"(\d+)\s*second", texto or "", re.IGNORECASE)
+    if not encontrado:
+        return padrao
+    return min(float(encontrado.group(1)) + 3.0, 120.0)
+
+
 def _julgar(respostas: List[Dict[str, Any]]) -> Dict[str, Any]:
     """As três respostas provam um modelo? Ou são um eco?
 
@@ -170,12 +199,33 @@ def _julgar(respostas: List[Dict[str, Any]]) -> Dict[str, Any]:
     textos = [r.get("texto", "").lower() for r in respostas]
 
     if not all(r.get("envelope_ok") for r in respostas):
+        codigos = [r.get("http") for r in respostas]
+        if 402 in codigos:
+            return {
+                "veredicto": "limite_de_pedidos",
+                "motivo": "o serviço pediu para esperar (402) — não é ausência de modelo, é falta de pausa; a sonda já espera o que ele pede",
+            }
+        if 400 in codigos and all(c == 400 for c in codigos):
+            return {
+                "veredicto": "pedido_recusado",
+                "motivo": "400 às três — o nome do modelo ou o formato do pedido está errado para este serviço",
+            }
         return {"veredicto": "sem_resposta", "motivo": "um ou mais pedidos não devolveram envelope OpenAI"}
 
     if len(set(textos)) == 1:
         return {
             "veredicto": "eco",
             "motivo": "as três perguntas diferentes devolveram o mesmo texto — é um proxy, não um modelo",
+        }
+
+    # Um endpoint que devolve 200 com corpo vazio às três perguntas é o mesmo
+    # proxy de egress que já enganou a holding uma vez (200 text/plain "OK" a
+    # tudo). Aqui o sintoma é outro — corpo vazio — mas a conclusão é igual:
+    # não há IA lá. Um 200 não é prova; três respostas correctas são.
+    if all(not t.strip() for t in textos):
+        return {
+            "veredicto": "proxy_sem_conteudo",
+            "motivo": "200 com corpo vazio às três perguntas — é um proxy, não um modelo",
         }
 
     acertou_matematica = "4" in textos[0]
@@ -219,7 +269,16 @@ def medir(token: str = "") -> Dict[str, Any]:
                 r = _perguntar_post(candidato, pergunta, token)
             r["pergunta"] = nome
             respostas.append(r)
-            time.sleep(0.4)  # não disparar o limite de pedidos por minuto
+            # O limite da pollinations é 1 resposta a cada 45 segundos POR IP.
+            # Um `sleep(0.4)` fixo dava 402 na segunda pergunta, e o resultado
+            # era «nenhum modelo» quando havia um — medido no run 46737105082:
+            # a aritmética respondeu 4 e as outras duas deram 402.
+            #
+            # A espera certa é a que o próprio serviço diz, no corpo do 402.
+            espera = 2.0
+            if r["http"] == 402:
+                espera = _segundos_pedidos(r.get("bruto", "") + r.get("texto", ""), padrao=48.0)
+            time.sleep(espera)
         julgamento = _julgar(respostas)
         resultados.append({
             "id": candidato["id"],
