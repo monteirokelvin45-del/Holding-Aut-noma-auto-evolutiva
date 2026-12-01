@@ -35,11 +35,31 @@ echo "=== emulador: botões ==="
 bash "$AQUI/ci_emulator_buttons.sh" "$DIR_BOTOES" "$FASE" || rc_botoes=$?
 echo "botões: exit=$rc_botoes"
 
-if [ "$rc_smoke" -ne 0 ] || [ "$rc_botoes" -ne 0 ]; then
+# ---------------------------------------------------------------------------
+# Terceira passagem: o teste profundo.
+#
+# Porque é AQUI e não num passo seguinte do YAML: o
+# `reactivecircus/android-emulator-runner` desliga o emulador quando este
+# bloco `script` acaba. O teste profundo corria num passo posterior — ou
+# seja, com o telemóvel virtual já desligado. Resultado: onze falhas a dizer
+# «não consegui abrir a aba» durante quatro rondas de CI, quando a causa era
+# `adb: no devices/emulators found`.
+#
+# Eu andei a corrigir `tocar_aba` e o `uiautomator dump` — ambos estavam
+# bem. O erro era de sítio: pedir a um emulador desligado que mostre o ecrã.
+# ---------------------------------------------------------------------------
+rc_profundo=0
+if [ -n "${DIR_PROFUNDO:-}" ]; then
+  echo "=== emulador: teste profundo ==="
+  bash "$AQUI/ci_emulator_deep.sh" "$DIR_PROFUNDO" "${BASE_BACKEND:-http://127.0.0.1:8000}" || rc_profundo=$?
+  echo "profundo: exit=$rc_profundo"
+fi
+
+if [ "$rc_smoke" -ne 0 ] || [ "$rc_botoes" -ne 0 ] || [ "$rc_profundo" -ne 0 ]; then
   falhou=1
-  echo "::error::emulador falhou (smoke=$rc_smoke botoes=$rc_botoes)"
+  echo "::error::emulador falhou (smoke=$rc_smoke botoes=$rc_botoes profundo=$rc_profundo)"
 else
-  echo "emulador: 0 falhas nas duas passagens"
+  echo "emulador: 0 falhas nas três passagens"
 fi
 
 exit "$falhou"

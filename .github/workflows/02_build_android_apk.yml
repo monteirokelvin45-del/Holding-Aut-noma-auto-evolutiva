@@ -982,6 +982,8 @@ jobs:
           # logs do job não são acessíveis por API — três runs às cegas.
           # Um script no repositório testa-se com `bash -n`.
           script: |
+            DIR_PROFUNDO="$GITHUB_WORKSPACE/saida_profundo" \
+            BASE_BACKEND="http://127.0.0.1:8000" \
             bash scripts/ci_emulator_all.sh /tmp/apk/app-debug.apk "$GITHUB_WORKSPACE/saida_emulador" "$GITHUB_WORKSPACE/saida_botoes" descartavel
 
       # ---------------------------------------------------------------------
@@ -992,17 +994,23 @@ jobs:
       # se a timeline mexe; chama /llm/chat e verifica que a IA devolve a
       # resposta certa em vez de um placeholder.
       # ---------------------------------------------------------------------
-      # `always()` e não só o input: no run 46291479350 o smoke falhou por um
-      # título desactualizado e o teste profundo — a parte que mais interessa —
-      # ficou `skipped`. O diagnóstico completo vale mais do que parar no
-      # primeiro sintoma; o job continua vermelho no fim.
-      - name: Teste profundo (ecrãs vs API, IAs, timeline)
+      # O teste profundo mudou de sítio: corre dentro do bloco `script` do
+      # emulador (ver DIR_PROFUNDO em ci_emulator_all.sh).
+      #
+      # Antes corria AQUI, como passo separado — e o android-emulator-runner
+      # já tinha desligado o emulador. Onze falhas durante quatro rondas de
+      # CI a dizer «não consegui abrir a aba», quando o erro real era
+      # `adb: no devices/emulators found`. Um passo que precisa do emulador
+      # tem de viver dentro do passo que o mantém ligado.
+      - name: Resumo do teste profundo
         if: ${{ always() && inputs.teste_profundo }}
-        env:
-          API_TOKEN: token-do-emulador
         run: |
-          set -uo pipefail
-          bash scripts/ci_emulator_deep.sh             "$GITHUB_WORKSPACE/saida_profundo" "http://127.0.0.1:8000"
+          if [ -f "$GITHUB_WORKSPACE/saida_profundo/RELATORIO_DEEP.md" ]; then
+            echo "O relatório completo está no artefacto e no ramo emulador-evidencias."
+            tail -3 "$GITHUB_WORKSPACE/saida_profundo/RELATORIO_DEEP.md"
+          else
+            echo "::warning::o teste profundo não produziu relatório nesta run"
+          fi
 
       - name: Guardar diagnóstico do job
         if: failure()
