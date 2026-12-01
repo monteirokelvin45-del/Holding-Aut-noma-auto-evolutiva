@@ -146,6 +146,25 @@ class ApiContractTest {
         assertTrue(catalogo.agents.all { it.id.isNotBlank() })
         assertTrue(catalogo.agents.any { it.llmTier.isNotBlank() })
         assertTrue("catálogo sem tarefas", catalogo.tasks.isNotEmpty())
+        // Os campos que distinguem «há um modelo» de «há um stub».
+        //
+        // Não estavam verificados em lado nenhum, e por isso a regressão que
+        // pôs o ecrã a dizer ONLINE com um stub passou. Este fixture é a
+        // resposta REAL do backend (`heuristic-v1 (stub)`, `tem_modelo:
+        // false`) — se o APK voltar a mostrar ONLINE com este JSON, é bug.
+        assertFalse(
+            "o fixture é de um servidor COM modelo; actualizar a expectativa",
+            catalogo.bridge.temModelo,
+        )
+        assertEquals("heuristic-v1 (stub)", catalogo.bridge.motorReal)
+        assertFalse(
+            "iaReal tem de ser falso quando não há modelo (na dúvida, não afirmar)",
+            catalogo.bridge.iaReal,
+        )
+        assertTrue(
+            "sem modelo, os providers não podem ser vazios — o stub conta",
+            catalogo.bridge.providers.isNotEmpty(),
+        )
     }
 
     // --------------------------------------------------------- governança ---
