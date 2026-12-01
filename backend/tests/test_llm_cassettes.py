@@ -17,16 +17,22 @@ from backend.core import llm_cassettes as cap
 
 
 def test_modo_por_omissao_e_auto(tmp_path, monkeypatch):
-    """Sem nada configurado, o modo é `auto` — e não `desligado`.
+    """Sem nada forçado, o modo vem do settings e é `auto`.
 
     A versão anterior deste teste exigia `desligado`. Mudou por medição: a
     pollinations dá 1 resposta a cada 45 segundos por IP, e sem cache a mesma
     pergunta duas vezes paga o limite duas e a segunda cai no heurístico —
     observado no servidor publicado (o mesmo pedido devolveu
     provider=pollinations numa chamada e provider=local na seguinte).
+
+    NOTA: o `conftest.py` força `desligado` durante os testes (um cache
+    partilhado entre testes fá-los depender da ordem em que correm). Este
+    teste mede o default **fora** desse contexto — daí o `modo_forcado` a
+    `None`, que é como o `_estado` representa «ninguém forçou nada».
     """
     monkeypatch.setattr(cap, "DIR_PADRAO", tmp_path)
     monkeypatch.delenv("LLM_CASSETTES_MODE", raising=False)
+    monkeypatch.setitem(cap._estado, "modo", None)  # type: ignore[attr-defined]
     assert cap.modo() == "auto"
     assert cap.deve_gravar() is True
 

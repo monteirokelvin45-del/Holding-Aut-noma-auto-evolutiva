@@ -148,13 +148,14 @@ def _sem_cassettes_por_omissao(monkeypatch, tmp_path):
     Quem quiser testar o próprio cache usa `cassettes_modo(...)`
     explicitamente — os testes de `test_llm_cassettes.py` fazem isso.
     """
-    import os
-
     from backend.core import llm_cassettes
 
-    monkeypatch.setenv("LLM_CASSETTES_MODE", "desligado")
-    monkeypatch.setattr(llm_cassettes, "DIR_PADRAO", tmp_path / "cassettes", raising=False)
-    yield
+    # `cassettes_modo` (e não `monkeypatch.setenv`): o `modo()` dos testes lê
+    # o `_estado` antes do ambiente, e algumas cassettes são gravadas ao
+    # nível do módulo, antes de qualquer fixture. O contexto garante que a
+    # reposição acontece mesmo se o teste falhar.
+    with llm_cassettes.cassettes_modo("desligado"):
+        yield
 
 
 @pytest.fixture
