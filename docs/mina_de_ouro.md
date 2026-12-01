@@ -353,3 +353,105 @@ permanente fora do GitHub — o cron é a solução sem configuração, o conten
 falhas da suite são de PayPal SDK, espeak e MCP, ausentes neste ambiente —
 confirmado com `git stash` que já falhavam antes. 7 novos em Kotlin: **82
 casos, 0 falhas** no APK.
+
+
+---
+
+## Terceira passagem: a pergunta «as IAs estão ligadas?» finalmente tem resposta
+
+**Data:** 2026-12-02. Pesquisa nova na API do GitHub + execução.
+
+### O que se procurou, e o que se descartou
+
+Pesquisei `autonomous agents business MIT`, `ai company simulation MIT` e
+`agent memory MIT stars:>200`. O panorama mudou desde a primeira passagem:
+
+| Projecto | ★ | Licença | Veredicto |
+|---|---|---|---|
+| `affaan-m/ECC` | 314k | MIT | *harness* de performance de agentes — enorme, mas resolve problemas de escala que não temos |
+| `bytedance/deer-flow` | 86k | MIT | SuperAgent de longo horizonte — precisa de modelos pagos para valer |
+| `hindsightai/hindsight` | 64k | MIT | **memória que aprende** (Paper arXiv 2512.12818). É a peça 3, mas com um modelo de embedding — não cabe em 512 MB |
+| `Lifecycle-Innovations-Limited/claude-ops` | 565 | MIT | **descartado**: é um plugin de Claude Code. Exige Claude pago. Violaria «zero chave» |
+| `Hyper-AI-Lab/cyber-ai-team` | 20 | MIT | ERPNext como memória — dependência pesada, não cabe |
+
+**Conclusão da pesquisa:** nenhum dos grandes resolve o problema que interessa
+agora. O `hindsight` é o mais promissor para a peça 3, e fica anotado com a
+razão de não entrar: precisa de embeddings, que precisam de um modelo, que
+não cabe no alojamento gratuito.
+
+### O que foi feito, e a prova
+
+A pergunta «as IAs estão ligadas?» nunca tinha tido resposta **medida**. Houve
+uma resposta errada (um proxy de egress devolvia `200 "OK"` a tudo) e a partir
+daí a pergunta ficou por responder.
+
+`scripts/sonda_ia_gratis.py` não acredita em `200`. Faz três perguntas de
+controlo com resposta verificável e só declara um modelo quando as três são
+diferentes e correctas.
+
+**Resultado medido no runner** (ramo `sonda-ia`):
+
+```
+✅ pollinations       modelo_real   3/3
+      aritmetica  [200] 4
+      geografia   [200] Maputo
+      livre       [200] A chuva cai mansa sobre Maputo, refrescando as suas ruas.
+❌ llm7               pedido_recusado   400 às três (com 3 nomes de modelo diferentes)
+❌ github_models      proxy_sem_conteudo  200 com CORPO VAZIO às três
+```
+
+O `github_models` é o mesmo proxy que já enganou a holding, com outro sintoma.
+O `llm7` recusa tudo. **Só a pollinations responde.**
+
+**E o caminho completo, no servidor publicado:**
+
+```
+POST /llm/chat  «Qual é a moeda oficial de Moçambique?»
+→ «Metical»   provider=pollinations   model=openai   is_llm=true   475 ms
+```
+
+A holding tem um modelo real. Custo zero, sem chave, com os factos de
+Moçambique ancorados no `system`.
+
+### O limite que ficou
+
+A pollinations dá **1 resposta a cada 45 segundos por IP**. Medido no
+servidor: o mesmo pedido devolveu `provider=pollinations` na primeira chamada
+e `provider=local` (heurístico) na segunda.
+
+Ligação feita: as cassettes (que existiam e nunca gravavam) passaram a gravar.
+Modo `auto` — usa o que existe, grava o que não existe, nunca falha. O
+heurístico **nunca** é gravado: uma resposta do stub guardada como se fosse de
+um modelo ficaria a responder para sempre.
+
+### Cinco defeitos de processo que este trabalho expôs
+
+Todos meus, todos com a mesma forma — um erro num sítio, sintoma noutro:
+
+1. **`concurrency` a matar o servidor.** `cancel-in-progress: true` num grupo
+   único: cada run novo matava o servidor do anterior. O pedido seguinte dava
+   `HTTP 530` (Cloudflare, origem morta) e eu lia como avaria.
+2. **Heredoc na coluna 0.** Partiu o YAML e o workflow **perdeu o
+   `workflow_dispatch`**. O sintoma foi `HTTP 422` no dispatch — parece
+   permissões, é indentação.
+3. **`cancel-in-progress` como expressão.** `!(... && inputs.servir_publico)`
+   cancelou o próprio run que pedia o servidor. Passou a `false` — uma
+   decisão, não uma expressão.
+4. **Sobrescrevi o `backend/tests/conftest.py`.** Já existia e já isolava o
+   cofre. Restaurado; só acrescentei as fixtures de cassettes.
+5. **Testes a escrever no cofre real.** `vault_data/` está versionado e é o
+   que o APK mostra. Cada execução da suite criava unidades de teste no
+   portefólio verdadeiro. Revertido o lixo; o conftest original já protegia.
+
+E dois no verificador de workflows, que existia precisamente para isto:
+não validava YAML, e passava em silêncio quando o PyYAML faltava. Agora falha
+alto nos dois casos — testado contra o erro do heredoc de hoje.
+
+### O limite actual, sem rodeios
+
+**Os minutos de GitHub Actions acabaram.** O último run ficou `pending` com
+zero jobs: o GitHub aceita o pedido e não há runner. `billable: {}`. Isto
+bloqueia o cron do servidor e os builds novos — não é código, é quota de
+conta. Precisa de decidir: esperar o próximo ciclo de minutos, ou alojar o
+backend fora do GitHub (o `Dockerfile` está pronto para isso e é imune a esta
+quota).
