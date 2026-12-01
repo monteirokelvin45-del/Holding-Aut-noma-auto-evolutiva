@@ -89,7 +89,19 @@ on:
 # curta duração.
 concurrency:
   group: android-apk-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.servir_publico && 'servidor' || 'build' }}
-  cancel-in-progress: ${{ !(github.event_name == 'workflow_dispatch' && inputs.servir_publico) }}
+  # NUNCA cancelar o job do servidor público.
+  #
+  # A expressão anterior era `!(evento==dispatch && inputs.servir_publico)`.
+  # Avaliada no contexto do WORKFLOW, `inputs` não é o que parece: medi que
+  # ela cancelou o run 46747404594 (que tinha pedido `servir_publico=true`)
+  # 20 minutos depois de ele começar, antes de o job subir. O resultado foi
+  # um servidor que nunca chegou a existir e um URL no ramo `estado-servidor`
+  # a apontar para um túnel morto.
+  #
+  # Uma expressão que decide se se mata um servidor não pode depender de uma
+  # variável cuja avaliação eu já vi falhar. `false` é uma decisão, não uma
+  # expressão: um run pedido à mão não é cancelado por outro.
+  cancel-in-progress: false
 
 permissions:
   contents: write      # publicar o APK num ramo (ver passo final)
