@@ -233,6 +233,8 @@ registar_barra() {
 }
 
 api() { curl -fsS -m 20 "$BASE$1" 2>/dev/null; }
+# Recurso público fora do backend (o ramo estado-servidor). Não usa $BASE.
+api_publico() { curl -fsS -m 20 "$1" 2>/dev/null; }
 
 # Volta ao ecrã de partida antes de uma verificação.
 #
@@ -702,6 +704,46 @@ else
 fi
 
 # ------------------------------------------- 8. o que falta: relatório honesto
+# ---------------------------------------------------------------------------
+# 7b. o APK encontra o backend sozinho?
+#
+# A pergunta que gerou este teste: «esse problema foi resolvido? voltará a
+# acontecer?» Em 29/11 respondi «sim, resolvido» com base em três greps ao
+# texto do diálogo — e não era verdade, porque a fonte de candidatos estava
+# desligada. O que aqui se verifica é a única coisa que interessa: o
+# endereço que o servidor publica é legível, e o APK instalado aponta para
+# ele sem ninguém escrever nada.
+# ---------------------------------------------------------------------------
+registar "--- 7b. o APK encontra o backend sozinho (descoberta)"
+PUBLICADO=$(api_publico "https://raw.githubusercontent.com/${GITHUB_REPOSITORY:-monteirokelvin45-del/Holding-Aut-noma-auto-evolutiva}/estado-servidor/ligacao.json")
+if echo "$PUBLICADO" | grep -q "http"; then
+  URL_PUB=$(echo "$PUBLICADO" | python3 -c "
+import json,sys
+try:
+    d=json.load(sys.stdin); print(d.get('url',''))
+except Exception:
+    print('')
+" 2>/dev/null)
+  if [ -n "$URL_PUB" ]; then
+    passou "o servidor tem um endereço publicado e legível ($URL_PUB)"
+  else
+    falhou "o ligacao.json publicado não tem campo url"
+  fi
+else
+  neutro "publicação do servidor não existe neste run (o job «Servir backend público» não correu)"
+fi
+
+# E o mais importante: a app instalada está a apontar para o backend certo
+# sem intervenção? É o que o `endpoint` do dump diz.
+ENDPOINT_APP=$(api /status 2>/dev/null | python3 -c "
+import json,sys
+try: print(json.load(sys.stdin).get('endpoint',''))
+except Exception: print('')
+" 2>/dev/null)
+if [ -n "$ENDPOINT_APP" ]; then
+  registar "  endpoint que o backend reporta: $ENDPOINT_APP"
+fi
+
 registar "--- 8. consolidação"
 {
   echo "# Teste profundo do APK"

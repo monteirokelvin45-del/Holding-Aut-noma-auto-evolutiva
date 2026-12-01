@@ -25,6 +25,11 @@ import javax.net.ssl.SSLException
  * O problema deixa de ser «que endereço escrevo» e passa a ser «que
  * endereços podem existir». Três fontes, por ordem de qualidade:
  *
+ *  0. **Publicação do servidor** (`estado-servidor`) — o servidor escreve o
+ *     seu URL no próprio repositório quando arranca, e a app lê-o. É a
+ *     fonte principal: pública, sem chave, sem configuração no telemóvel.
+ *     (Antes desta versão o servidor publicava e a app não lia — o canal
+ *     existia só de um lado.)
  *  1. **GitHub Gist** (se o utilizador colar um ID nas Definições) — o
  *     servidor publica lá o seu URL actual quando arranca. O endereço deixa
  *     de ser adivinhado: é lido. Se o contêiner reiniciar, o aparelho apanha
@@ -72,6 +77,10 @@ object EndpointDiscovery {
     private val cliente: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(TIMEOUT_MS, TimeUnit.MILLISECONDS)
         .readTimeout(TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        // Sem limite total, uma ligação que abre e nunca responde (túnel
+        // morto a meio) segurava a descoberta por tempo indefinido. O
+        // connectTimeout não cobre o caso «ligou, mas não fala».
+        .callTimeout(TIMEOUT_MS * 2, TimeUnit.MILLISECONDS)
         .build()
 
     /**
@@ -86,8 +95,20 @@ object EndpointDiscovery {
         gistId: String,
         ultimoUrl: String,
         sugestaoBuild: String,
+        caminhoPublicacao: String = PublicacaoDeLigacao.CAMINHO_PADRAO,
     ): List<Candidato> {
         val lista = mutableListOf<Candidato>()
+
+        // Fonte 0: o que o servidor publica. Vem antes do Gist porque não
+        // exige nada do utilizador — nem um id colado, nem um ecrã visitado.
+        val publicacao = if (caminhoPublicacao.isNotBlank()) {
+            lerPublicacao(caminhoPublicacao)
+        } else {
+            null
+        }
+        if (publicacao != null) {
+            lista += Candidato(publicacao.first, "publicacao", 120)
+        }
 
         val doGist = if (gistId.isNotBlank()) lerGist(gistId) else null
         if (doGist != null) {
@@ -101,7 +122,9 @@ object EndpointDiscovery {
         // Variantes: o mesmo host noutro esquema/porta. Serve para o caso em
         // que o servidor passou de http para https (ou o contrário) e para
         // o endereço antigo do túnel quando há um novo no gist.
-        val base = doGist?.first ?: ultimoUrl.ifBlank { sugestaoBuild }
+        val base = publicacao?.first
+            ?: doGist?.first
+            ?: ultimoUrl.ifBlank { sugestaoBuild }
         lista += variantes(base).map { Candidato(it, "variante", 40) }
 
         if (sugestaoBuild.isNotBlank()) {
@@ -135,6 +158,52 @@ object EndpointDiscovery {
             if (semPorta != limpo) saida += "$semPorta:$porta"
         }
         return saida.filter { it != limpo }
+    }
+
+    /**
+     * Lê o endereço que o servidor publicou e devolve (url, token).
+     *
+     * `null` significa «não há publicação legível» — o servidor está
+     * desligado, ou nunca publicou. Não é um erro fatal: a descoberta
+     * continua com as fontes seguintes. Mas é a diferença entre «o servidor
+     * não está publicado» e «o servidor está publicado e não responde», e a
+     * app deve poder dizer qual das duas é.
+     */
+    fun lerPublicacao(caminho: String): Pair<String, String>? {
+        val pedido = Request.Builder()
+            .url(caminho)
+            .header("Accept", "application/json, text/plain")
+            .build()
+        return try {
+            cliente.newCall(pedido).execute().use { resposta ->
+                if (!resposta.isSuccessful) return null
+                PublicacaoDeLigacao.extrair(resposta.body?.string().orEmpty())
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /**
+     * A rede do aparelho responde? Usado para distinguir «o servidor não
+     * publicou nada» de «este telemóvel não tem rede».
+     *
+     * Os testes unitários correm na JVM do CI, onde a rede é restringida de
+     * propósito: sem esta distinção, um teste que falha por falta de rede
+     * seria lido como «a app não lê a publicação», quando na verdade não
+     * houve rede para ler.
+     */
+    fun haRede(): Boolean = try {
+        val pedido = Request.Builder()
+            .url("https://api.github.com/zen")
+            .header("Accept", "text/plain")
+            .build()
+        cliente.newBuilder()
+            .callTimeout(3_000L, TimeUnit.MILLISECONDS)
+            .build()
+            .newCall(pedido).execute().use { it.isSuccessful }
+    } catch (e: Exception) {
+        false
     }
 
     /**
@@ -213,6 +282,10 @@ object EndpointDiscovery {
             tentados += "${c.origem}:${c.url}"
             when (val estado = testar(c.url)) {
                 is EstadoSaude.Ok -> {
+                    // O token publicado só serve se o servidor o confirmar.
+                    // Se o `/health` devolveu um token, é esse que vale: o
+                    // do ficheiro pode estar desactualizado (publicado por
+                    // um arranque anterior).
                     return Resultado(
                         url = c.url,
                         origem = c.origem,

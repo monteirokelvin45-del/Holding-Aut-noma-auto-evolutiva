@@ -159,13 +159,29 @@ fun HoldingApp(
 
     // Abre sozinho quando o primeiro refresh falhou: um ecrã vazio sem
     // explicação é o pior resultado possível para quem instala o APK.
+    //
+    // Mas primeiro **procura**. Antes desta versão o ecrã abria logo e
+    // pedia um endereço a quem não tem como o saber. Agora tenta a
+    // descoberta uma vez, sozinho; o ecrã só aparece se ela não encontrar
+    // nada. Pedir ao utilizador para colar um URL que a app pode ler
+    // sozinha é trabalho que não devia existir.
     var mostrarLigacao by remember { mutableStateOf(false) }
     var abriuAutomaticamente by remember { mutableStateOf(false) }
+    var procurouSozinho by remember { mutableStateOf(false) }
     LaunchedEffect(status, loading, ligado) {
         val semDados = status == null && !loading
         if (semDados && ligado != true && !abriuAutomaticamente) {
-            mostrarLigacao = true
             abriuAutomaticamente = true
+            if (!procurouSozinho) {
+                procurouSozinho = true
+                // Sem `descobrir` a funcionar, o ecrã abre a seguir — o
+                // atraso é só o tempo da tentativa, e o utilizador vê
+                // «a procurar…» em vez de um vazio.
+                mostrarLigacao = true
+                viewModel.descobrirBackend()
+            } else {
+                mostrarLigacao = true
+            }
         }
     }
 

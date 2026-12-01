@@ -162,6 +162,27 @@ if [ -n "${GITHUB_REPOSITORY:-}" ] && [ -n "${GH_TOKEN:-}" ]; then
       echo
       echo "Válido até: $(date -u -d "+$MINUTOS minutes" +%H:%MZ 2>/dev/null || echo "$MINUTOS min")"
     } > README.md
+    # Ficheiro estável, com o mesmo nome em cada arranque.
+    #
+    # Porquê um JSON além do README: o README é para humanos, este é para a
+    # app. O nome do ficheiro nunca muda, portanto o endereço que o APK lê
+    # (`raw.githubusercontent.com/.../estado-servidor/ligacao.json`) é sempre
+    # o mesmo — é o *conteúdo* que muda quando o túnel renasce com outro nome.
+    # Sem isto a app tinha de saber ler texto em português para descobrir um
+    # URL, que é frágil e já obrigou a três regex.
+    python3 - "$URL_PUBLICO" "$TOKEN_ENTREGA" "$MINUTOS" <<'PYJSON' > ligacao.json
+import json, sys, datetime
+url, token, minutos = sys.argv[1], sys.argv[2], sys.argv[3]
+agora = datetime.datetime.now(datetime.timezone.utc)
+print(json.dumps({
+    "url": url,
+    "token_publico": token,
+    "valido_ate": (agora + datetime.timedelta(minutes=int(minutos)))
+        .strftime("%Y-%m-%dT%H:%M:%SZ"),
+    "publicado_em": agora.strftime("%Y-%m-%dT%H:%M:%SZ"),
+    "aviso": "morre quando o processo do tunel terminar",
+}, indent=2))
+PYJSON
     git add -A
     git -c user.email=ci@automaton -c user.name=ci commit -q -m "ligacao $URL_PUBLICO" || true
     git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" estado-servidor >/dev/null 2>&1 \

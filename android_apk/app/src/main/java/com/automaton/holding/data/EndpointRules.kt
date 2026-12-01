@@ -23,7 +23,12 @@ object EndpointRules {
      * motivo em português — «erro de rede» não ensina nada a quem instala.
      */
     fun validar(entrada: String): Validacao {
-        val bruto = entrada.trim()
+        // Aspas e espaços à volta vêm de colar um valor de um ficheiro ou de
+        // uma conversa. Medido na prática: o ecrã mostrou
+        // `"answered-deserve-cheap-believe.trycloudflare.com"` com as aspas
+        // incluídas — e o utilizador leu a mensagem de erro a dizer que não
+        // encontrava um host com aspas no nome. O endereço estava certo.
+        val bruto = entrada.trim().trim('"', '\'', ' ', '\n')
         if (bruto.isEmpty()) return Validacao.Erro("indique o endereço do backend")
 
         val comEsquema = when {

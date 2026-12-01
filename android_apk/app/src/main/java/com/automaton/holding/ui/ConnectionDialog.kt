@@ -125,8 +125,9 @@ fun ConnectionDialog(
                     Spacer(Modifier.height(14.dp))
                     Text(
                         "Dicas:\n" +
-                            "• mesma Wi-Fi do computador, sem isolamento de clientes;\n" +
-                            "• no PC: uvicorn --host 0.0.0.0 --port 8000;\n" +
+                            "• carregue em «Descobrir» primeiro — o servidor publica " +
+                            "o endereço dele sozinho;\n" +
+                            "• se souber o endereço, cole-o inteiro (https://…);\n" +
                             "• HTTP em claro só funciona na rede local — na internet " +
                             "tem de ser https://.",
                         style = MaterialTheme.typography.bodySmall,

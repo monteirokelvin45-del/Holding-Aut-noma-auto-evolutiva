@@ -60,6 +60,20 @@ class EndpointRulesTest {
     }
 
     @Test
+    fun `tira as aspas que vieram de colar`() {
+        // Caso real, visto num ecrã a 29/11: o campo tinha
+        // "answered-deserve-cheap-believe.trycloudflare.com" com aspas, e a
+        // mensagem de erro repetia-as. O endereço estava certo; as aspas
+        // vinham de ter sido copiado de um ficheiro.
+        val v = EndpointRules.validar("\"https://a.trycloudflare.com\"")
+        assertTrue("as aspas não podem invalidar um endereço bom: $v",
+            v is EndpointRules.Validacao.Ok)
+        val ok = v as EndpointRules.Validacao.Ok
+        assertFalse("as aspas não podem ficar no endereço guardado: ${ok.url}",
+            ok.url.contains("\""))
+    }
+
+    @Test
     fun `recusa lixo e esquemas desconhecidos`() {
         recusa("")
         recusa("   ")
