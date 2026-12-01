@@ -243,7 +243,6 @@ jobs:
               ) || true
             fi
           fi
-          fi
           # Assinatura da chave, para o log provar qual foi usada: se dois
           # builds mostrarem impressões diferentes, é este o problema.
           DIGEST=$(keytool -list -v -keystore "$KS" \
@@ -312,6 +311,12 @@ jobs:
       # Antes do Gradle: um import em falta no Compose custa dez minutos de
       # CI e uma ronda. Aconteceu duas vezes (EndpointDiscovery e sp). Este
       # verificador corre em menos de um segundo.
+      # Antes de tudo: um `fi` a mais num bloco run: custou um run inteiro
+      # (46717518631) e o APK nem chegou a ser compilado. O GitHub Actions
+      # não valida shell antes de correr; este `bash -n` valida em 0,3 s.
+      - name: Verificar sintaxe dos workflows
+        run: python3 scripts/verificar_workflows.py
+
       - name: Verificar imports Kotlin
         run: python3 scripts/verificar_imports_kotlin.py android_apk/app/src/main/java
 

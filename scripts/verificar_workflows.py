@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""Verifica a sintaxe de todos os blocos `run:` dos workflows.
+
+## Porque existe
+
+No run 46717518631 acrescentei um `fi` a mais a um bloco do workflow. O
+GitHub Actions não valida a sintaxe de shell antes de correr: o passo
+falhou com «Chave de debug estável», e o APK nem chegou a ser compilado.
+Depois disso gastei mais dois runs a olhar para outra coisa.
+
+Um `bash -n` local teria dito em meio segundo. Este script extrai cada
+bloco `run: |` de cada workflow e passa-o por `bash -n`.
+
+## Limite
+
+Verifica sintaxe, não semântica. Um comando que não existe, uma variável
+vazia ou um `if` logicamente invertido passam. Apanha a classe de erro mais
+comum e mais caro — o script que não é um script válido.
+
+Uso:
+    python3 scripts/verificar_workflows.py
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+WORKFLOWS = Path(".github/workflows")
+
+
+def extrair_blocos(texto: str) -> list[tuple[int, str]]:
+    """Extrai os blocos `run: |` com a sua linha inicial."""
+    blocos: list[tuple[int, str]] = []
+    linhas = texto.splitlines()
+    i = 0
+    while i < len(linhas):
+        if re.match(r"^\s*run:\s*\|", linhas[i]):
+            indentacao = len(linhas[i]) - len(linhas[i].lstrip())
+            corpo: list[str] = []
+            inicio = i + 2  # 1-based
+            j = i + 1
+            while j < len(linhas):
+                linha = linhas[j]
+                if linha.strip() and (len(linha) - len(linha.lstrip())) <= indentacao:
+                    break
+                corpo.append(linha)
+                j += 1
+            # Remover a indentação comum.
+            margem = min(
+                (len(l) - len(l.lstrip()) for l in corpo if l.strip()), default=0
+            )
+            texto_script = "\n".join(l[margem:] if len(l) >= margem else l for l in corpo)
+            blocos.append((inicio, texto_script))
+            i = j
+        else:
+            i += 1
+    return blocos
+
+
+def main() -> int:
+    if not WORKFLOWS.exists():
+        print(f"não encontrei {WORKFLOWS}", file=sys.stderr)
+        return 2
+
+    problemas = 0
+    total = 0
+    for ficheiro in sorted(WORKFLOWS.glob("*.yml")):
+        blocos = extrair_blocos(ficheiro.read_text())
+        for linha, script in blocos:
+            total += 1
+            with tempfile.NamedTemporaryFile("w", suffix=".sh", delete=False) as f:
+                f.write(script)
+                caminho = f.name
+            resultado = subprocess.run(
+                ["bash", "-n", caminho], capture_output=True, text=True
+            )
+            os.unlink(caminho)
+            if resultado.returncode != 0:
+                problemas += 1
+                erro = (resultado.stderr or "").strip().splitlines()
+                detalhe = erro[0].replace(caminho, f"{ficheiro.name}:{linha}") if erro else "?"
+                print(f"❌ {ficheiro.name} (bloco na linha {linha}): {detalhe}")
+
+    print(f"\n{total} blocos em {len(list(WORKFLOWS.glob('*.yml')))} workflows, "
+          f"{problemas} com sintaxe inválida")
+    return 1 if problemas else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
