@@ -207,16 +207,22 @@ jobs:
             # Publicar com git push, que funciona.
             mkdir -p /tmp/pk && cd /tmp/pk && rm -rf .git debug.keystore 2>/dev/null
             cp "$KS" debug.keystore
-            git init -q -b "$RAMO_CHAVE" 2>/dev/null || true
+            # `git init` está fora do `cd /tmp/pk` por segurança: se o mkdir
+            # falhar, não se cria um repositório na raiz do checkout.
+            cd /tmp/pk || true
+            git init -q -b "$RAMO_CHAVE" 2>&1 | head -2
+            echo "repo em: $(pwd)"; ls -a | head -5
             printf 'Chave de assinatura de debug do Automaton Holding.\n\nNao e segredo: e publica por definicao, e o Android exige que todos os\nbuilds de debug a partilhem para o APK poder ser actualizado por cima.\n' > README.md
             git add -A 2>/dev/null || true
             git -c user.email=ci@automaton -c user.name=ci commit -q -m "chave de debug" 2>/dev/null || true
             {
               echo "origem: $ORIGEM"
+              echo "pwd: $(pwd)"
               echo "digest: $(keytool -list -v -keystore "$KS" -storepass android -alias androiddebugkey 2>/dev/null | awk '/SHA256:/{print $2; exit}')"
               echo "rm: $(ls "$KS" 2>&1)"
             } > /tmp/diag_chave.txt
             ERRO_PUSH=$(git push -f "https://x-access-token:${TOKEN}@github.com/${REPO}.git" "$RAMO_CHAVE" 2>&1)
+            echo "push: $(echo "$ERRO_PUSH" | head -c 300)"
             if [ $? -eq 0 ]; then
               PUBLICADA="sim"
               echo "chave publicada no ramo $RAMO_CHAVE"
@@ -554,6 +560,8 @@ jobs:
             exit 1
           fi
           echo "chave de debug: ${{ steps.chavedebug.outcome }} | origem: ${{ steps.chavedebug.outputs.origem }} | publicada: ${{ steps.chavedebug.outputs.publicada }}" >> "$OUT"
+          cat /tmp/diag_chave.txt 2>/dev/null >> "$OUT"
+          echo "" >> "$OUT"
           echo "impressão esperada: \`${{ steps.chavedebug.outputs.digest }}\`" >> "$OUT"
           echo "assinatura: verificável e estável ($DIGEST_BUILD)" >> "$OUT"
 
