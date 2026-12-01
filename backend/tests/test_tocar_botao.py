@@ -91,3 +91,34 @@ def test_prefere_o_menor_candidato(tmp_path):
         capture_output=True, text=True, timeout=30,
     )
     assert res.stdout.strip() == "610 430"
+
+
+def test_ignora_nos_de_area_nula(tmp_path):
+    """Um nó invisível não pode ganhar por ser o «mais pequeno».
+
+    O Compose emite `bounds="[0,0][0,0]"` para elementos não medidos. Como o
+    escolhedor prefere a menor área, um nó de área zero vencia sempre e o
+    toque ia para (0,0) — o canto do ecrã. Visto em produção: «toque em
+    «Tesouro» @ 0 0», e a aba nunca abriu.
+    """
+    dump = """<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<hierarchy rotation="0">
+  <node class="android.view.ViewGroup" text="" clickable="true" bounds="[0,0][0,0]">
+    <node class="android.widget.TextView" text="Tesouro" clickable="false" bounds="[0,0][0,0]" />
+  </node>
+  <node class="android.view.ViewGroup" text="" clickable="true" bounds="[440,1986][660,2074]">
+    <node class="android.widget.TextView" text="Tesouro" clickable="false" bounds="[470,2010][630,2050]" />
+  </node>
+</hierarchy>
+"""
+    ficha = tmp_path / "nulo.xml"
+    ficha.write_text(dump, encoding="utf-8")
+    res = subprocess.run(
+        [sys.executable, str(SCRIPT), str(ficha), "Tesouro"],
+        capture_output=True, text=True, timeout=30,
+    )
+    xy = res.stdout.strip()
+    assert xy, "não encontrou o Tesouro que existe"
+    x, y = map(int, xy.split())
+    assert (x, y) != (0, 0), "tocou no canto do ecrã em vez do botão"
+    assert 440 <= x <= 660 and 1986 <= y <= 2074

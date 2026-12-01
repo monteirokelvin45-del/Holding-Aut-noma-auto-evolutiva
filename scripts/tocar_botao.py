@@ -22,8 +22,21 @@ from xml.etree import ElementTree as ET
 
 
 def caixa(no: ET.Element) -> tuple[int, int, int, int] | None:
+    """Área do nó. `None` para áreas nulas ou inválidas.
+
+    A área nula importa: o Compose emite nós com `bounds="[0,0][0,0]"` para
+    elementos que ainda não foram medidos. Como o escolhedor prefere o
+    candidato MAIS PEQUENO, um nó de área zero ganha sempre — e o toque vai
+    para (0,0), o canto do ecrã. Foi o que aconteceu no run 46659731435:
+    «toque em «Tesouro» @ 0 0», e a aba nunca abriu.
+    """
     m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", no.get("bounds", ""))
-    return tuple(map(int, m.groups())) if m else None  # type: ignore[return-value]
+    if not m:
+        return None
+    x1, y1, x2, y2 = map(int, m.groups())
+    if x2 <= x1 or y2 <= y1:
+        return None
+    return (x1, y1, x2, y2)
 
 
 def main() -> int:

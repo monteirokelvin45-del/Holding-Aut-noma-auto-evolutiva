@@ -120,7 +120,13 @@ except Exception:
 
 def caixa(no):
     m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", no.get("bounds", ""))
-    return tuple(map(int, m.groups())) if m else None
+    if not m:
+        return None
+    b = tuple(map(int, m.groups()))
+    # Área nula ([0,0][0,0]) é um nó ainda não medido pelo Compose. Como o
+    # escolhedor prefere o menor, um nó de área zero vencia sempre e o toque
+    # ia para o canto do ecrã. Visto em produção no run 46659731435.
+    return b if b[2] > b[0] and b[3] > b[1] else None
 
 def centro(b):
     return (b[0] + b[2]) // 2, (b[1] + b[3]) // 2

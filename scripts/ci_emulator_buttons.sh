@@ -74,7 +74,15 @@ except Exception:
 
 def caixa(no):
     m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", no.get("bounds", ""))
-    return tuple(map(int, m.groups())) if m else None
+    if not m:
+        return None
+    b = tuple(map(int, m.groups()))
+    # Área nula ([0,0][0,0] ou [x,y][x,y]) é um nó não medido pelo Compose.
+    # Como aqui se prefere o candidato MAIS PEQUENO, um nó de área zero ganha
+    # sempre e o toque vai para o canto do ecrã. Encontrado no teste
+    # profundo (run 46659731435: «toque em «Tesouro» @ 0 0»); o mesmo código
+    # existe quatro vezes neste ficheiro.
+    return b if b[2] > b[0] and b[3] > b[1] else None
 
 def centro(b):
     return (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
@@ -150,7 +158,15 @@ except Exception:
     sys.exit(0)
 def caixa(no):
     m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", no.get("bounds", ""))
-    return tuple(map(int, m.groups())) if m else None
+    if not m:
+        return None
+    b = tuple(map(int, m.groups()))
+    # Área nula ([0,0][0,0] ou [x,y][x,y]) é um nó não medido pelo Compose.
+    # Como aqui se prefere o candidato MAIS PEQUENO, um nó de área zero ganha
+    # sempre e o toque vai para o canto do ecrã. Encontrado no teste
+    # profundo (run 46659731435: «toque em «Tesouro» @ 0 0»); o mesmo código
+    # existe quatro vezes neste ficheiro.
+    return b if b[2] > b[0] and b[3] > b[1] else None
 def area(n):
     b = caixa(n)
     return (b[2] - b[0]) * (b[3] - b[1])
@@ -409,7 +425,15 @@ except Exception:
     raise SystemExit(0)
 def caixa(no):
     m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", no.get("bounds", ""))
-    return tuple(map(int, m.groups())) if m else None
+    if not m:
+        return None
+    b = tuple(map(int, m.groups()))
+    # Área nula ([0,0][0,0] ou [x,y][x,y]) é um nó não medido pelo Compose.
+    # Como aqui se prefere o candidato MAIS PEQUENO, um nó de área zero ganha
+    # sempre e o toque vai para o canto do ecrã. Encontrado no teste
+    # profundo (run 46659731435: «toque em «Tesouro» @ 0 0»); o mesmo código
+    # existe quatro vezes neste ficheiro.
+    return b if b[2] > b[0] and b[3] > b[1] else None
 for no in raiz.iter():
     if "Actualizar" in (no.get("content-desc") or "") and caixa(no):
         b = caixa(no); print((b[0]+b[2])//2, (b[1]+b[3])//2); break
@@ -617,7 +641,15 @@ except Exception:
     raise SystemExit(0)
 def caixa(no):
     m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", no.get("bounds", ""))
-    return tuple(map(int, m.groups())) if m else None
+    if not m:
+        return None
+    b = tuple(map(int, m.groups()))
+    # Área nula ([0,0][0,0] ou [x,y][x,y]) é um nó não medido pelo Compose.
+    # Como aqui se prefere o candidato MAIS PEQUENO, um nó de área zero ganha
+    # sempre e o toque vai para o canto do ecrã. Encontrado no teste
+    # profundo (run 46659731435: «toque em «Tesouro» @ 0 0»); o mesmo código
+    # existe quatro vezes neste ficheiro.
+    return b if b[2] > b[0] and b[3] > b[1] else None
 for no in raiz.iter():
     d = no.get("content-desc") or ""
     if ("Ligação ao backend" in d or "endpoint" in d.lower()) and caixa(no):
