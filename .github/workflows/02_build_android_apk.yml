@@ -235,6 +235,11 @@ jobs:
               printf 'ERRO ao publicar a chave: %s\nramo: %s\n' \
                 "$(echo "$PUBLICAR" | head -c 400)" "$CRIAR" > /tmp/erro_chave.txt
             fi
+            # Diagnóstico sempre, sucesso ou não: sem isto não se distingue
+            # «já existia» de «falhou por outra razão».
+            printf 'resultado: %s | criar: %s\nput: %s\n' \
+              "$PUBLICADA" "$CRIAR" "$(echo "$PUBLICAR" | head -c 300)" \
+              >> /tmp/erro_chave.txt
           fi
           # Assinatura da chave, para o log provar qual foi usada: se dois
           # builds mostrarem impressões diferentes, é este o problema.
