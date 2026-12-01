@@ -215,6 +215,24 @@ api() { curl -fsS -m 20 "$BASE$1" 2>/dev/null; }
 # ««Timeline» ausente» e «não encontrei o botão «Terminal»» para uma app que
 # tem ambos — o dump mostrava «Cofre de Poupança» na mesma linha em que
 # procurava a barra.
+# Relança a app do zero.
+#
+# Porque é preciso: o `ci_emulator_buttons` corre antes, no mesmo emulador,
+# e termina dentro do ecrã do PayPal — que é um ecrã de detalhe, sem barra
+# inferior. A partir dali não há aba nenhuma para tocar: «Ao Vivo»,
+# «Tesouro» e «Diretoria» não existem no ecrã, e onze verificações falham
+# todas pela mesma razão. O `registar_barra` do run 46653181151 mostrou-o
+# com todas as letras: «abas visíveis: PAYPAL|não configurado|...».
+reiniciar_app() {
+  adb shell am force-stop "$(adb shell pm list packages 2>/dev/null \
+    | grep -o 'com\.automaton\.holding[^ ]*' | head -1 | tr -d '\r')" >/dev/null 2>&1
+  adb shell monkey -p "$(adb shell pm list packages 2>/dev/null \
+    | grep -o 'com\.automaton\.holding[^ ]*' | head -1 | tr -d '\r')" \
+    -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+  sleep 4
+  dump_ui deep >/dev/null 2>&1
+}
+
 ponto_de_partida() {  # $1 = aba onde queremos estar
   local destino="$1"
   # NUNCA decidir por «a etiqueta está no ecrã»: a barra inferior mostra
@@ -241,6 +259,11 @@ else
   falhou "backend não responde — o resto do teste não teria sentido"
   exit 1
 fi
+
+# O teste anterior deixa a app no ecrã do PayPal (ecrã de detalhe, sem
+# barra). Começar por relançar a app é a diferença entre testar o APK e
+# testar o que sobrou da ronda anterior.
+reiniciar_app
 
 # ------------------------------------------------- 1. a timeline existe no APK
 registar "--- 1. o APK instalado tem a timeline?"
