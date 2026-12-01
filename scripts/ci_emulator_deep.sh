@@ -472,19 +472,37 @@ fi
 registar "--- 6. motor de IA e agentes"
 if ponto_de_partida "Diretoria"; then
   sleep 2
-  # Rolar até ao topo ANTES de julgar o motor de IA.
+  # Ler a PÁGINA INTEIRA, não só o que cabe no ecrã.
   #
-  # Medido no run 46664222214: a Diretoria abre já rolada para a lista de
-  # agentes. O DIAG mostrou «Motor de IA» com 0 ocorrências no ecrã — o
-  # cartão existe (é o primeiro da página), está é acima da dobra. Julgar o
-  # estado do motor a partir do fundo da página é julgar o sítio errado, e
-  # a conclusão sairia «a app não avisa» quando a app avisa lá em cima.
-  for _ in 1 2 3; do
-    adb shell input swipe 540 700 540 1800 200 >/dev/null 2>&1
-    sleep 1
-  done
+  # Duas tentativas anteriores falharam por razões opostas e ambas me
+  # custaram um run cada:
+  #   1. ler só o ecrã visível — e o cartão «Motor de IA» estava fora dele;
+  #   2. rolar até ao topo — mas é o QUARTO cartão (RH de IA, Contabilidade,
+  #      Juiz Eval, Motor de IA), portanto o topo também não o mostra.
+  #
+  # `uiautomator dump --compressed` devolve a árvore toda da janela, com o
+  # texto dos nós que estão fora da área visível. É a única forma de dizer
+  # «a app avisa» ou «a app não avisa» sem depender de onde está o scroll.
   dump_ui "deep" >/dev/null 2>&1
   ECRA=$(texto_do_ecra)
+  adb shell uiautomator dump --compressed /sdcard/comp.xml >/dev/null 2>&1
+  adb pull /sdcard/comp.xml /tmp/comp.xml >/dev/null 2>&1
+  if [ -s /tmp/comp.xml ]; then
+    COMPLETO=$(python3 - <<'PYC' 2>/dev/null
+import re
+try:
+    bruto = open("/tmp/comp.xml", encoding="utf-8", errors="ignore").read()
+except OSError:
+    raise SystemExit
+for m in re.finditer(r'(?:text|content-desc)="([^"]+)"', bruto):
+    print(m.group(1))
+PYC
+)
+    if [ -n "$COMPLETO" ]; then
+      registar "  (página inteira: $(echo "$COMPLETO" | wc -l) textos)"
+      ECRA="$COMPLETO"
+    fi
+  fi
   # O ecrã tem de dizer a VERDADE sobre o motor, não «ONLINE» sempre.
   #
   # No CI não há GGUF: o backend reporta `tem_modelo: false` e o APK deve
