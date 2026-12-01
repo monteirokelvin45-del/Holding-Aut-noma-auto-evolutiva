@@ -11,7 +11,7 @@ diz isso.
 
 | O quê | Como foi verificado | Resultado |
 |---|---|---|
-| Testes Python | `pytest backend/tests -q` num venv **limpo** | **364 passaram, 0 falharam, 5 saltados** |
+| Testes Python | `pytest backend/tests -q` num venv **limpo** | **366 passaram, 0 falharam, 5 saltados** |
 | Medir alucinação | `alucinacao.avaliar` com a resposta real do modelo | apanha a alucinação, isola o valor inventado, não acusa texto correcto |
 | Cassettes de IA | `pytest test_llm_cassettes.py` | 7 passaram, incl. teste de que não guarda chaves |
 | Kokoro fala português | `kokoro_local.sintetizar(...)` nas 3 vozes PT | amplitudes **16499 / 14686 / 20460** (0 seria silêncio) |
@@ -21,15 +21,16 @@ diz isso.
 | Ciclo sobrevive a morte súbita | SIGKILL a meio de `run_cycle` | cofre com `status: running`, ciclo identificado |
 | Motor stub confessado | `/agents` devolve `tem_modelo`, `motor_real` | stub reporta `heuristic-v1`, não «ONLINE» |
 | Progresso da timeline mexe | run `46294860995` no emulador | `17 -> 50` depois de um ciclo |
+| **Teste profundo do APK** | run `46684001768`, emulador real | **20 de 21**, zero falhas — ver §4 |
 
 ## 2. Não provado — não afirmar
 
 | O quê | Porque não |
 |---|---|
 | A timeline no APK | **Provado no emulador** (run `46657158885`): sub-aba «Timeline» presente, **as seis fases desenhadas**, progresso `17 -> 50` depois de um ciclo, aba Terminal com eventos |
-| O APK actual compila | Compilou no run `46643209053` (job ✅), mas o código mudou depois |
-| A IA responde com um modelo | No CI não há GGUF; o teste reporta `provider: local` = stub. É o comportamento correcto, não uma falha |
-| O APK no link serve | O ficheiro no workspace é antigo; só depois de run verde de compilação |
+| ~~O APK actual compila~~ | **Compila**: run `46684001768`, job «Compilar APK» ✅, commit `46c60009` |
+| A IA responde com um modelo | No CI não há GGUF; o teste reporta `provider: local` = stub. É o comportamento correcto, não uma falha — **contado à parte, não é verde** |
+| O APK no link serve | Ramo `apk-artifact`, `app-debug.apk` de `46c60009`, `SHA256SUMS` `8f390317…`. Não o descarreguei para testar o download |
 | 336 -> 348 | +4 do ciclo resiliente, +7 das cassettes, +6 do endpoint de artefactos, -5 substituídos. Num venv limpo não há falhas |
 
 ## 3. O que mudou nesta ronda
@@ -112,3 +113,51 @@ Ver `docs/projectos_comparaveis.md`. Resumo honesto:
 * O que decidimos **não** copiar: grafos de estado do LangGraph (a nossa
   unidade é o ciclo com seis fases), AutoGPT e autogen (nenhum é MIT), e
   interfaces web (o utilizador não tem computador).
+
+## 4. O teste profundo do APK — 20 de 21
+
+Run `46684001768`, emulador Android real, APK instalado, backend a correr.
+
+| # | O que se testou | Resultado |
+|---|---|---|
+| 0 | O backend responde antes de culpar a app | ✅ |
+| 1 | O APK instalado tem a sub-aba Timeline | ✅ |
+| 2 | As **seis fases** da timeline desenhadas | ✅ Caça, Validação, Produção, Qualidade, Aprovação, Pagamento |
+| 3 | Um ciclo mexe na timeline | ✅ progresso `17 -> 50` |
+| 4 | O Terminal antigo não desapareceu | ✅ abre e mostra eventos |
+| 5 | Os números do ecrã batem com a API | ✅ património, e os **quatro cofres** |
+| 5b | O endpoint de artefactos serve e recusa | ✅ `200` + `%PDF`; traversal `403` |
+| 6 | A app não mente sobre o motor | ✅ diz **«SEM MODELO»** e «HEURISTIC-V1»; **17 agentes, igual à API** |
+| 7 | Um agente real pelo backend | ⚪ não verificável — sem GGUF no CI, responde o stub, e a app não o disfarça |
+
+**A única «falha» é a 7, e não é falha**: verifica-se que a app *não mente*
+quando não há modelo. Isso foi provado na 6. O que não se pode provar aqui é
+que o modelo responde, porque não há modelo.
+
+### Como este número foi alcançado
+
+De `3/14` a `20/21`. As duas últimas falhas eram do **instrumento**, não da
+app — e vale a pena registá-las porque todas as seis da série se
+parecem:
+
+1. `adb shell cat` truncava o dump → `adb pull`;
+2. o teste corria com o emulador desligado;
+3. o teste começava no ecrã do PayPal, herdado do teste anterior;
+4. nós Compose com `bounds="[0,0][0,0]"` → toque em (0,0);
+5. o swipe atravessava a barra de navegação e **abria a aba Esquadrões**;
+6. o `if` do motor era avaliado **antes** do scroll, e o diagnóstico vinha
+   **depois**, dentro do ramo de falha — o relatório dizia ««SEM MODELO»: 1»
+   e, na linha seguinte, «não avisa».
+
+O sexto foi o mais instrutivo: o relatório contradizia-se a si próprio, e
+foi essa contradição que o denunciou. **Um teste que se contradiz é mais
+fácil de apanhar do que um teste que mente com coerência.**
+
+## 5. O que continua a não estar provado
+
+* Que a IA responde com um modelo real (não há GGUF no CI).
+* Que o download do APK a partir do GitHub funciona no telemóvel do
+  utilizador — o ficheiro existe no ramo, com soma de verificação, mas não o
+  descarreguei.
+* Que o Kokoro sintetiza **dentro do APK** (só foi provado em Python, no
+  workspace, com amplitudes 16499/14686/20460).
