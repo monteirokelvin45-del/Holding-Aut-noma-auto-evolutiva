@@ -330,12 +330,27 @@ print(f'{float(v):.2f}')
   else
     falhou "não consegui ler /treasury"
   fi
-  # os cofres têm de estar nomeados
-  for cofre in "Bolso do Presidente" "Cofre de Poupança" "Fundo de Reinvestimento"; do
+  # Os cofres têm de estar nomeados. O quarto (Reserva de Impostos) fica
+  # abaixo da dobra num pixel_5, portanto é preciso rolar — o ecrã do
+  # telemóvel não é o do desktop, e um teste que não rola chama «ausente» a
+  # uma coisa que só está mais abaixo. Foi o que aconteceu ao «Fundo de
+  # Reinvestimento» no run 46648403034: está no código, na mesma coluna,
+  # dez dp abaixo do anterior.
+  for cofre in "Bolso do Presidente" "Cofre de Poupança" "Fundo de Reinvestimento" "Reserva de Impostos"; do
+    if ! echo "$ECRA" | grep -qi "$cofre"; then
+      # Rolar e reler: duas tentativas chegam para um ecrã de cofres.
+      for _ in 1 2; do
+        adb shell input swipe 540 1600 540 900 300 >/dev/null 2>&1
+        sleep 1
+        dump_ui deep >/dev/null 2>&1
+        ECRA=$(texto_do_ecra)
+        echo "$ECRA" | grep -qi "$cofre" && break
+      done
+    fi
     if echo "$ECRA" | grep -qi "$cofre"; then
       passou "cofre «$cofre» presente"
     else
-      falhou "cofre «$cofre» ausente"
+      falhou "cofre «$cofre» ausente (mesmo depois de rolar)"
     fi
   done
 else
@@ -348,10 +363,32 @@ if ponto_de_partida "Diretoria"; then
   sleep 2
   dump_ui "deep" >/dev/null 2>&1
   ECRA=$(texto_do_ecra)
-  if echo "$ECRA" | grep -qi "ONLINE"; then
-    passou "motor de IA reportado ONLINE"
+  # O ecrã tem de dizer a VERDADE sobre o motor, não «ONLINE» sempre.
+  #
+  # No CI não há GGUF: o backend reporta `tem_modelo: false` e o APK deve
+  # escrever «SEM MODELO». Exigir «ONLINE» aqui seria pedir à app que
+  # mentisse — foi exactamente o bug que se corrigiu em `fix(ia)`. O que se
+  # verifica é a coerência: ecrã e `/agents` têm de concordar.
+  TEM_MODELO=$(api /agents | python3 -c "
+import json,sys
+d=json.load(sys.stdin)
+print('sim' if d.get('tem_modelo') else 'nao')
+" 2>/dev/null || echo "?")
+  registar "  backend diz tem_modelo: $TEM_MODELO"
+  if [ "$TEM_MODELO" = "sim" ]; then
+    if echo "$ECRA" | grep -qi "ONLINE"; then
+      passou "há modelo e o ecrã diz ONLINE"
+    else
+      falhou "há modelo mas o ecrã não diz ONLINE"
+    fi
+  elif [ "$TEM_MODELO" = "nao" ]; then
+    if echo "$ECRA" | grep -qi "SEM MODELO"; then
+      passou "sem modelo e o ecrã diz SEM MODELO (não mente)"
+    else
+      falhou "sem modelo e o ecrã não avisa — o utilizador lê ONLINE e acredita"
+    fi
   else
-    falhou "motor de IA não diz ONLINE"
+    falhou "não consegui ler tem_modelo de /agents"
   fi
   N_AG=$(api /agents | python3 -c "
 import json,sys
