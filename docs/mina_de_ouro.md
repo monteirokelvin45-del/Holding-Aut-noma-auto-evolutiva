@@ -193,7 +193,7 @@ faz tudo é onde a alucinação entra sem ninguém ver.
 
 | # | Peça | Custo | Porquê agora |
 |---|---|---|---|
-| 1 | **Portões de eliminação no `scout`** (peça 1) | zero — heurísticas e a API do GitHub | O scout é a primeira fase do ciclo. Se escolhe mal, todas as outras cinco fases trabalham no vazio. É a falha mais cara que temos. |
+| 1 | ~~Portões de eliminação no `scout`~~ **FEITO** | zero | Implementado em `backend/squads/portoes.py` + cartão no APK. Resultado medido: 0 aprovadas de 8, com o caso GTA VI (100/100 de popularidade) reprovado em 4/12. |
 | 2 | **«Quem paga hoje?» como campo obrigatório** (peça 1) | zero | Complementa o `demand_validator`: ele prova que há demanda *depois* de escolher; isto impede escolher sem sinal de dinheiro. |
 | 3 | **Review antes de concluir** (peça 4) | baixo | Muda o Juiz Eval de autópsia para teste. |
 | 4 | **Estratégia por saldo** (peça 2) | baixo | Só importa quando houver dinheiro, mas o desenho é barato agora e caro depois. |
@@ -221,3 +221,40 @@ chama-lhe demanda.** O `idea-hunt` mostra que a pergunta certa é outra —
 «quem paga por isto hoje?» — e que ela tem resposta grátis e verificável.
 Não é uma questão de gosto: 42% das startups morrem por falta de mercado, e
 o nosso mecanismo de escolha não verifica mercado nenhum.
+
+---
+
+## Feito, e o que se mediu
+
+**Commit `7ba1b3d`.** Seis portões em `backend/squads/portoes.py`, ligados
+ao `scan_sources` e ao `/agents`, com cartão na Diretoria do APK.
+
+O antes e o depois, na mesma varredura real do GitHub:
+
+| | Antes | Depois |
+|---|---|---|
+| Oportunidades «viáveis» | 8 | **0** |
+| A primeira da lista | «correr GTA VI num PC», 100/100 | reprovada, 4/12 |
+| Preço da proposta | `19.0` fixo | (ainda fixo — próxima peça) |
+| Relatório diz | «8 viáveis» | «0 passaram os portões; a causa mais comum: 1 — dor / gasto existente» |
+
+O ecrã real do APK, lido por `uiautomator` no run `46707922345`:
+
+```
+PORTÕES DE ELIMINAÇÃO
+Aprovadas 0 de 8 — o limiar é 8/12. Nada é produzido sem sinal de que alguém pague.
+❌ 4/12  Marvisak/VIctory: An attempt at running GTA VI
+❌ 4/12  trustno1-coder/VIctory-NVIDIA: VIctory (Xbox S
+❌ 6/12  erkamyaman/rust-anything: Rewrite your app in
+«Popularidade não é pagamento»: uma pontuação de 100/100 num repositório
+não diz que alguém paga.
+```
+
+**Testes:** 382 Python (16 novos, incluindo um de controlo que exige que
+uma oportunidade boa passe — sem ele, um bug que rejeitasse tudo ficaria
+invisível) e 8 Kotlin de contrato com a resposta real do servidor.
+
+**O que continua por fazer:** o `price_anchor_usd` continua a ser `19.0` ou
+`9.0` por tipo. Os portões impedem escolher sem sinal de dinheiro; não
+impedem inventar o preço. É a próxima peça, e é a que precisa de uma fonte
+externa (anúncios reais).
