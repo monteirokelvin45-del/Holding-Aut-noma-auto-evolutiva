@@ -519,6 +519,7 @@ jobs:
           fi
           DIGEST_BUILD=$("$BT/apksigner" verify --print-certs "$APK" 2>/dev/null \
             | awk '/SHA-256 digest/{print $NF; exit}')
+          DIGEST_BUILD=$(echo "$DIGEST_BUILD" | tr -d ':' | tr 'A-F' 'a-f')
           echo "| sha256 do certificado | \`$DIGEST_BUILD\` |" >> "$OUT"
 
           # A verificação que interessa, e que se pode fazer aqui: a
@@ -555,8 +556,14 @@ jobs:
           # punir o primeiro build de todos.
           ESPERADO="${{ steps.chavedebug.outputs.digest }}"
           ORIGEM_CHAVE="${{ steps.chavedebug.outputs.origem }}"
-          if [ "$ORIGEM_CHAVE" = "ramo" ] && [ -n "$ESPERADO" ] && [ "$DIGEST_BUILD" != "$ESPERADO" ]; then
-            echo "::error::A chave veio do ramo mas o APK foi assinado com outra ($DIGEST_BUILD != $ESPERADO). Este APK não instala por cima."
+          # Normalizar antes de comparar: o keytool dá `4D:C0:61:...` (maiúsculas,
+          # dois pontos) e o apksigner dá `4dc0617f...` (minúsculas, sem nada).
+          # Comparar os dois formatos directamente dá sempre «diferente» — foi
+          # o que fez este build falhar com a chave certa.
+          NORM_BUILD=$(echo "$DIGEST_BUILD" | tr -d ':' | tr 'A-F' 'a-f')
+          NORM_ESPERADO=$(echo "$ESPERADO" | tr -d ':' | tr 'A-F' 'a-f')
+          if [ "$ORIGEM_CHAVE" = "ramo" ] && [ -n "$NORM_ESPERADO" ] && [ "$NORM_BUILD" != "$NORM_ESPERADO" ]; then
+            echo "::error::A chave veio do ramo mas o APK foi assinado com outra ($NORM_BUILD != $NORM_ESPERADO). Este APK não instala por cima."
             exit 1
           fi
           echo "assinatura: verificável e estável ($DIGEST_BUILD)" >> "$OUT"
