@@ -179,6 +179,14 @@ for no in raiz.iter():
 PY2
     return 1
   fi
+  # Registar ONDE se tocou e com que coordenadas.
+  #
+  # Sem isto, «toquei em Tesouro» e «toquei em Tesouro e a aba abriu» são a
+  # mesma linha no log. No run 46657158885 a secção 5 «passou» a ler o ecrã
+  # do Terminal: a palavra PATRIMÓNIO e o valor $0.00 existem nos dois
+  # ecrãs, portanto o teste aceitou o ecrã errado como prova. Um teste que
+  # passa por o ecrã errado ter a mesma palavra é pior do que um que falha.
+  registar "  toque em «$alvo» @ $xy"
   # shellcheck disable=SC2086
   adb shell input tap $xy >/dev/null 2>&1
   sleep 2
@@ -364,7 +372,13 @@ print(f'{float(v):.2f}')
   if [ -n "$PAT" ]; then
     # O ecrã mostra com vírgula decimal em pt-MZ; comparar só a parte inteira
     INT=${PAT%%.*}
-    if echo "$ECRA" | grep -q "\$$INT"; then
+    # «$0» aparece no ecrã do Terminal também (PATRIMÓNIO $0.00). Antes de
+    # aceitar, confirmar que estamos mesmo no Tesouro: a coluna COFRES só
+    # existe lá. Sem esta condição, o teste passava a ler o ecrã errado.
+    if ! echo "$ECRA" | grep -qi "COFRES"; then
+      registar_barra
+      falhou "não estou no ecrã do Tesouro (falta a secção COFRES) — o toque não abriu a aba"
+    elif echo "$ECRA" | grep -q "\$$INT"; then
       passou "património no ecrã contém \$$INT (coerente com a API)"
     else
       falhou "património \$$INT não aparece no ecrã do Tesouro"
@@ -411,6 +425,10 @@ if ponto_de_partida "Diretoria"; then
   # escrever «SEM MODELO». Exigir «ONLINE» aqui seria pedir à app que
   # mentisse — foi exactamente o bug que se corrigiu em `fix(ia)`. O que se
   # verifica é a coerência: ecrã e `/agents` têm de concordar.
+  if ! echo "$ECRA" | grep -qiE "Diretoria|AGENTES|agentes"; then
+    registar_barra
+    falhou "não estou no ecrã da Diretoria — o toque não abriu a aba"
+  fi
   TEM_MODELO=$(api /agents | python3 -c "
 import json,sys
 d=json.load(sys.stdin)
