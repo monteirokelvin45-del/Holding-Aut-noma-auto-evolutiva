@@ -840,6 +840,22 @@ class ApiService(
             json.decodeFromString(AiCatalog.serializer(), text)
         }
 
+    /**
+     * Pede ao backend que avalie as oportunidades pelos portões.
+     *
+     * O `/agents` só devolve os portões que já estejam em cache — um GET a
+     * varrer o GitHub a cada polling seria uma chamada de rede a cada 15
+     * segundos por cada telemóvel. Esta chamada é que faz a varredura (e
+     * fica em cache 10 minutos).
+     *
+     * Devolve Bool para não obrigar o chamador a conhecer o modelo: o que
+     * interessa é «há dados novos para ler em /agents?».
+     */
+    suspend fun varrerPortoes(): Result<Boolean> =
+        execute(requestBuilder("/squads/scout/portoes").get().build()) { text ->
+            text.contains("\"limiar\"")
+        }
+
     // ----------------------------------------------------------- governança
     suspend fun getGovernance(): Result<GovernanceResponse> =
         execute(requestBuilder("/governance").get().build()) { text ->

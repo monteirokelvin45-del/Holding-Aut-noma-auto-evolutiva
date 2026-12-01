@@ -941,6 +941,23 @@ def scout_scan() -> Dict[str, Any]:
 _portoes_cache: Dict[str, Any] = {}
 
 
+def _portoes_resumo_em_cache() -> Optional[Dict[str, Any]]:
+    """O resumo guardado, ou None se ainda não houve varredura.
+
+    Devolver None (e não um resumo vazio) é deliberado: a app distingue
+    «não sei» de «zero aprovadas», e essas duas coisas não podem parecer
+    iguais no ecrã.
+    """
+    dados = _portoes_cache.get("dados")
+    if not isinstance(dados, dict):
+        return None
+    return {
+        "limiar": dados.get("limiar", 8),
+        "resumo": dados.get("resumo", {}),
+        "amostra": dados.get("amostra", []),
+    }
+
+
 @app.get("/squads/scout/portoes", tags=["esquadrões"], dependencies=[Depends(require_token)])
 def scout_portoes() -> Dict[str, Any]:
     """Os portões de eliminação, com a última varredura avaliada.
@@ -1237,6 +1254,13 @@ def list_agents() -> Dict[str, Any]:
         "tasks": [task.to_dict() for task in agent_registry.tasks()],
         "defaults": agent_registry.defaults(),
         "llm": llm_router.status(),
+        # Os portões vêm do CACHE, nunca de uma varredura: /agents é pedido
+        # a cada ciclo de polling do APK, e varrer o GitHub a cada pedido
+        # seria uma chamada de rede a cada 15 segundos por cada telemóvel.
+        # Chave ausente (`None`) até a primeira consulta a
+        # `/squads/scout/portoes` — o APK trata a ausência e mostra o cartão
+        # quando os dados aparecerem.
+        "portoes": _portoes_resumo_em_cache(),
     }
 
 

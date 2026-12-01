@@ -182,6 +182,13 @@ class HoldingViewModel(application: Application) : AndroidViewModel(application)
                 .onSuccess { _validation.value = it }
                 .onFailure { registerError("validação", it) }
             // Catálogo de agentes e modo do motor de IA (CrewAI vs nativo).
+            //
+            // Primeiro pede-se a avaliação pelos portões, DEPOIS o catálogo:
+            // o `/agents` só devolve o que estiver em cache, e sem esta
+            // chamada o cartão «PORTÕES DE ELIMINAÇÃO» nunca teria dados.
+            // Se a varredura falhar, o catálogo é lido na mesma — os
+            // portões são informação, não pré-requisito.
+            api.varrerPortoes()
             api.getAgents()
                 .onSuccess { _ai.value = it }
                 .onFailure { registerError("agentes de IA", it) }
