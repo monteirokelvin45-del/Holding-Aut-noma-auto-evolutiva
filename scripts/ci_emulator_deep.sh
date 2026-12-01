@@ -565,9 +565,14 @@ print('sim' if d.get('tem_modelo') else 'nao')
       # os últimos textos lidos são do 3.º cartão (Juiz Eval). Rolar e reler
       # a página inteira é a única forma de o ver sem depender do scroll
       # inicial — e a lista de agentes empurra-o para baixo.
-      adb shell input swipe 540 1700 540 700 300 >/dev/null 2>&1
+      # Rolar DENTRO do conteúdo: começar no meio do ecrã e acabar bem
+      # acima da barra de navegação (que fica em y≈1986..2074). Um swipe de
+      # 1700 para 700 atravessava a barra e abria a aba «Esquadrões» — o
+      # ecrã seguinte era outro e eu estava a procurar o motor num sítio
+      # onde ele nunca estaria.
+      adb shell input swipe 540 1500 540 900 300 >/dev/null 2>&1
       sleep 1
-      adb shell input swipe 540 1700 540 700 300 >/dev/null 2>&1
+      adb shell input swipe 540 1500 540 900 300 >/dev/null 2>&1
       sleep 1
       adb shell uiautomator dump --compressed /sdcard/comp2.xml >/dev/null 2>&1
       adb pull /sdcard/comp2.xml /tmp/comp2.xml >/dev/null 2>&1
