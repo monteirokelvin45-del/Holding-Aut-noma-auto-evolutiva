@@ -18,7 +18,7 @@ os outros servem de referência, não de dependência.
 | `assafelovic/gpt-researcher` | — | **MIT** | Investigação com fontes; **já usamos** |
 
 Nenhum deles é uma holding que ganha dinheiro sozinha. Os mais próximos em
-ambi��ão — ChatDev, MetaGPT — simulam uma empresa para escrever software; não
+ambição — ChatDev, MetaGPT — simulam uma empresa para escrever software; não
 têm tesouraria, aprovações humanas nem pagamentos. Nessa dimensão estamos
 sozinhos, e isso é bom: não há um projecto de onde copiar a parte que
 interessa.
