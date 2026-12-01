@@ -171,10 +171,12 @@ jobs:
           fi
           # Assinatura da chave, para o log provar qual foi usada: se dois
           # builds mostrarem impressões diferentes, é este o problema.
-          echo "impressão digital: $(keytool -list -v -keystore "$KS" \
+          DIGEST=$(keytool -list -v -keystore "$KS" \
             -storepass android -alias androiddebugkey 2>/dev/null \
-            | awk '/SHA256:/{print $2; exit}')"
+            | awk '/SHA256:/{print $2; exit}')
+          echo "impressão digital da chave: $DIGEST"
           echo "ks=$KS" >> "$GITHUB_OUTPUT"
+          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
 
       - name: Preparar keystore de release
         id: keystore
@@ -453,15 +455,22 @@ jobs:
           fi
           DIGEST_BUILD=$("$BT/apksigner" verify --print-certs "$APK" 2>/dev/null \
             | awk '/SHA-256 digest/{print $NF; exit}')
-          DIGEST_ESPERADO=$(keytool -list -v -keystore "$HOME/.android/debug.keystore" \
-            -storepass android -alias androiddebugkey 2>/dev/null \
-            | awk '/SHA256:/{print $2; exit}')
           echo "| sha256 do certificado | \`$DIGEST_BUILD\` |" >> "$OUT"
-          if [ -n "$DIGEST_ESPERADO" ] && [ "$DIGEST_BUILD" != "$DIGEST_ESPERADO" ]; then
-            echo "::error::A assinatura não é a chave estável (build $DIGEST_BUILD, esperado $DIGEST_ESPERADO). O APK não instala por cima do anterior."
+
+          # A comparação é com a impressão lida no passo «Chave de debug
+          # estável», NÃO com o keystore: este passo não o tem à mão e a
+          # primeira versão desta verificação morria aqui (run 46712854451)
+          # depois de já ter provado que a assinatura era válida.
+          DIGEST_ESPERADO="${{ steps.chavedebug.outputs.digest }}"
+          if [ -z "$DIGEST_BUILD" ]; then
+            echo "::error::Não consegui ler o sha256 do certificado do APK."
             exit 1
           fi
-          echo "assinatura: chave estável confirmada" >> "$OUT"
+          if [ -n "$DIGEST_ESPERADO" ] && [ "$DIGEST_BUILD" != "$DIGEST_ESPERADO" ]; then
+            echo "::error::A assinatura não é a chave estável (APK $DIGEST_BUILD, esperado $DIGEST_ESPERADO). O APK não instala por cima do anterior."
+            exit 1
+          fi
+          echo "assinatura: chave estável confirmada ($DIGEST_BUILD)" >> "$OUT"
 
           echo "**Conteúdo do classes.dex:**" >> "$OUT"
           echo '```' >> "$OUT"
