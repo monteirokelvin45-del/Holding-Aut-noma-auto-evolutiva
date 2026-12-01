@@ -203,17 +203,24 @@ jobs:
             SHA_ATUAL=$(curl -fsS -H "Authorization: Bearer $TOKEN" \
               "https://api.github.com/repos/$REPO/git/ref/heads/main" \
               | sed -n 's/.*"sha": "\([a-f0-9]*\)".*/\1/p' | head -1)
-            curl -fsS -X POST -H "Authorization: Bearer $TOKEN" \
+            CRIAR=$(curl -sS -X POST -H "Authorization: Bearer $TOKEN" \
               -H "Accept: application/vnd.github+json" \
               "https://api.github.com/repos/$REPO/git/refs" \
-              -d "{\"ref\":\"refs/heads/chave-debug\",\"sha\":\"$SHA_ATUAL\"}" \
-              >/dev/null 2>&1 || true
-            curl -fsS -X PUT -H "Authorization: Bearer $TOKEN" \
+              -d "{\"ref\":\"refs/heads/chave-debug\",\"sha\":\"$SHA_ATUAL\"}" 2>&1)
+            echo "criar ramo: $(echo "$CRIAR" | head -c 200)"
+            PUBLICAR=$(curl -sS -X PUT -H "Authorization: Bearer $TOKEN" \
               -H "Accept: application/vnd.github+json" \
               "https://api.github.com/repos/$REPO/contents/debug.keystore" \
-              -d @/tmp/chave.json >/dev/null 2>&1 \
-              && echo "chave publicada no ramo chave-debug" \
-              || echo "AVISO: não consegui publicar a chave (o APK sai assinado, mas o próximo build pode usar outra)"
+              -d @/tmp/chave.json 2>&1)
+            if echo "$PUBLICAR" | grep -q '"commit"'; then
+              echo "chave publicada no ramo chave-debug"
+            else
+              # Não silenciar: sem a chave publicada, o build seguinte usa
+              # outra e o APK deixa de instalar por cima. É exactamente o
+              # bug que este passo existe para corrigir.
+              echo "::error::Não consegui publicar a chave de debug: $(echo "$PUBLICAR" | head -c 300)"
+              exit 1
+            fi
           fi
           # Assinatura da chave, para o log provar qual foi usada: se dois
           # builds mostrarem impressões diferentes, é este o problema.
