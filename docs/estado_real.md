@@ -11,7 +11,8 @@ diz isso.
 
 | O quê | Como foi verificado | Resultado |
 |---|---|---|
-| Testes Python | `pytest backend/tests -q` num venv **limpo** | **348 passaram, 0 falharam, 5 saltados** |
+| Testes Python | `pytest backend/tests -q` num venv **limpo** | **364 passaram, 0 falharam, 5 saltados** |
+| Medir alucinação | `alucinacao.avaliar` com a resposta real do modelo | apanha a alucinação, isola o valor inventado, não acusa texto correcto |
 | Cassettes de IA | `pytest test_llm_cassettes.py` | 7 passaram, incl. teste de que não guarda chaves |
 | Kokoro fala português | `kokoro_local.sintetizar(...)` nas 3 vozes PT | amplitudes **16499 / 14686 / 20460** (0 seria silêncio) |
 | Pesos do Kokoro íntegros | `sha256sum models/kokoro/kokoro-q8.onnx` | `fbae9257…1478`, igual ao instalador |
@@ -25,7 +26,7 @@ diz isso.
 
 | O quê | Porque não |
 |---|---|
-| As abas do APK abrem no emulador | Dump corrigido (`adb pull`) e o teste passou a correr com o emulador ligado. **O dump já lê o ecrã real** (run `46648403034`), mas as verificações ainda falham por o teste começar no ecrã errado — corrigido, à espera de run |
+| A timeline no APK | **Provado no emulador** (run `46657158885`): sub-aba «Timeline» presente, **as seis fases desenhadas**, progresso `17 -> 50` depois de um ciclo, aba Terminal com eventos |
 | O APK actual compila | Compilou no run `46643209053` (job ✅), mas o código mudou depois |
 | A IA responde com um modelo | No CI não há GGUF; o teste reporta `provider: local` = stub. É o comportamento correcto, não uma falha |
 | O APK no link serve | O ficheiro no workspace é antigo; só depois de run verde de compilação |
@@ -58,14 +59,17 @@ stderr do `adb`, a resposta estava na primeira linha.
 
 ## 4. O que ainda falta, por ordem de importância
 
-1. **Verde no emulador** — o melhor até agora foi **6/18**. As restantes falhas
-   eram, numa leitura honesta, três bugs do teste e não da app: começava no
-   ecrã onde o teste anterior o deixou, exigia «ONLINE» a um APK que
-   correctamente diz «SEM MODELO», e chamava «ausente» a um cofre que estava
-   abaixo da dobra. As três correcções estão feitas e por confirmar.
+1. **Verde no emulador** — melhor até agora: **12/19**. O que passou está
+   provado; o que falha tem, em todas as rondas, sido bug do instrumento e
+   não da app: o dump (`adb shell cat`), o sítio onde corria (emulador
+   desligado), o ecrã de partida (o PayPal), o localizador (nós de área
+   nula → toque em `0 0`). Todos corrigidos; **o último está por confirmar**.
 2. ~~Cassettes de LLM~~ — **feito** (`backend/core/llm_cassettes.py`, 7 testes).
    Falta gravar as cassettes do modelo real: neste ambiente não há GGUF, e uma
    cassette inventada seria pior do que nenhuma.
+3. ~~Medir alucinação~~ — **feito** (`backend/core/alucinacao.py`, 10 testes).
+   A lacuna que a comparação com o `gpt-researcher` expôs. Falta ligá-la ao
+   ciclo: avaliar cada artefacto antes de o dar como pronto.
 3. ~~`[Ver PDF/MP4]`~~ — **feito**. `GET /api/artifact` com guarda contra
    `..`, botão no `PhaseStepper` só quando há ficheiro. Falta ver o botão
    aparecer no emulador com um artefacto real.
@@ -92,3 +96,19 @@ PYTHONPATH=$PWD .venv/bin/python /tmp/t_kill2.py
 **Aviso que já custou tempo:** `pip install -r backend/requirements.txt`
 **não funciona** (`crewai==0.86.0` dá `ResolutionImpossible`). Instalar à mão,
 como acima.
+
+---
+
+## Pesquisa em projectos vizinhos
+
+Ver `docs/projectos_comparaveis.md`. Resumo honesto:
+
+* Nenhum projecto comparável é uma holding que ganha dinheiro sozinha. Os mais
+  próximos (MetaGPT, ChatDev) simulam uma empresa para escrever software; não
+  têm tesouraria, aprovações humanas nem pagamentos.
+* O que nos faltava não era funcionalidade de agentes: era **avaliação**.
+  364 testes verificam o código; nenhum verificava o texto. `alucinacao.py`
+  fecha essa lacuna.
+* O que decidimos **não** copiar: grafos de estado do LangGraph (a nossa
+  unidade é o ciclo com seis fases), AutoGPT e autogen (nenhum é MIT), e
+  interfaces web (o utilizador não tem computador).
