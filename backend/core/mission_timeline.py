@@ -348,6 +348,18 @@ class MissionTimeline:
             duracao_ms=int(payload.get("duration_ms") or 0),
             sequence=int(evento.get("sequence") or 0),
             timestamp=str(evento.get("ts") or ""),
+            # O caminho do PDF/MP4 viaja no payload do bus. Sem estas duas
+            # linhas, um esquadrão podia produzir o vídeo, o evento
+            # chegava à timeline, e o caminho era descartado — o botão
+            # «[Ver PDF/MP4]» do APK nunca aparecia porque o campo que ele
+            # lê estava sempre vazio. Ninguém dava por isso: nada falhava.
+            artifact_path=str(
+                payload.get("artifact_path")
+                or payload.get("video_path")
+                or payload.get("output_path")
+                or ""
+            ),
+            artifact_kind=str(payload.get("artifact_kind") or ""),
         )
 
     # ---------------------------------------------------------- persistência

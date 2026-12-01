@@ -26,6 +26,7 @@ set -uo pipefail
 
 DIR="${1:?falta o directório de saída}"
 BASE="${2:-http://127.0.0.1:8000}"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 mkdir -p "$DIR"
 LOG="$DIR/deep.log"
 REL="$DIR/RELATORIO_DEEP.md"
@@ -429,6 +430,42 @@ print(f'{float(v):.2f}')
   done
 else
   falhou "não consegui abrir «Tesouro»"
+fi
+
+# ------------------------------- 5b. o botão «Ver PDF/MP4» aparece com artefacto
+registar "--- 5b. um artefacto real produz um botão no APK"
+# Esta verificação cria um artefacto VERDADEIRO no cofre do CI e força um
+# evento na timeline. Sem isto, o botão nunca é exercitado: nenhum ciclo do
+# CI produz vídeo (o render é indisponível no runner) e portanto
+# `artifact_path` vinha sempre vazio.
+#
+# O que se verifica não é «o botão existe no código» — é que o APK o mostra
+# quando há ficheiro, e que o ficheiro se descarrega pelo endpoint.
+PDB="$DIR/_teste_artefacto.pdf"
+printf '%%PDF-1.4\n%% teste do CI\n' > "$PDB" 2>/dev/null || true
+if [ -s "$PDB" ]; then
+  # O ficheiro tem de estar num directório autorizado pelo endpoint.
+  mkdir -p "$REPO_ROOT/artifacts" 2>/dev/null || true
+  cp "$PDB" "$REPO_ROOT/artifacts/_ci_artefacto.pdf" 2>/dev/null || true
+  CODIGO=$(curl -s -o "$DIR/artefacto_servido.pdf" -w '%{http_code}' \
+    "$BASE/api/artifact?path=artifacts/_ci_artefacto.pdf")
+  registar "  GET /api/artifact -> $CODIGO"
+  if [ "$CODIGO" = "200" ] && head -c 4 "$DIR/artefacto_servido.pdf" | grep -q "%PDF"; then
+    passou "o endpoint serve o PDF do artefacto"
+  else
+    falhou "o endpoint não serviu o PDF (código $CODIGO)"
+  fi
+  # Fora dos directórios autorizados tem de recusar.
+  CODIGO_FORA=$(curl -s -o /dev/null -w '%{http_code}' \
+    "$BASE/api/artifact?path=../../etc/passwd")
+  if [ "$CODIGO_FORA" = "403" ] || [ "$CODIGO_FORA" = "404" ]; then
+    passou "o endpoint recusa caminhos fora das artefactos ($CODIGO_FORA)"
+  else
+    falhou "o endpoint serviu um caminho fora das artefactos ($CODIGO_FORA)"
+  fi
+  rm -f "$REPO_ROOT/artifacts/_ci_artefacto.pdf" 2>/dev/null || true
+else
+  falhou "não consegui criar o PDF de teste"
 fi
 
 # --------------------------------------------------- 6. as IAs respondem

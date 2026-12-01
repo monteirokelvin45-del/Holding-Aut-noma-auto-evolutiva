@@ -105,3 +105,51 @@ def test_a_fase_expoe_o_artefacto_e_o_apk_sabe_o_tipo():
     vazia = next(f for f in tl.fases() if f["id"] == "payout")
     assert vazia["artifact_path"] == ""
     assert vazia["artifact_kind"] == ""
+
+
+def test_evento_do_bus_com_video_path_chega_a_fase():
+    """O caminho do vídeo viaja no payload do bus; a timeline tem de o ler.
+
+    O `video_factory_squad` publica `video_produced` com `video_path=...`.
+    A timeline descartava-o em silêncio: nada falhava, o vídeo era produzido,
+    e o botão «[Ver vídeo]» do APK nunca aparecia porque o campo que ele lê
+    estava sempre vazio. Um campo descartado sem erro é o pior tipo de bug —
+    não há sintoma até alguém reparar que falta uma coisa que devia estar lá.
+    """
+    from backend.core.mission_timeline import MissionTimeline
+
+    tl = MissionTimeline()
+    tl.iniciar_missao("teste de bus")
+    tl.registar_do_bus(
+        {
+            "type": "video_produced",
+            "agent": "video_factory_squad",
+            "message": "Short pronto.",
+            "sequence": 1,
+            "payload": {
+                "status": "done",
+                "video_path": "artifacts/short_001.mp4",
+            },
+        }
+    )
+    fase = next(f for f in tl.fases() if f["id"] == "factory")
+    assert fase["artifact_path"] == "artifacts/short_001.mp4"
+    assert fase["artifact_kind"] == "video"
+
+
+def test_evento_sem_artefacto_nao_inventa_caminho():
+    from backend.core.mission_timeline import MissionTimeline
+
+    tl = MissionTimeline()
+    tl.iniciar_missao("sem artefacto")
+    tl.registar_do_bus(
+        {
+            "type": "video_produced",
+            "agent": "video_factory_squad",
+            "message": "Render indisponível.",
+            "sequence": 1,
+            "payload": {"status": "done"},
+        }
+    )
+    fase = next(f for f in tl.fases() if f["id"] == "factory")
+    assert fase["artifact_path"] == ""
