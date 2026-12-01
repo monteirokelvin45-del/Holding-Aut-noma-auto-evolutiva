@@ -103,10 +103,40 @@ class CEOOrchestrator:
     def cycle_history(self, limit: int = 20) -> List[Dict[str, Any]]:
         return list(reversed(self._metrics().get("cycles", [])[-limit:]))
 
+    def _passo(self, report: CycleReport, entrada: Dict[str, Any]) -> None:
+        """Acrescenta um passo e grava imediatamente.
+
+        Existe para não haver um `append` sem gravação: a versão anterior
+        tinha onze appends e uma gravação, e o ciclo morria sem rasto.
+        """
+        report.steps.append(entrada)
+        self._persist_cycle(report)
+
     def _persist_cycle(self, report: CycleReport) -> None:
+        """Grava o ciclo no cofre. Chamado a cada passo E no fim.
+
+        Antes só era chamado no fim, e o resultado media-se: um ciclo morto
+        com SIGKILL a meio não deixava **nada** — nem o registo de que
+        tinha começado. O cofre ficava sem `cycles` e a app não tinha como
+        saber que houve um ciclo interrompido.
+
+        Agora o registo é *upsert* por `cycle_id`: o mesmo ciclo é
+        reescrito a cada passo, em vez de acrescentado. Sem isto, a
+        gravação por passo enchia o histórico com dez entradas do mesmo
+        ciclo, cada uma mais completa que a anterior.
+
+        É o mesmo princípio dos checkpoints do LangGraph: o estado tem de
+        estar em disco entre passos, não só no fim.
+        """
         with vault.transaction(SQUAD_METRICS) as data:
             cycles = data.setdefault("cycles", [])
-            cycles.append(report.to_dict())
+            registo = report.to_dict()
+            for i, existente in enumerate(cycles):
+                if existente.get("cycle_id") == registo.get("cycle_id"):
+                    cycles[i] = registo
+                    break
+            else:
+                cycles.append(registo)
             data["cycles"] = cycles[-CYCLE_HISTORY_LIMIT:]
 
     def status_snapshot(self) -> Dict[str, Any]:
@@ -164,6 +194,9 @@ class CEOOrchestrator:
             status="running",
             started_at=utcnow_iso(),
         )
+        # Registo em disco ANTES do primeiro passo. Se o processo morrer
+        # agora, já existe a prova de que este ciclo começou.
+        self._persist_cycle(report)
         try:
             # ---- 1. kill switch -------------------------------------------
             if kill_switch.engaged:
@@ -172,7 +205,7 @@ class CEOOrchestrator:
                 report.summary = (
                     f"Ciclo abortado: kill switch activo ({state['reason']})."
                 )
-                report.steps.append({"step": "kill_switch", "status": "blocked",
+                self._passo(report, {"step": "kill_switch", "status": "blocked",
                                      "detail": state})
                 report.finished_at = utcnow_iso()
                 self._persist_cycle(report)
@@ -193,8 +226,7 @@ class CEOOrchestrator:
             # ---- 2. higiene ------------------------------------------------
             expired = approval_gate.sweep()
             smoke_changed = demand_validator.sweep_expired()
-            report.steps.append(
-                {
+            self._passo(report, {
                     "step": "hygiene",
                     "status": "ok",
                     "detail": {
@@ -216,8 +248,7 @@ class CEOOrchestrator:
                         a for a in scout_run.artifacts
                         if isinstance(a, dict) and a.get("opportunity_id")
                     ]
-                    report.steps.append(
-                        {
+                    self._passo(report, {
                             "step": "scout",
                             "status": scout_run.status,
                             "detail": {
@@ -230,11 +261,10 @@ class CEOOrchestrator:
                 except Exception as exc:
                     report.errors.append(f"scout: {exc}")
                     log.exception("Scout falhou no ciclo")
-                    report.steps.append({"step": "scout", "status": "error",
+                    self._passo(report, {"step": "scout", "status": "error",
                                          "detail": str(exc)})
             else:
-                report.steps.append(
-                    {"step": "scout", "status": "skipped",
+                self._passo(report, {"step": "scout", "status": "skipped",
                      "detail": "intervalo mínimo não atingido"}
                 )
 
@@ -261,8 +291,7 @@ class CEOOrchestrator:
                 except Exception as exc:
                     report.errors.append(f"smoke_test: {exc}")
                     log.info("Smoke test não criado: %s", exc)
-            report.steps.append(
-                {
+            self._passo(report, {
                     "step": "validation",
                     "status": "ok" if created_tests else "skipped",
                     "detail": {
@@ -278,8 +307,7 @@ class CEOOrchestrator:
             productions: List[Dict[str, Any]] = []
             if produce:
                 productions = self._produce_for_validated(limit=MAX_PRODUCTIONS_PER_CYCLE)
-            report.steps.append(
-                {
+            self._passo(report, {
                     "step": "production",
                     "status": "ok" if productions else "skipped",
                     "detail": {
@@ -318,8 +346,7 @@ class CEOOrchestrator:
                     report.approvals_created.append(approval_id)
                 except Exception as exc:
                     report.errors.append(f"kill_approval: {exc}")
-            report.steps.append(
-                {
+            self._passo(report, {
                     "step": "accounting",
                     "status": "ok",
                     "detail": {
@@ -332,8 +359,7 @@ class CEOOrchestrator:
 
             # ---- 7. RH -----------------------------------------------------
             hr_report = hr_department.review_all(auto_rewrite=True)
-            report.steps.append(
-                {
+            self._passo(report, {
                     "step": "hr",
                     "status": "ok",
                     "detail": {
@@ -345,8 +371,7 @@ class CEOOrchestrator:
 
             # ---- 8. jurídico ----------------------------------------------
             repo_audit = legal_department.audit_repository()
-            report.steps.append(
-                {
+            self._passo(report, {
                     "step": "legal",
                     "status": "ok" if repo_audit.passed else "warning",
                     "detail": {
@@ -374,8 +399,7 @@ class CEOOrchestrator:
                     batch_id=batch_id,
                 )
                 report.approvals_created.append(approval_id)
-            report.steps.append(
-                {
+            self._passo(report, {
                     "step": "treasury",
                     "status": "ok",
                     "detail": {
