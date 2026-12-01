@@ -101,6 +101,16 @@ jobs:
         with:
           cache-read-only: false
 
+      # A chave vive fora do repositório (não se versiona um keystore),
+      # mas tem de sobreviver entre runs — senão volta a ser nova a cada
+      # build e o APK não instala por cima. A chave da cache deriva do
+      # repositório, portanto é a mesma para todos os builds do projecto.
+      - name: Cache da chave de debug
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: debug-keystore-${{ github.repository }}-v1
+
       - name: Aceitar licenças do Android SDK
         run: |
           set -euo pipefail
@@ -123,6 +133,48 @@ jobs:
             echo "cmd=gradle" >> "$GITHUB_OUTPUT"
             echo "Sem wrapper: usa a distribuição instalada ($(gradle --version | awk '/^Gradle/{print $2}'))."
           fi
+
+      # ---------------------------------------------------------------------
+      # Chave de debug ESTÁVEL.
+      #
+      # O erro que isto corrige, visto no telemóvel do utilizador a
+      # 2026-12-01: «Assinatura inconsistente entre o pacote e o aplicativo
+      # instalado».
+      #
+      # O Gradle, sem `~/.android/debug.keystore`, gera uma chave nova com o
+      # comentário `CN=Android Debug`. Num runner do GitHub `~/.android` não
+      # é preservado entre corridas — portanto CADA BUILD assinava com uma
+      # chave diferente, e o Android recusa instalar por cima de assinatura
+      # diferente. Correctamente: é assim que ele impede que uma
+      # actualização falsa substitua a app.
+      #
+      # Esta chave é guardada em cache com uma chave derivada do repositório,
+      # para ser a mesma em todos os builds do projecto. Não é segredo: é a
+      # chave de debug, pública por definição — mas é consistente.
+      # ---------------------------------------------------------------------
+      - name: Chave de debug estável
+        id: chavedebug
+        run: |
+          set -euo pipefail
+          KS="$HOME/.android/debug.keystore"
+          mkdir -p "$HOME/.android"
+          if [ ! -f "$KS" ]; then
+            keytool -genkeypair \
+              -keystore "$KS" \
+              -storepass android -keypass android \
+              -alias androiddebugkey \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug, O=Android, C=US" >/dev/null 2>&1
+            echo "keystore de debug criado"
+          else
+            echo "keystore de debug restaurado da cache"
+          fi
+          # Assinatura da chave, para o log provar qual foi usada: se dois
+          # builds mostrarem impressões diferentes, é este o problema.
+          echo "impressão digital: $(keytool -list -v -keystore "$KS" \
+            -storepass android -alias androiddebugkey 2>/dev/null \
+            | awk '/SHA256:/{print $2; exit}')"
+          echo "ks=$KS" >> "$GITHUB_OUTPUT"
 
       - name: Preparar keystore de release
         id: keystore
@@ -201,9 +253,16 @@ jobs:
           else
             echo "::warning::APK sem token: leituras funcionam, escritas respondem 401."
           fi
+          # Assinatura injectada explicitamente. Sem isto o Gradle pode
+          # criar uma chave nova (ver «Chave de debug estável» acima) e o
+          # APK não instala por cima do anterior.
           ${{ steps.gradle.outputs.cmd }} :app:assembleDebug --no-daemon --stacktrace \
             -Pautomaton.baseUrl="${{ steps.buildurl.outputs.url }}" \
-            -Pautomaton.token="$TOKEN" 2>&1 | tee -a build.log
+            -Pautomaton.token="$TOKEN" \
+            -Pandroid.injected.signing.store.file="${{ steps.chavedebug.outputs.ks }}" \
+            -Pandroid.injected.signing.store.password=android \
+            -Pandroid.injected.signing.key.alias=androiddebugkey \
+            -Pandroid.injected.signing.key.password=android 2>&1 | tee -a build.log
 
       - name: Definir aptidão do release
         id: release_ok
@@ -359,6 +418,31 @@ jobs:
           echo '```' >> "$OUT"
           "$BT/apksigner" verify --print-certs "$APK" 2>>"$TRACE" | head -5 >> "$OUT" 2>>"$TRACE"
           echo '```' >> "$OUT"
+
+          # A assinatura TEM de ser verificável e TEM de ser a chave estável.
+          #
+          # Antes isto era só registado no relatório. O APK saía com uma
+          # chave gerada de fresco em cada build e ninguém notava — até o
+          # utilizador ver «Assinatura inconsistente» no telemóvel.
+          # Um APK que não instala por cima é um APK inútil.
+          if "$BT/apksigner" verify "$APK" >>"$TRACE" 2>&1; then
+            echo "assinatura: verificável" >> "$OUT"
+          else
+            echo "::error::O APK não tem assinatura verificável — não vai instalar."
+            echo "assinatura: INVÁLIDA" >> "$OUT"
+            exit 1
+          fi
+          DIGEST_BUILD=$("$BT/apksigner" verify --print-certs "$APK" 2>/dev/null \
+            | awk '/SHA-256 digest/{print $NF; exit}')
+          DIGEST_ESPERADO=$(keytool -list -v -keystore "$HOME/.android/debug.keystore" \
+            -storepass android -alias androiddebugkey 2>/dev/null \
+            | awk '/SHA256:/{print $2; exit}')
+          echo "| sha256 do certificado | \`$DIGEST_BUILD\` |" >> "$OUT"
+          if [ -n "$DIGEST_ESPERADO" ] && [ "$DIGEST_BUILD" != "$DIGEST_ESPERADO" ]; then
+            echo "::error::A assinatura não é a chave estável (build $DIGEST_BUILD, esperado $DIGEST_ESPERADO). O APK não instala por cima do anterior."
+            exit 1
+          fi
+          echo "assinatura: chave estável confirmada" >> "$OUT"
 
           echo "**Conteúdo do classes.dex:**" >> "$OUT"
           echo '```' >> "$OUT"
