@@ -39,15 +39,23 @@ registar() { echo "$*" | tee -a "$LOG"; }
 passou() { ok=$((ok + 1)); total=$((total + 1)); registar "  ✅ $*"; }
 falhou() {
   nok=$((nok + 1)); total=$((total + 1)); registar "  ❌ $*"
-  # Dump FRESCO, não o que estiver em /tmp: quando a verificação falha por o
-  # ecrã não ter mudado, o /tmp/deep.xml ainda é o do ecrã anterior e a prova
-  # seria enganadora (foi o que aconteceu: não saiu dump nenhum no run
-  # 46294860995 e fiquei sem saber se a aba abriu).
+  # Guardar o ecrã no momento da falha. A versão anterior usava
+  # `adb pull` e `cp /tmp/deep.xml`: no run 46643209053 os ficheiros
+  # saíram com 0 bytes, portanto «não encontrei a aba» ficou sem prova e
+  # sem explicação — outra ronda de CI gasta a adivinhar.
   local nome
   nome=$(echo "$*" | tr -cs 'a-zA-Z0-9' '_' | cut -c1-40)
-  adb shell uiautomator dump /sdcard/falha.xml >/dev/null 2>&1
-  adb pull /sdcard/falha.xml "$DIR/falha_${nome}.xml" >/dev/null 2>&1 || true
+  if dump_ui "falha_${nome}"; then
+    cp "/tmp/falha_${nome}.xml" "$DIR/falha_${nome}.xml"
+  else
+    # Sem dump utilizável, guarda o stderr do uiautomator: é a diferença
+    # entre «a app não desenha» e «o dump falhou».
+    adb shell uiautomator dump /sdcard/falha.xml > "$DIR/falha_${nome}_erro.txt" 2>&1 || true
+    registar "  ℹ️  o dump do ecrã falhou nesta verificação (ver falha_${nome}_erro.txt)"
+  fi
   cp /tmp/deep.xml "$DIR/falha_${nome}_anterior.xml" 2>/dev/null || true
+  # E o que está escrito no ecrã, em texto, para se ler sem descarregar XML.
+  texto_do_ecra | tr '\n' '|' | cut -c1-300 > "$DIR/falha_${nome}.txt" 2>/dev/null || true
 }
 
 # ------------------------------------------------------------------ utilidades
@@ -56,9 +64,15 @@ dump_ui() {  # $1 = nome
   # state"). Três tentativas com pausa resolvem; uma só produzia dumps
   # vazios que eu lia como «a app não desenha».
   local i
+  rm -f "/tmp/$1.xml"
   for i in 1 2 3; do
     adb shell uiautomator dump "/sdcard/$1.xml" >/dev/null 2>&1
-    adb shell cat "/sdcard/$1.xml" 2>/dev/null > "/tmp/$1.xml"
+    # `adb pull` e não `adb shell cat`: o cat passa pelo pty do shell, que
+    # traduz \n -> \r\n e corta o ficheiro. No run 46643209053 os dumps
+    # saíram com 0 bytes e cinco abas foram dadas como «não existem» sem
+    # prova nenhuma. O script de botões usa `pull` e abre as mesmas abas
+    # no mesmo emulador — a diferença era esta linha.
+    adb pull "/sdcard/$1.xml" "/tmp/$1.xml" >/dev/null 2>&1
     if [ -s "/tmp/$1.xml" ] && grep -q "<node" "/tmp/$1.xml" 2>/dev/null; then
       return 0
     fi
@@ -91,9 +105,7 @@ PY
 # mais rápida de ficar com duas verdades.
 tocar_aba() {  # $1 = etiqueta exacta
   local alvo="$1"
-  adb shell uiautomator dump /sdcard/nav.xml >/dev/null 2>&1
-  adb pull /sdcard/nav.xml /tmp/nav.xml >/dev/null 2>&1
-  [ -s /tmp/nav.xml ] || return 1
+  dump_ui nav || { registar "  ℹ️  nao consegui ler o ecra para tocar em $alvo"; return 1; }
   local xy
   xy=$(python3 scripts/tocar_botao.py /tmp/nav.xml "$alvo" 2>/dev/null)
   if [ -z "$xy" ]; then
@@ -146,8 +158,13 @@ for no in raiz.iter():
     m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", b)
     if not m:
         continue
-    y1 = int(m.group(2))
-    if y1 < 2100:      # só a barra inferior
+    y1, y2 = int(m.group(2)), int(m.group(4))
+    # A barra inferior, medida no emulador: «Ao Vivo / Aprovar / Tesouro /
+    # Diretoria / Esquadrões» fica em y=1986..2074 e o toque que funciona
+    # em «Tesouro» é 541 2030 (visto no botoes.log do mesmo emulador).
+    # O filtro anterior era y1 >= 2100 — abaixo da barra, portanto nunca
+    # encontrava nada e o diagnóstico saía sempre vazio.
+    if y2 < 1900:
         continue
     t = (no.get("text") or "").strip()
     d = (no.get("content-desc") or "").strip()
