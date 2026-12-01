@@ -178,6 +178,12 @@ jobs:
             echo "url=http://10.0.2.2:8000" >> "$GITHUB_OUTPUT"
           fi
 
+      # Antes do Gradle: um import em falta no Compose custa dez minutos de
+      # CI e uma ronda. Aconteceu duas vezes (EndpointDiscovery e sp). Este
+      # verificador corre em menos de um segundo.
+      - name: Verificar imports Kotlin
+        run: python3 scripts/verificar_imports_kotlin.py android_apk/app/src/main/java
+
       - name: Build debug
         working-directory: android_apk
         env:
