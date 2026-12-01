@@ -981,10 +981,10 @@ jobs:
           # runner rejeitava com exit 2 antes de correr uma linha, e os
           # logs do job não são acessíveis por API — três runs às cegas.
           # Um script no repositório testa-se com `bash -n`.
-          script: |
-            DIR_PROFUNDO="$GITHUB_WORKSPACE/saida_profundo" \
-            BASE_BACKEND="http://127.0.0.1:8000" \
-            bash scripts/ci_emulator_all.sh /tmp/apk/app-debug.apk "$GITHUB_WORKSPACE/saida_emulador" "$GITHUB_WORKSPACE/saida_botoes" descartavel
+          # Uma linha só, sem continuações com `\`: o runner escreve este
+          # bloco num ficheiro e executa-o; uma barra invertida a mais ou a
+          # menos muda o significado em silêncio.
+          script: bash scripts/ci_emulator_all.sh /tmp/apk/app-debug.apk "$GITHUB_WORKSPACE/saida_emulador" "$GITHUB_WORKSPACE/saida_botoes" descartavel "$GITHUB_WORKSPACE/saida_profundo" "http://127.0.0.1:8000"
 
       # ---------------------------------------------------------------------
       # Teste profundo: não pergunta «abriu?», pergunta «é verdade?».
@@ -1025,8 +1025,22 @@ jobs:
             ls -la saida_emulador 2>/dev/null || echo "(sem saida_emulador)"
             ls -la "$GITHUB_WORKSPACE/saida_emulador" 2>/dev/null || echo "(nada em workspace/saida_emulador)"
             tail -60 saida_emulador/adb.log 2>/dev/null || true
+            # O emulador pode não chegar a arrancar: o android-emulator-runner
+            # cria o AVD ANTES de chamar o nosso script, e se falhar aí não
+            # sobra nada nosso para ler. Sem esta parte, o diagnóstico diz
+            # apenas «sem saida_emulador» — que tanto pode ser «a app
+            # rebentou» como «o AVD não existiu».
+            echo "--- estado do AVD ---"
+            adb devices 2>&1 || true
+            ls -la "$HOME/.android/avd" 2>&1 | head -10 || true
+            ls -la /dev/kvm 2>&1 || true
+            nproc 2>&1 || true
+            free -m 2>&1 | head -3 || true
+            echo "--- emulador: processos e erros ---"
+            ps aux 2>/dev/null | grep -i emulator | grep -v grep | head -5 || echo "(nenhum processo do emulador)"
           } > /tmp/diag.txt 2>&1
-          cat /tmp/diag.txt | tail -40
+          cat /tmp/diag.txt | tail -60
+          echo "::notice::o motivo do emulador não arrancar aparece acima em «estado do AVD»"
 
       - name: Publicar as provas num ramo
         if: always()

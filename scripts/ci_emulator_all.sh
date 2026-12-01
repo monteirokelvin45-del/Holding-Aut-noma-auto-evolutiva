@@ -9,6 +9,7 @@
 # localmente, e o YAML fica com uma linha.
 #
 # Uso: bash scripts/ci_emulator_all.sh <apk> <dir_smoke> <dir_botoes> [fase]
+#                                        [dir_profundo] [url_backend]
 #
 # Corre as duas passagens sempre, mesmo que a primeira falhe: interessa o
 # retrato completo, não parar no primeiro sintoma. No fim, sai 1 se alguma
@@ -20,6 +21,8 @@ APK="${1:?falta o caminho do APK}"
 DIR_SMOKE="${2:?falta o directório do smoke}"
 DIR_BOTOES="${3:?falta o directório dos botões}"
 FASE="${4:-descartavel}"
+DIR_PROFUNDO="${5:-}"
+BASE_BACKEND="${6:-http://127.0.0.1:8000}"
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -49,9 +52,9 @@ echo "botões: exit=$rc_botoes"
 # bem. O erro era de sítio: pedir a um emulador desligado que mostre o ecrã.
 # ---------------------------------------------------------------------------
 rc_profundo=0
-if [ -n "${DIR_PROFUNDO:-}" ]; then
+if [ -n "$DIR_PROFUNDO" ]; then
   echo "=== emulador: teste profundo ==="
-  bash "$AQUI/ci_emulator_deep.sh" "$DIR_PROFUNDO" "${BASE_BACKEND:-http://127.0.0.1:8000}" || rc_profundo=$?
+  bash "$AQUI/ci_emulator_deep.sh" "$DIR_PROFUNDO" "$BASE_BACKEND" || rc_profundo=$?
   echo "profundo: exit=$rc_profundo"
 fi
 
