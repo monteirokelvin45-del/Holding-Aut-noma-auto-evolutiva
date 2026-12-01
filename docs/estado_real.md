@@ -161,3 +161,39 @@ fácil de apanhar do que um teste que mente com coerência.**
   descarreguei.
 * Que o Kokoro sintetiza **dentro do APK** (só foi provado em Python, no
   workspace, com amplitudes 16499/14686/20460).
+
+## 6. O endereço do backend — o que ficou corrigido a 1 de Dezembro
+
+A 29 de Novembro escrevi «eliminado de raiz». Não estava. Esta secção existe
+para não voltar a acontecer a mesma coisa: uma afirmação de correção sem a
+verificação que interessa.
+
+**O erro:** verifiquei o texto do diálogo, a mensagem de erro e a existência
+do botão «Descobrir» — três coisas que um `grep` confirma. Não verifiquei
+**de onde vêm os candidatos**. O servidor publicava o seu URL no ramo
+`estado-servidor`; o APK nunca lia esse ramo. O botão procurava num Gist
+desligado, num endereço morto e em variantes que mudam a porta, não o nome
+do túnel. Três greps verdes, zero ligações possíveis.
+
+**O que mudou** (commit `d2536a3`):
+
+| Antes | Depois |
+|---|---|
+| O servidor publicava, o APK não lia | `PublicacaoDeLigacao` lê o `ligacao.json` publicado |
+| O ecrã pedia o endereço ao arrancar | A app **procura primeiro**; o ecrã é o último recurso |
+| Aspas coladas entravam no endereço | `EndpointRules` limpa-as na entrada |
+| As dicas falavam de PC e Wi-Fi | Falam de «Descobrir» e de https |
+
+**Verificado:** 68 testes unitários Kotlin no CI (14 novos), incluindo um
+que lê a publicação **real** do repositório e admite quando não há rede.
+Compilação e testes: passo 16 do job «Compilar APK», `success`.
+
+**Não verificado:** que a ligação se complete num run completo. O job
+«Servir backend público» não correu, portanto a publicação não existia e a
+secção 7b contou-se como **não verificável** — 20/22, 0 falhas, 2 não
+verificáveis. Um verde por omissão aqui seria exactamente o erro que esta
+secção documenta.
+
+**O que continua a não estar resolvido:** o túnel morre com o processo. A
+app encontra o endereço novo, mas o backend tem de estar a correr. Um
+endereço permanente exige alojamento permanente.
