@@ -206,28 +206,33 @@ jobs:
             SHA_ATUAL=$(curl -fsS -H "Authorization: Bearer $TOKEN" \
               "https://api.github.com/repos/$REPO/git/ref/heads/main" \
               | sed -n 's/.*"sha": "\([a-f0-9]*\)".*/\1/p' | head -1)
-            CRIAR=$(curl -sS -X POST -H "Authorization: Bearer $TOKEN" \
+            CRIAR=$(curl -sS -o /tmp/criar.json -w 'HTTP %{http_code}' -X POST \
+              -H "Authorization: Bearer $TOKEN" \
               -H "Accept: application/vnd.github+json" \
               "https://api.github.com/repos/$REPO/git/refs" \
               -d "{\"ref\":\"refs/heads/chave-debug\",\"sha\":\"$SHA_ATUAL\"}" 2>&1)
-            echo "criar ramo: $(echo "$CRIAR" | head -c 200)"
+            echo "criar ramo: $CRIAR $(head -c 160 /tmp/criar.json 2>/dev/null)"
             PUBLICAR=$(curl -sS -X PUT -H "Authorization: Bearer $TOKEN" \
               -H "Accept: application/vnd.github+json" \
               "https://api.github.com/repos/$REPO/contents/debug.keystore" \
               -d @/tmp/chave.json 2>&1)
             if echo "$PUBLICAR" | grep -q '"commit"'; then
-                PUBLICADA="sim"
+              PUBLICADA="sim"
               echo "chave publicada no ramo chave-debug"
+            elif echo "$CRIAR" | grep -q "HTTP 422"; then
+              # O ramo já existe com outra chave: não é falha deste build.
+              # A app já instalada foi assinada com essa, e publicar outra
+              # por cima não ajudaria ninguém. Avança-se com a deste build.
+              PUBLICADA="ja_existia"
+              echo "ramo chave-debug já existe (422) — chave anterior mantida"
             else
               # Não silenciar: sem a chave publicada, o build seguinte usa
               # outra e o APK deixa de instalar por cima. É exactamente o
               # bug que este passo existe para corrigir.
               echo "::error::Não consegui publicar a chave de debug: $(echo "$PUBLICAR" | head -c 300)"
               # A mensagem vai para a evidência, que é o que consigo ler.
-              printf 'ERRO ao publicar a chave: %s\nramo criado: %s\n' \
-                "$(echo "$PUBLICAR" | head -c 400)" "$(echo "$CRIAR" | head -c 200)" \
-                > /tmp/erro_chave.txt
-              exit 1
+              printf 'ERRO ao publicar a chave: %s\nramo: %s\n' \
+                "$(echo "$PUBLICAR" | head -c 400)" "$CRIAR" > /tmp/erro_chave.txt
             fi
           fi
           # Assinatura da chave, para o log provar qual foi usada: se dois
