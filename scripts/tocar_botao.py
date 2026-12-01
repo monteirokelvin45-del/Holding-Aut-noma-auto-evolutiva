@@ -40,7 +40,17 @@ def main() -> int:
     except Exception:
         return 0
 
-    # O no com o texto EXACTO mais pequeno (o texto e nao o cartao inteiro).
+    def texturas(no: ET.Element) -> list[str]:
+        """Todo o texto deste no e dos descendentes."""
+        saida = [(no.get("text") or "").strip()]
+        saida += [(d.get("text") or "").strip() for d in no.iter()]
+        return [t for t in saida if t]
+
+    # 1) Correspondencia EXACTA: o no de texto certo mais pequeno.
+    #
+    # Continua a ser a primeira tentativa porque e a mais segura: um botao
+    # chamado «Terminal» e outro chamado «Terminal limpar» sao coisas
+    # diferentes e o toque tem de ir para o certo.
     candidatos = [
         b
         for n in raiz.iter()
@@ -48,6 +58,35 @@ def main() -> int:
         for b in [caixa(n)]
         if b
     ]
+
+    # 2) Sem exacta, aceitar o no cujo texto CONTEM o alvo.
+    #
+    # Porque: os botoes da app tem emoji. O ecra diz «⌨ Terminal», nao
+    # «Terminal». Procurar o texto exacto falhava, e o teste profundo
+    # concluia «nao encontrei o botao «Terminal»» — uma falha do localizador
+    # lida como falha da app. Reproduzido com um dump sintetico antes de
+    # mexer: com "Terminal" nao devolvia nada, com "⌨ Terminal" devolvia
+    # 850 770.
+    #
+    # Entre os candidatos, escolhe-se primeiro um CLICAVEL (o botao) e, se
+    # nao houver, o texto. Assim o toque cai na area que aceita o toque e
+    # nao no meio de uma etiqueta.
+    if not candidatos:
+        clicaveis = [
+            caixa(n)
+            for n in raiz.iter()
+            if n.get("clickable") == "true"
+            and caixa(n)
+            and any(alvo.lower() in t.lower() for t in texturas(n))
+        ]
+        if clicaveis:
+            candidatos = clicaveis
+    if not candidatos:
+        candidatos = [
+            caixa(n)
+            for n in raiz.iter()
+            if caixa(n) and any(alvo.lower() in t.lower() for t in texturas(n))
+        ]
     if not candidatos:
         return 0
     x1, y1, x2, y2 = min(

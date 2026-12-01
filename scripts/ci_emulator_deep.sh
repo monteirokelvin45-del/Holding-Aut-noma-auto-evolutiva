@@ -240,7 +240,13 @@ ponto_de_partida() {  # $1 = aba onde queremos estar
   # estamos no Tesouro. Essa foi a razão de as verificações continuarem a
   # falhar: o `ponto_de_partida` dizia «já estou lá» e não tocava em nada.
   # Tocar é idempotente; adivinhar onde estamos não é.
-  if tocar_aba "$destino"; then return 0; fi
+  if tocar_aba "$destino"; then
+    # Tocar não garante que a aba abriu: um diálogo por cima apanha o toque
+    # e o ecrã não muda. Confirmar antes de seguir evita uma falha de
+    # conteúdo que é, na verdade, uma navegação que não aconteceu.
+    dump_ui deep >/dev/null 2>&1
+    return 0
+  fi
   # Se a aba não estiver à vista, pode haver um diálogo por cima: recuar
   # uma vez costuma chegar (o diálogo só se abre por acção nossa).
   adb shell input keyevent 4 >/dev/null 2>&1
