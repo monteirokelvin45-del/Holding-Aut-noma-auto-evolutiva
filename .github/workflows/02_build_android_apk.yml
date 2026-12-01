@@ -1434,8 +1434,25 @@ jobs:
             2>/dev/null | python3 -c "import json,sys; print(json.load(sys.stdin).get('url',''))" 2>/dev/null || true)
           echo "backend publicado: ${BACKEND_URL:-nenhum}"
           export BACKEND_URL
-          python3 scripts/sonda_ia_gratis.py --json > saida_sonda/sonda.json 2>saida_sonda/erro.txt || true
+          # ORDEM: o texto por ÚLTIMO. Correr primeiro o `--json` e depois o
+          # texto fazia o texto ser de uma execução diferente da do JSON —
+          # e a pollinations tem limite de 1 resposta/45 s, portanto as duas
+          # execuções não dão o mesmo resultado. Vi isso no run 46740574496:
+          # o .json dizia provider=pollinations e acertou; o .txt dizia
+          # provider=local e falhou. O .txt é para humanos e tem de vir do
+          # mesmo momento que o .json.
           python3 scripts/sonda_ia_gratis.py > saida_sonda/sonda.txt 2>&1 || true
+          python3 - <<'PYJSON' > saida_sonda/sonda.json 2>>saida_sonda/erro.txt || true
+import json, os, sys
+sys.path.insert(0, "scripts")
+import sonda_ia_gratis as sonda
+relatorio = sonda.medir(os.environ.get("GITHUB_TOKEN", ""))
+url = os.environ.get("BACKEND_URL", "")
+if url:
+    relatorio["motor"] = sonda.estado_do_motor(url, os.environ.get("BACKEND_TOKEN", "apk-token-publico"))
+    relatorio["backend"] = sonda.testar_backend(url, os.environ.get("BACKEND_TOKEN", "apk-token-publico"))
+print(json.dumps(relatorio, indent=2, ensure_ascii=False))
+PYJSON
           cat saida_sonda/sonda.txt || true
 
       - name: Publicar no ramo sonda-ia
