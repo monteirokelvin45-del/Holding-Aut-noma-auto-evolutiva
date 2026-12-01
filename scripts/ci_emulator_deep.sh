@@ -757,7 +757,9 @@ registar "--- 7c. os portões de eliminação"
 # Sem `-f`: quero ver o código HTTP, não só «falhou». Um 404 é rota
 # inexistente; um 401 é token; um 500 é excepção no servidor. «Não
 # respondeu» não distingue nenhum dos três, e já me custou dois runs.
-PORTOES=$(curl -sS -m 30 -w '\n__HTTP__%{http_code}' "$BASE/squads/scout/portoes" 2>&1)
+PORTOES=$(curl -sS -m 30 \
+  -H "X-Automaton-Token: ${API_TOKEN:-token-do-emulador}" \
+  -w '\n__HTTP__%{http_code}' "$BASE/squads/scout/portoes" 2>&1)
 CODIGO_PORTOES=$(echo "$PORTOES" | sed -n 's/.*__HTTP__//p')
 registar "  (diag) HTTP $CODIGO_PORTOES, ${#PORTOES} bytes"
 PORTOES=$(echo "$PORTOES" | sed 's/__HTTP__.*//')
