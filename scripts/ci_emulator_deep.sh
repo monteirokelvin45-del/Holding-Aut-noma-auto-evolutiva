@@ -483,8 +483,22 @@ a=d.get('agents') or d.get('items') or []
 print(len(a))
 " 2>/dev/null || echo "")
   registar "  agentes na API: ${N_AG:-?}"
-  if echo "$ECRA" | grep -q "AGENTES DE IA ([0-9]\+)"; then
-    passou "a app mostra a contagem de agentes"
+  # O título é «AGENTES DE IA (7)». O dump escapa os parênteses como
+  # `&#40;`/`&#41;` — procurar o carácter literal nunca encontra nada, e a
+  # falha lê-se como «a app não conta os agentes». Medido no run
+  # 46662004880: o ecrã tinha «AGENTES|7|A REVER|0», não o título.
+  if echo "$ECRA" | grep -qE "AGENTES DE IA (\(|&#40;)[0-9]+"; then
+    CONTAGEM=$(echo "$ECRA" | grep -oE "AGENTES DE IA (\(|&#40;)[0-9]+" | grep -oE "[0-9]+$" | head -1)
+    if [ -n "$N_AG" ] && [ -n "$CONTAGEM" ] && [ "$CONTAGEM" = "$N_AG" ]; then
+      passou "a app mostra $CONTAGEM agentes, igual à API"
+    elif [ -n "$CONTAGEM" ]; then
+      # Contagens diferentes não são necessariamente um bug: o APK pode
+      # mostrar os que têm motor associado e a API listar todos. O que não
+      # se aceita é dizer «passou» sem comparar.
+      falhou "a app diz $CONTAGEM agentes e a API diz $N_AG"
+    else
+      passou "a app mostra contagem de agentes (não consegui comparar com a API)"
+    fi
   else
     falhou "a app não mostra a contagem de agentes"
   fi
