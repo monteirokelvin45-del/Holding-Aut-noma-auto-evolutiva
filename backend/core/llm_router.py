@@ -31,6 +31,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Deque, Dict, Iterable, List, Optional, Tuple
 
+from . import llm_cassettes
 from ..config.settings import settings
 from . import grounding
 from .clock import today_utc_str, utcnow_iso
@@ -1231,6 +1232,38 @@ class LLMRouter:
         """
         prompt, system = request.build_prompt()
         system = grounding.ancorar(system)
+
+        # Cassettes: se houver resposta gravada, devolvê-la sem tocar em
+        # provider nenhum. É o que permite testar o caminho real da IA no CI,
+        # onde não há GGUF nem chaves — a prática que o crewAI tem com as 242
+        # cassettes dele. Em `reproduzir`, uma cassette em falta levanta erro
+        # em vez de cair no stub: cair no stub em silêncio é precisamente a
+        # mentira que estas gravações existem para evitar.
+        gravada = llm_cassettes.interceptar(
+            {
+                "prompt": prompt,
+                "system": system,
+                "temperature": getattr(request, "temperature", None),
+                "max_tokens": getattr(request, "max_tokens", None),
+                "json_mode": getattr(request, "json_mode", False),
+            }
+        )
+        if gravada is not None:
+            # `usage` vem como dict do JSON; TokenUsage não aceita dict cego.
+            uso = gravada.get("usage") or {}
+            return LLMResponse(
+                text=gravada.get("text", ""),
+                provider=gravada.get("provider", "cassette"),
+                model=gravada.get("model", "gravado"),
+                usage=TokenUsage(
+                    prompt_tokens=uso.get("prompt_tokens", 0),
+                    completion_tokens=uso.get("completion_tokens", 0),
+                    total_tokens=uso.get("total_tokens", 0),
+                ),
+                latency_ms=gravada.get("latency_ms", 0),
+                fallback_chain=gravada.get("fallback_chain") or ["cassette"],
+                error=gravada.get("error"),
+            )
         estimated = estimate_tokens(prompt) + max(32, request.max_tokens // 2)
         chain: List[str] = []
         errors: List[str] = []
