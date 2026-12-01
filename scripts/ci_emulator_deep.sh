@@ -208,6 +208,11 @@ registar "--- 1. o APK instalado tem a timeline?"
 # Verificação por fora do ecrã: se o botão «Timeline» não existir no dump, a
 # app instalada não é a que foi compilada neste run.
 if tocar_aba "Ao Vivo"; then
+  # `esperar_texto` faz o seu próprio `dump_ui deep` em cada tentativa, por
+  # isso não se reutiliza um dump antigo. No run 46648403034 a conclusão
+  # ««Timeline» ausente» saiu de um ecrã que não era o da aba «Ao Vivo» —
+  # o mesmo dump continha «Terminal» e «Cofre de Poupança» ao mesmo tempo,
+  # o que só acontece se a app estiver a meio de uma transição.
   if esperar_texto "Timeline" 8; then
     passou "sub-aba «Timeline» presente na aba «Ao Vivo»"
   else
