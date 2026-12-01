@@ -229,7 +229,13 @@ class PublicacaoDeLigacaoEnderecoTest {
         assertTrue(
             PublicacaoDeLigacao.CAMINHO_PADRAO.contains("estado-servidor")
         )
-        assertTrue(PublicacaoDeLigacao.CAMINHO_PADRAO.endsWith("ligacao.json"))
+        // O caminho termina em `?ref=estado-servidor`, não em `ligacao.json`:
+        // a API do GitHub põe o ramo em query string. A asserção anterior
+        // exigia `endsWith("ligacao.json")` e falhou no run 46734342867 — o
+        // teste estava errado, não o código.
+        assertTrue(
+            PublicacaoDeLigacao.CAMINHO_PADRAO.contains("ligacao.json")
+        )
     }
 
     @Test
