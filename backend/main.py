@@ -38,6 +38,13 @@ from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
 from .config.settings import settings
+from .finance.mpesa_c2b import (
+    LivroDeEntradas,
+    Recusado,
+    assinatura_valida,
+    conciliar_com_loja,
+    validar_payload,
+)
 from .core.approvals import approval_gate
 from .core.clock import utcnow_iso
 from .core.crew_bridge import agent_registry, cobertura_de_tools, crew_bridge
@@ -785,6 +792,184 @@ def reserve_payout(payload: PayoutReserveRequest) -> Dict[str, Any]:
         "approval_id": approval_id,
         "quote": quote,
         "next_step": "Aprovar no APK com biometria e chamar POST /treasury/payouts.",
+    }
+
+
+# ==========================================================================
+# Entradas de dinheiro por M-Pesa (C2B) — o lado que faltava
+# ==========================================================================
+# O `payout_bridge` só sabia ENVIAR dinheiro (B2C). Uma venda da loja era um
+# comprador a declarar um código de transacção, que alguém confirmava à mão no
+# extracto. Este webhook fecha o ciclo: a operadora confirma a entrada e o
+# pagamento fica registado com o valor e o número reais.
+#
+# Porque não o leitor de SMS no APK: o APK é assinado com a chave de debug
+# (docs/chave_de_debug.md), que é pública — qualquer pessoa pode assinar um
+# APK que se declara nosso. Um app forjável a libertar produtos a partir de um
+# SMS que ele próprio pode forjar é uma máquina de dar produtos de graça. A
+# assinatura vem da operadora, por HMAC, e não do telefone.
+#
+# Ver backend/finance/mpesa_c2b.py para o porquê de cada validação.
+
+def _livro_de_entradas() -> "LivroDeEntradas":
+    return LivroDeEntradas(settings.vault_path / "mpesa_entradas.json")
+
+
+@app.post("/webhooks/mpesa", tags=["pagamentos"])
+async def webhook_mpesa(request: Request) -> JSONResponse:
+    """Recebe a confirmação de pagamento C2B da Vodacom.
+
+    Autenticação: corpo + HMAC-SHA256 em `X-Mpesa-Signature`, com o segredo
+    `MPESA_C2B_SECRET`. Sem segredo configurado, **recusa tudo** (503): um
+    webhook aberto é uma forma de encher a Mesa de Aprovações com vendas que
+    não existiram, e de convencer alguém a aprovar uma delas.
+
+    Idempotente por `TransactionReference`: a Vodacom repete o webhook quando
+    a resposta não chega em tempo, e sem isto o comprador aparecia três vezes
+    na Mesa com a mesma compra.
+    """
+    segredo = settings.mpesa_c2b_secret
+    if not segredo:
+        log.warning("webhook M-Pesa chamado sem MPESA_C2B_SECRET configurado; a recusar")
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Confirmação de pagamentos desligada: MPESA_C2B_SECRET não está "
+                "configurado. Definir o segredo para aceitar entradas."
+            ),
+        )
+
+    corpo = await request.body()
+    assinatura = request.headers.get("X-Mpesa-Signature", "")
+    if not assinatura_valida(corpo, segredo, assinatura):
+        log.warning("webhook M-Pesa com assinatura inválida de %s", request.client)
+        raise HTTPException(status_code=401, detail="Assinatura do webhook inválida.")
+
+    try:
+        dados = json.loads(corpo or b"{}")
+    except json.JSONDecodeError:
+        raise HTTPException(status_code=400, detail="Corpo não é JSON.") from None
+    if not isinstance(dados, dict):
+        raise HTTPException(status_code=400, detail="Corpo não é um objecto JSON.")
+
+    try:
+        pagamento = validar_payload(dados)
+    except Recusado as recusa:
+        # 400 e não 500: o payload está mal, não somos nós. A Vodacom repete
+        # em erro de servidor, e repetir um payload inválido não o torna bom.
+        raise HTTPException(status_code=recusa.status, detail=recusa.motivo) from None
+
+    livro = _livro_de_entradas()
+    anterior = livro.procurar(pagamento.codigo_transacao)
+
+    # Tentar ligar o pagamento a um produto da loja. Devolver None é aceitável:
+    # fica no livro e aparece na Mesa para o dono decidir. O dinheiro não
+    # desaparece por não sabermos o que era.
+    produto = None
+    try:
+        from .squads.storefront_publisher import storefront
+
+        produtos = storefront._ler_produtos()
+        produto = conciliar_com_loja(pagamento, produtos)
+    except Exception as exc:  # noqa: BLE001 - a loja pode não existir ainda
+        log.info("não consegui ler a loja para conciliar: %s", exc)
+        produtos = []
+
+    if produto is not None:
+        pagamento.produto_id = str(produto.get("id", ""))
+
+    if anterior is not None:
+        # Já conhecido: não se cria segunda aprovação. Mas continua a ser 200 —
+        # um erro faria a Vodacom repetir para sempre.
+        return JSONResponse(
+            status_code=200,
+            content={
+                "ok": True,
+                "idempotente": True,
+                "codigo_transacao": pagamento.codigo_transacao,
+                "approval_id": anterior.get("approval_id", ""),
+            },
+        )
+
+    titulo = (
+        f"Entrada M-Pesa {pagamento.valor:.2f} {pagamento.moeda} — "
+        f"{produto['titulo'][:50] if produto else 'sem produto identificado'}"
+    )
+    motivo = (
+        f"Pagamento confirmado pela operadora: {pagamento.valor:.2f} "
+        f"{pagamento.moeda} de {pagamento.msisdn} "
+        f"(referência {pagamento.codigo_transacao}). "
+    )
+    if produto is not None:
+        motivo += f"Corresponde ao produto «{produto.get('titulo', '')}»."
+    else:
+        motivo += (
+            "Não foi possível identificar o produto pela referência escrita pelo "
+            "comprador. Confirmar com ele antes de entregar."
+        )
+
+    pagamento.approval_id = approval_gate.request(
+        title=titulo[:120],
+        kind="sale",
+        amount_usd=round(pagamento.valor / settings.usd_mzn_rate, 2)
+        if pagamento.moeda == "MZN"
+        else pagamento.valor,
+        reason=motivo,
+        requested_by="mpesa_c2b",
+        metadata={
+            "codigo_transacao": pagamento.codigo_transacao,
+            "msisdn": pagamento.msisdn,
+            "valor": pagamento.valor,
+            "moeda": pagamento.moeda,
+            "produto_id": pagamento.produto_id,
+            "origem": "c2b",
+        },
+    )
+    livro.registar(pagamento)
+    event_bus.publish(
+        "mpesa_confirmed",
+        agent="finance",
+        message=f"Entrada confirmada: {pagamento.valor:.2f} {pagamento.moeda} "
+                f"({pagamento.codigo_transacao})",
+        payload=pagamento.to_dict(),
+    )
+    log.warning(
+        "entrada M-Pesa %s de %.2f %s registada; aprovação %s",
+        pagamento.codigo_transacao, pagamento.valor, pagamento.moeda,
+        pagamento.approval_id,
+    )
+    return JSONResponse(
+        status_code=200,
+        content={
+            "ok": True,
+            "idempotente": False,
+            "codigo_transacao": pagamento.codigo_transacao,
+            "produto_id": pagamento.produto_id,
+            "approval_id": pagamento.approval_id,
+        },
+    )
+
+
+@app.get("/pagamentos/entradas", tags=["pagamentos"], dependencies=[Depends(require_token)])
+def entradas_mpesa() -> Dict[str, Any]:
+    """O que já entrou, do lado de confirmação automática.
+
+    `configurado=false` é informação, não erro: diz que o webhook está
+    desligado e que os pagamentos continuam a entrar pelo caminho manual
+    (o comprador declara o código e o dono confirma no extracto).
+    """
+    livro = _livro_de_entradas()
+    pagamentos = livro._ler()
+    return {
+        "configurado": bool(settings.mpesa_c2b_secret),
+        "total_mzn": livro.total("MZN"),
+        "total_pagamentos": len(pagamentos),
+        "pagamentos": pagamentos[-50:],
+        "nota": (
+            "Sem MPESA_C2B_SECRET configurado, o endpoint /webhooks/mpesa "
+            "recusa tudo (503). Este total reflecte apenas confirmações "
+            "automáticas; vendas declaradas à mão vivem em storefront_orders.json."
+        ),
     }
 
 

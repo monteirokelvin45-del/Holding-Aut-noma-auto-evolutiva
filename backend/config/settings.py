@@ -329,6 +329,16 @@ class Settings:
 
     # ------------------------------------------------------------------ financeiro
     tax_reserve_rate: float = 0.05
+    # Segredo que autentica o webhook de ENTRADA (C2B). É nosso, não da
+    # Vodacom: define-se aqui e configura-se do lado dela ao registar o URL.
+    # Vazio = o endpoint de confirmação de pagamentos RECUSA tudo (503). Um
+    # webhook aberto que cria aprovações de venda é uma forma de encher a Mesa
+    # de Aprovações com vendas que não existiram.
+    mpesa_c2b_secret: str = ""
+    # Reposto: a primeira versão desta alteração substituiu a linha em vez de
+    # a juntar, e o `_build_settings()` passou a receber um `mpesa_base_url=`
+    # que não existia no dataclass («unexpected keyword argument»). O
+    # compilador não apanha isto — só o import.
     mpesa_base_url: str = "https://api.sandbox.vm.co.mz"
     mpesa_api_key: str = ""
     mpesa_public_key: str = ""
@@ -622,6 +632,7 @@ def _build_settings() -> Settings:
             "GITHUB_PAGES_BASE_URL", "https://automaton-holding.github.io"
         ),
         tax_reserve_rate=env_float("TAX_RESERVE_RATE", 0.05, minimum=0.0),
+        mpesa_c2b_secret=env_str("MPESA_C2B_SECRET"),
         mpesa_base_url=env_str("MPESA_BASE_URL", "https://api.sandbox.vm.co.mz"),
         mpesa_api_key=env_str("MPESA_API_KEY"),
         mpesa_public_key=env_str("MPESA_PUBLIC_KEY"),
