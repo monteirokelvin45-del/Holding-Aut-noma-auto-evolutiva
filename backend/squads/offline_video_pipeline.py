@@ -346,6 +346,28 @@ class OfflineVideoPipeline:
         if not audio.is_file():
             notas.append("concatenação do áudio falhou")
 
+        # ---------------------------------------------------------- leito
+        # Um leito gerado por nós (ver `leito_sonoro.py`) por baixo da voz, a
+        # -28 dB. Não é decoração: a nossa narração é espeak-ng, que soa
+        # robótico sozinho, e um fundo contínuo tira o «vazio de telefone».
+        #
+        # Só entra se a narração existir — música sem voz num vídeo com
+        # legendas é estranho — e só se a geração correr bem: um vídeo sem
+        # leito é aceitável, um vídeo que falha por causa do leito não é.
+        leito = None
+        if audio.is_file():
+            try:
+                from .leito_sonoro import garantir_leito  # import tardio
+
+                # +0,5 s de cauda: o amix com `duration=first` corta pelo
+                # último fim de fala, e o leito tem de chegar lá.
+                leito = garantir_leito(out_dir, falas[-1].fim_s + 0.5)
+            except Exception as exc:  # noqa: BLE001 - áudio é opcional
+                notas.append(f"leito sonoro não gerado: {exc}")
+                leito = None
+        if leito is not None:
+            notas.append(f"leito sonoro: {leito.duracao_s:.1f}s (gerado)")
+
         video = out_dir / "submarino.mp4"
         comando = [
             binario, "-y", "-hide_banner", "-loglevel", "error",
@@ -353,11 +375,23 @@ class OfflineVideoPipeline:
         ]
         if audio.is_file():
             comando += ["-i", str(audio)]
+        if leito is not None and audio.is_file():
+            comando += ["-i", str(leito.caminho)]
         comando += [
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
             "-pix_fmt", "yuv420p", "-r", str(taxa),
         ]
-        if audio.is_file():
+        if audio.is_file() and leito is not None:
+            # amix com pesos: a voz a 1.0, o leito a 0.35. `duration=first`
+            # manda a mistura durar o tempo da narração — sem isto o leito
+            # (mais comprido) esticava o vídeo.
+            comando += [
+                "-filter_complex",
+                "[1:a][2:a]amix=inputs=2:duration=first:weights=1 0.35[a]",
+                "-map", "0:v", "-map", "[a]",
+                "-c:a", "aac", "-b:a", "128k", "-shortest",
+            ]
+        elif audio.is_file():
             comando += ["-c:a", "aac", "-b:a", "128k", "-shortest"]
         comando += [str(video)]
 
