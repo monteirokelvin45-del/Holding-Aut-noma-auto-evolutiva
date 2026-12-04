@@ -1,0 +1,38 @@
+# --- Automaton Cloud: artefatos gerados que NUNCA entram no Git ---
+storage/
+out/
+state/
+ledger.json
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+dist/
+build/
+
+# --- IDE / SO ---
+.idea/
+.vscode/
+.DS_Store
+*.swp
+
+# --- Android ---
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.apk
+*.aab
+
+# --- Segredos ---
+*.pem
+*.key
+.hmac_key
+.env
+.env.*
