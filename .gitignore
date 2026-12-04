@@ -99,3 +99,4 @@ models/*.gguf
 # Pacote de entrega: artefactos descarregados, não código.
 # Regenerável com: bash scripts/descarregar_entrega.sh
 entrega/
+*.whl
