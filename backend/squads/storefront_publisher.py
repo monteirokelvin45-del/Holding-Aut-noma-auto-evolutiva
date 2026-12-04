@@ -62,7 +62,27 @@ def _agora() -> str:
 
 
 def _slug(texto: str) -> str:
-    limpo = re.sub(r"[^a-z0-9]+", "-", texto.lower().strip())
+    """Slug para o URL da página do produto.
+
+    O `re.sub` sobre o texto acentuado comia as letras em vez de as converter:
+    «Guia Prático de Freelancing em Moçambique» saía como
+    `guia-pr-tico-de-freelancing-em-mo-ambique` — dois buracos no meio de uma
+    palavra, num URL que é público, indexável e que o comprador vê. A
+    normalização NFD separa o acento da letra e o filtro de marcas combinantes
+    deixa a letra base intacta.
+
+    `ç` e `ñ` não se decompõem em NFD (são letras, não letra+acento), por isso
+    têm um mapa explícito.
+    """
+    import unicodedata
+
+    mapa = str.maketrans({"ç": "c", "ñ": "n", "ø": "o", "ß": "ss", "æ": "ae"})
+    base = texto.lower().strip().translate(mapa)
+    sem_acentos = "".join(
+        c for c in unicodedata.normalize("NFD", base)
+        if unicodedata.category(c) != "Mn"
+    )
+    limpo = re.sub(r"[^a-z0-9]+", "-", sem_acentos)
     return limpo.strip("-")[:60] or "produto"
 
 

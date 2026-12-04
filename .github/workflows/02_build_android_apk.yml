@@ -86,6 +86,11 @@ on:
         type: boolean
         required: false
         default: false
+      seo_site:
+        description: "Regenerar sitemap/robots/canónicos do docs/ e commitar (pSEO)"
+        type: boolean
+        required: false
+        default: false
       servir_publico:
         description: "Servir o backend num URL público (para o APK no telemóvel, sem computador)"
         type: boolean
@@ -1729,6 +1734,105 @@ jobs:
   # Disparo manual. Sem cron: um backend exposto 24/7 sem vigilância é uma
   # superfície de ataque, e um runner não é um servidor.
   # ===========================================================================
+  # ===========================================================================
+  # SEO do site do GitHub Pages
+  # ===========================================================================
+  # O `docs/` deste repositório é servido pelo Pages, mas não tinha
+  # `sitemap.xml`, `robots.txt` nem canónicos — um site que o Google não
+  # encontra. Este job gera os três a partir do HTML que já está em `docs/`
+  # (a loja e os artigos), e commita o resultado.
+  #
+  # Porque commitar em vez de só gerar: o Pages serve o que está no ramo, não o
+  # que um job escreveu num artefacto. Sem commit, o sitemap não existe em lado
+  # nenhum.
+  #
+  # O que este job NÃO resolve, e não pode: o Pages estar DESLIGADO. Medido com
+  # `gh api repos/.../pages` em 2026-11-27 → `404 Not Found`, e a tentativa de
+  # o ligar por API devolveu `403 Resource not accessible by integration`
+  # (o token do agente não tem `pages: write`). É a única coisa da alavanca #3
+  # que fica do lado do dono: Settings → Pages → Source: Deploy from a branch →
+  # `main` / `/docs`. Sem isso os ficheiros existem e o site não responde.
+  seo_site:
+    name: SEO do site (Pages)
+    if: >-
+      ${{
+        github.event_name == 'workflow_dispatch' && inputs.seo_site
+      }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Gerar sitemap, robots e canónicos
+        env:
+          # O endereço real do Pages deste repositório. Não se deriva do
+          # `github.repository` porque o Pages de um repositório de projecto
+          # vive em /<owner>.github.io/<repo>/ e a regra exacta depende de o
+          # repositório se chamar <owner>.github.io ou não.
+          GITHUB_PAGES_BASE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+        run: |
+          set -uo pipefail
+          python3 scripts/gerar_seo_site.py
+          echo "--- sitemap ---"
+          head -12 docs/sitemap.xml
+          echo "--- robots ---"
+          cat docs/robots.txt
+
+      - name: Verificar o resultado
+        run: |
+          set -uo pipefail
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET, pathlib, sys
+          erros = []
+          try:
+              raiz = ET.parse("docs/sitemap.xml").getroot()
+          except Exception as exc:
+              print(f"::error::sitemap.xml não é XML válido: {exc}")
+              sys.exit(1)
+          locs = [e.text for e in raiz.iter() if e.tag.endswith("loc")]
+          if not locs:
+              erros.append("sitemap sem nenhum <loc>")
+          if any(not u.startswith("https://") for u in locs):
+              erros.append("há URLs sem https")
+          if any("/store/entregas/" in u for u in locs):
+              erros.append("páginas de entrega no sitemap (têm códigos de transacção)")
+          robots = pathlib.Path("docs/robots.txt").read_text(encoding="utf-8")
+          if "Sitemap:" not in robots:
+              erros.append("robots.txt sem linha Sitemap")
+          if not pathlib.Path("docs/.nojekyll").is_file():
+              erros.append(".nojekyll ausente (o Jekyll come pastas com _)")
+          for e in erros:
+              print(f"::error::{e}")
+          print(f"{len(locs)} URLs no sitemap")
+          sys.exit(1 if erros else 0)
+          PY
+
+      - name: Commitar no ramo
+        run: |
+          set -uo pipefail
+          git config user.email "ci@automaton"
+          git config user.name "ci"
+          git add docs/sitemap.xml docs/robots.txt docs/.nojekyll \
+                  docs/seo_relatorio.json docs/store/*.html
+          if git diff --cached --quiet; then
+            echo "sem alterações no SEO"
+            exit 0
+          fi
+          git commit -q -m "chore(seo): sitemap, robots e canónicos do site
+
+          Gerado por scripts/gerar_seo_site.py no run $GITHUB_RUN_ID.
+          $(git diff --cached --numstat | wc -l) ficheiros."
+          git push
+
   servir_publico:
     name: Servir backend público
     # Corre por cron (o backend fica no ar sem ninguém pedir) e por dispatch

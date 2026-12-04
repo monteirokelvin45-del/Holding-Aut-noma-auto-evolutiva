@@ -1,0 +1,69 @@
+{
+  "base": "https://monteirokelvin45-del.github.io/Holding-Aut-noma-auto-evolutiva",
+  "paginas": [
+    {
+      "url": "https://monteirokelvin45-del.github.io/Holding-Aut-noma-auto-evolutiva/store/guia-de-freelancing-para-jovens-de-maputo-loja-automatica-sq_8f772dbd460e.html",
+      "titulo": "Guia de freelancing para jovens de Maputo — loja automatica",
+      "descricao": "",
+      "prioridade": 0.6,
+      "canonical": true,
+      "ficheiro": "guia-de-freelancing-para-jovens-de-maputo-loja-automatica-sq_8f772dbd460e.html"
+    },
+    {
+      "url": "https://monteirokelvin45-del.github.io/Holding-Aut-noma-auto-evolutiva/store/guia-de-freelancing-para-jovens-em-maputo-edicao-loja-automa-sq_36197484aa16.html",
+      "titulo": "Guia de freelancing para jovens em Maputo — edicao loja automatica",
+      "descricao": "",
+      "prioridade": 0.6,
+      "canonical": true,
+      "ficheiro": "guia-de-freelancing-para-jovens-em-maputo-edicao-loja-automa-sq_36197484aa16.html"
+    },
+    {
+      "url": "https://monteirokelvin45-del.github.io/Holding-Aut-noma-auto-evolutiva/store/guia-pr-tico-de-freelancing-em-mo-ambique-ebook-freelancing-mz.html",
+      "titulo": "Guia prático de freelancing em Moçambique",
+      "descricao": "",
+      "prioridade": 0.6,
+      "canonical": true,
+      "ficheiro": "guia-pr-tico-de-freelancing-em-mo-ambique-ebook-freelancing-mz.html"
+    },
+    {
+      "url": "https://monteirokelvin45-del.github.io/Holding-Aut-noma-auto-evolutiva/store/guia-pr-tico-de-freelancing-para-jovens-de-maputo-sq_59453be2138a.html",
+      "titulo": "Guia prático de freelancing para jovens de Maputo",
+      "descricao": "",
+      "prioridade": 0.6,
+      "canonical": true,
+      "ficheiro": "guia-pr-tico-de-freelancing-para-jovens-de-maputo-sq_59453be2138a.html"
+    },
+    {
+      "url": "https://monteirokelvin45-del.github.io/Holding-Aut-noma-auto-evolutiva/store/guia-pratico-de-freelancing-para-jovens-de-maputo-sq_294683cf15e2.html",
+      "titulo": "Guia Pratico de Freelancing para jovens de Maputo",
+      "descricao": "",
+      "prioridade": 0.6,
+      "canonical": true,
+      "ficheiro": "guia-pratico-de-freelancing-para-jovens-de-maputo-sq_294683cf15e2.html"
+    },
+    {
+      "url": "https://monteirokelvin45-del.github.io/Holding-Aut-noma-auto-evolutiva/store/index.html",
+      "titulo": "Loja — Automaton Holding",
+      "descricao": "",
+      "prioridade": 1.0,
+      "canonical": true,
+      "ficheiro": "index.html"
+    },
+    {
+      "url": "https://monteirokelvin45-del.github.io/Holding-Aut-noma-auto-evolutiva/store/media/guia-freelancing-ebook.html",
+      "titulo": "Guia Pratico de Freelancing para jovens de Maputo",
+      "descricao": "",
+      "prioridade": 0.6,
+      "canonical": true,
+      "ficheiro": "guia-freelancing-ebook.html"
+    }
+  ],
+  "total_paginas": 7,
+  "escritos": [
+    "sitemap.xml",
+    "robots.txt",
+    ".nojekyll"
+  ],
+  "corrigidos": 7,
+  "avisos": []
+}
