@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  O que o Android mostra entre «adicionar widget» e o primeiro desenho do
+  Glance (milissegundos, mas visível: o launcher anima).
+
+  É um fundo escuro sem texto. Se pusesse «US$ 0.00» a preto, o utilizador
+  veria um saldo de zero durante um instante — e num widget de dinheiro um
+  número errado, mesmo breve, é pior que um ecrã vazio.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#0E1116" />

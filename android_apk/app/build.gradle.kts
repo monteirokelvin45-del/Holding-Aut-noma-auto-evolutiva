@@ -148,6 +148,20 @@ dependencies {
     // (BIOMETRIC_STRONG/WEAK, setAllowedAuthenticators).
     implementation("androidx.biometric:biometric:1.1.0")
 
+    // ------------------------------------------------------------ widget --
+    // Jetpack Glance: o widget da Holding.
+    //
+    // 1.1.1 e não 1.2.x: a 1.2 exige compileSdk 36 e o projecto está em 35.
+    // Glance corre sobre appwidget-remoteviews, que traz o appwidget e o
+    // compose-runtime como dependências — só se declaram o glance-appwidget
+    // (o wrapper) e o material3 para os temas.
+    implementation("androidx.glance:glance-appwidget:1.1.1")
+    implementation("androidx.glance:glance-material3:1.1.1")
+    // WorkManager: o `updatePeriodMillis` do AppWidgetProvider tem mínimo de
+    // 30 min e o sistema trata-o como «quando lhe apetecer». O widget do saldo
+    // usa um trabalho periódico de 15 min com rede garantida.
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
+
     // Rede: OkHttp (REST + WebSocket) e kotlinx.serialization
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")

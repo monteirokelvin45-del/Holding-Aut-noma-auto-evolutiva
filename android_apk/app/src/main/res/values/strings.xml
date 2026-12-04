@@ -10,4 +10,6 @@
     <string name="biometric_title">Confirmar operação</string>
     <string name="biometric_subtitle">Aprovação do Presidente necessária</string>
     <string name="biometric_cancel">Cancelar</string>
+    <string name="widget_descricao">Saldo, aprovações e kill switch da Holding. Congelar/retomar sem abrir a app.</string>
+    <string name="widget_nome">Holding — saldo e kill switch</string>
 </resources>

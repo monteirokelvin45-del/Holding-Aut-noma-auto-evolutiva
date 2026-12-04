@@ -46,5 +46,37 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!--
+          Widget da Holding (Jetpack Glance).
+
+          android:label é o nome que aparece no selector de widgets do
+          launcher, e android:exported="true" é obrigatório: quem manda o
+          broadcast é o launcher, que é outra app.
+
+          O receiver não tem android:permission — o Glance já filtra pelos
+          broadcasts próprios do AppWidget. O callback do kill switch fica
+          protegido por outro caminho: o pedido HTTP leva o
+          X-Automaton-Token, que só existe neste telefone.
+        -->
+        <receiver
+            android:name=".widgeta.ReceiverDoWidget"
+            android:exported="true"
+            android:label="@string/widget_nome">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_da_holding" />
+        </receiver>
+
+        <!--
+          O WorkManager inicializa-se sozinho (androidx.startup no manifesto do
+          próprio artefacto) e traz o constraint de rede e o
+          RECEIVE_BOOT_COMPLETED. Não se declara nada aqui de propósito: uma
+          <provider> a mais com a mesma authority rebentava o merge do
+          manifesto no build.
+        -->
     </application>
 </manifest>

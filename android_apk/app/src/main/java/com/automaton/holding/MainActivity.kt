@@ -94,10 +94,44 @@ class MainActivity : FragmentActivity() {
 
     private lateinit var biometrics: BiometricAuthManager
 
+    companion object {
+        /**
+         * Extra com a aba onde a app deve abrir.
+         *
+         * Existe por causa do widget: o botão «Levantar» não pode criar um
+         * saque (um saque exige biometria e aprovação), por isso abre a app no
+         * Tesouro. Sem isto, o utilize carregava em «Levantar» e caía em «Ao
+         * Vivo», tendo de procurar o sítio à mão.
+         */
+        const val EXTRA_TAB = "com.automaton.holding.EXTRA_TAB"
+
+        /** Valor de [EXTRA_TAB] para abrir no Tesouro. */
+        const val TAB_TESOURO = "TESOURO"
+
+        /** Traduz o Intent na aba onde a app deve abrir. */
+        fun abaDoIntent(intent: android.content.Intent?): HoldingTab =
+            when (intent?.getStringExtra(EXTRA_TAB)) {
+                TAB_TESOURO -> HoldingTab.TREASURY
+                else -> HoldingTab.LIVE_OPS
+            }
+    }
+
+    /**
+     * Aba pedida pelo exterior (widget).
+     *
+     * É estado do Activity e não do composable porque a Activity tem
+     * `launchMode="singleTop"`: se já estiver aberta, o Android entrega o novo
+     * Intent a `onNewIntent` e **não** recria o ecrã. Um `remember` no
+     * composable ficava com o valor antigo e o botão «Levantar» do widget não
+     * fazia nada a quem já tinha a app aberta.
+     */
+    private val abaPedida = mutableStateOf(HoldingTab.LIVE_OPS)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         biometrics = BiometricAuthManager(this)
+        abaPedida.value = abaDoIntent(intent)
 
         setContent {
             AutomatonHoldingTheme {
@@ -115,9 +149,17 @@ class MainActivity : FragmentActivity() {
                     timelineVm = timelineVm,
                     biometrics = biometrics,
                     activity = this,
+                    abaPedida = abaPedida,
                 )
             }
         }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        // `setIntent` é necessário: o resto da app lê `activity.intent`.
+        setIntent(intent)
+        abaPedida.value = abaDoIntent(intent)
     }
 }
 
@@ -128,6 +170,7 @@ fun HoldingApp(
     timelineVm: TimelineViewModel,
     biometrics: BiometricAuthManager,
     activity: FragmentActivity,
+    abaPedida: androidx.compose.runtime.MutableState<HoldingTab>,
 ) {
     // A timeline liga-se quando o ecrã aparece e desliga quando sai: uma
     // ligação WS esquecida em segundo plano gasta bateria sem ninguém ver.
@@ -185,7 +228,10 @@ fun HoldingApp(
         }
     }
 
-    var tab by remember { mutableStateOf(HoldingTab.LIVE_OPS) }
+    var tab by remember { mutableStateOf(abaPedida.value) }
+    // O widget pode pedir uma aba com a app já aberta (singleTop): segue-se o
+    // pedido em vez de ignorar.
+    LaunchedEffect(abaPedida.value) { tab = abaPedida.value }
     var showKillDialog by remember { mutableStateOf(false) }
     var killReason by remember { mutableStateOf("") }
 
