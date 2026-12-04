@@ -27,6 +27,19 @@ on:
   # Nota honesta: o GitHub atrasa crons em repositórios com pouca actividade,
   # e desactiva crons após 60 dias sem commits. Se o backend desaparecer, é
   # este o primeiro sítio a olhar.
+  # Invocável por outro workflow ou pelo backend (ver job renderizar_videos).
+  workflow_call:
+    inputs:
+      pedido_json:
+        description: "Pedido de renderização em JSON (vazio = lote de demonstração)"
+        type: string
+        required: false
+        default: ""
+      limite:
+        description: "Renderizar só os primeiros N vídeos (vazio = todos)"
+        type: string
+        required: false
+        default: ""
   schedule:
     - cron: "0 */5 * * *"
   push:
@@ -53,6 +66,21 @@ on:
         type: boolean
         required: false
         default: false
+      renderizar_videos:
+        description: "Renderizar vídeos em lote no runner (4 vCPU) em vez de no sandbox"
+        type: boolean
+        required: false
+        default: false
+      pedido_json:
+        description: "Pedido de renderização em JSON (para uso manual)"
+        type: string
+        required: false
+        default: ""
+      limite:
+        description: "Renderizar só os primeiros N vídeos"
+        type: string
+        required: false
+        default: ""
       sonda_ia:
         description: "Medir quais modelos de IA gratuitos respondem de verdade (com prova)"
         type: boolean
@@ -1406,6 +1434,165 @@ jobs:
           if [ -f saida_emulador/RELATORIO.md ]; then
             cat saida_emulador/RELATORIO.md >> "$GITHUB_STEP_SUMMARY"
           fi
+
+  # ===========================================================================
+  # Worker de renderização de vídeo — o «supercomputador» que já tínhamos.
+  #
+  # ## Porque `workflow_call` e não `workflow_dispatch`
+  #
+  # O backend precisa de INVOCAR isto. O `workflow_dispatch` só é disparável
+  # por fora via a API REST (`POST /dispatches`), que exige um token com
+  # permissão de Actions — e o token que o backend tem é o do utilizador, não
+  # um de serviço. O `workflow_call` é invocável por outro workflow com
+  # `uses:`, sem token nenhum.
+  #
+  # E há o `repository_dispatch`, que também aceita webhook — mas o webhook
+  # precisa de um segredo configurado no repositório, e o objetivo é zero
+  # configuração.
+  #
+  # ## Porque o repositório é público, e o que isso muda
+  #
+  # Medido: `private=false`. Em repositório público os minutos de Actions são
+  # ILIMITADOS — o tecto de 2 000 minutos é só para repositórios privados.
+  # Isto é a alavanca toda: 4 vCPU e o dobro da RAM de um runner normal, sem
+  # conta a crescer.
+  #
+  # ## O que este job NÃO faz
+  #
+  # Não instala `backend/requirements.txt` inteiro. Esse ficheiro traz
+  # `ollama`, `kokoro-onnx` (92 MB de pesos), `imageio-ffmpeg` e `Pillow` —
+  # num runner de 4 vCPU isso são minutos de instalação por nada. O pipeline
+  # de vídeo importa tudo o que é pesado de forma tardia (verificado:
+  # `kokoro_tts` importa dentro da função), portanto corre com o mínimo e cai
+  # para o espeak-ng quando não há Kokoro.
+  # ===========================================================================
+  renderizar_videos:
+    name: Renderizar vídeos (lote)
+    if: >-
+      ${{
+        github.event_name == 'workflow_call'
+        || (github.event_name == 'workflow_dispatch' && inputs.renderizar_videos)
+      }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar o mínimo para vídeo
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          # ffmpeg: o renderizador procura o binário no PATH. Sem ele não há
+          # MP4, só frames em disco.
+          # espeak-ng: voz de último recurso, offline. É o único motor com voz
+          # portuguesa que não precisa de pesos nem de rede.
+          sudo apt-get install -y -qq ffmpeg espeak-ng
+          python -m venv /tmp/venv
+          /tmp/venv/bin/pip install --quiet --upgrade pip
+          /tmp/venv/bin/pip install --quiet Pillow numpy PyYAML
+          /tmp/venv/bin/python -c "import PIL, yaml; print('deps ok')"
+          /tmp/venv/bin/python -c "import shutil; print('ffmpeg:', shutil.which('ffmpeg'))"
+
+      - name: Escrever o pedido
+        env:
+          PEDIDO: ${{ inputs.pedido_json }}
+        run: |
+          set -euo pipefail
+          mkdir -p trabalho
+          if [ -n "${PEDIDO:-}" ]; then
+            printf '%s' "$PEDIDO" > trabalho/pedido.json
+          elif [ -f pedido_videos.json ]; then
+            cp pedido_videos.json trabalho/pedido.json
+          else
+            # Sem pedido, um lote de demonstração. Um job que não faz nada e
+            # devolve «success» não prova que o caminho funciona.
+            cat > trabalho/pedido.json <<'JSON'
+          {
+            "lote": "demonstracao",
+            "idioma": "pt",
+            "videos": [
+              {
+                "id": "demo-01",
+                "titulo": "M-Pesa para lojas de Maputo",
+                "frases": [
+                  "Aceitar M-Pesa na sua loja poupa três horas por semana.",
+                  "O cliente paga pelo telefone, sem trocos e sem fila.",
+                  "Comece hoje: basta o número da loja."
+                ]
+              }
+            ]
+          }
+          JSON
+          fi
+          echo "pedido: $(wc -c < trabalho/pedido.json) bytes"
+          head -c 200 trabalho/pedido.json; echo
+
+      - name: Renderizar
+        run: |
+          set -uo pipefail
+          cd "$GITHUB_WORKSPACE"
+          # `--limite` por variável de ambiente: os inputs do workflow_call são
+          # strings, e um valor inválido não pode rebentar o passo.
+          LIMITE=$(printf '%s' "${{ inputs.limite }}" | tr -cd '0-9')
+          /tmp/venv/bin/python scripts/renderizar_lote.py trabalho/pedido.json \
+            --saida output ${LIMITE:+--limite "$LIMITE"} 2>&1 | tee render.log || true
+          echo "--- ficheiros produzidos ---"
+          find output -name '*.mp4' -exec ls -lh {} \; 2>/dev/null || true
+          cat output/relatorio.json 2>/dev/null | head -40 || true
+
+      - name: Publicar os vídeos
+        # `if: always()` de propósito: um lote parcialmente falhado tem de
+        # publicar o que saiu. Perder 17 vídeos por causa de 3 é pior do que
+        # não ter os 3.
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: videos-${{ github.run_id }}
+          path: output/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Publicar no ramo videos-artifact
+        if: always()
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -uo pipefail
+          # O artefacto do Actions vive em *.blob.core.windows.net, que algumas
+          # redes não alcançam (medido neste projeto). Um ramo é servido por
+          # github.com. Mesma decisão do APK, pela mesma razão.
+          cd output 2>/dev/null || exit 0
+          git init -q -b videos-artifact
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git -c user.email=ci@automaton -c user.name=ci commit -q -m "videos $GITHUB_RUN_ID" || true
+          for tentativa in 1 2 3; do
+            if git push -f "https://x-access-token:${TOKEN}@github.com/${REPO}.git" videos-artifact 2>&1 | tail -3; then
+              break
+            fi
+            sleep $((tentativa * 5))
+          done
+
+      - name: Resumo
+        if: always()
+        run: |
+          {
+            echo "## Renderização de vídeo"
+            echo
+            cat output/relatorio.json 2>/dev/null | head -60 || echo "sem relatório"
+            echo
+            echo "### Log"
+            echo '```'
+            tail -40 render.log 2>/dev/null || echo "sem log"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
   # ===========================================================================
   # Sonda de modelos de IA gratuitos — com prova, não com um 200.
