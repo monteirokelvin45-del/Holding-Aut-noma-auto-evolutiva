@@ -138,12 +138,53 @@ def run_llm_batch(payload: Dict[str, Any], out_dir: Path) -> Dict[str, Any]:
     return result
 
 
+def run_uptime_check(payload: Dict[str, Any], out_dir: Path) -> Dict[str, Any]:
+    """Rodada de uptime estilo upptime: probes, incidentes e relatório git-native.
+
+    Os alvos vêm do payload (lista de {id, kind, address}); o histórico é gravado
+    em out/ para ser commitado em state/health/ pelo workflow agendado.
+    """
+    from backend.cloud.health_monitor import HealthMonitor, MonitorTarget
+
+    raw_targets = payload.get("targets") or [
+        {"id": "github-api", "kind": "http", "address": "https://api.github.com/rate_limit"},
+        {"id": "github-main", "kind": "http", "address": "https://github.com"},
+    ]
+    targets = [
+        MonitorTarget(
+            id=str(item["id"]),
+            kind=str(item.get("kind", "http")),
+            address=str(item["address"]),
+            timeout=float(item.get("timeout", 8.0)),
+            expected_status=int(item.get("expected_status", 200)),
+        )
+        for item in raw_targets
+    ]
+    monitor = HealthMonitor(
+        history_path=out_dir / "health_history.json",
+        targets=targets,
+        failure_threshold=int(payload.get("failure_threshold", 2)),
+    )
+    results = monitor.check_all()
+    report = {
+        "pipeline": "uptime_check",
+        "status_page": monitor.status_page(),
+        "results": [result.to_dict() for result in results],
+    }
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "uptime_report.json").write_text(
+        json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True), encoding="utf-8"
+    )
+    return report
+
+
 HANDLERS: Dict[str, Callable[[Dict[str, Any], Path], Dict[str, Any]]] = {
     "video_render": run_video_render,
     "seo_deploy": run_seo_deploy,
     "ledger_backup": run_ledger_backup,
     "market_scrape": run_market_scrape,
     "llm_batch": run_llm_batch,
+    "uptime_check": run_uptime_check,
 }
 
 

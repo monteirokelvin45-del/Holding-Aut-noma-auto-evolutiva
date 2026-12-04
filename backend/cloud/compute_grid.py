@@ -455,6 +455,7 @@ class CloudComputeGrid:
         local_queue: Optional[LocalSafeQueue] = None,
         ram_threshold_percent: float = DEFAULT_RAM_THRESHOLD_PERCENT,
         n_threads: int = DEFAULT_N_THREADS,
+        cost_guard: Optional[Any] = None,
     ) -> None:
         self.monitor = monitor or ResourceMonitor()
         self.dispatcher = dispatcher or GitHubActionsDispatcher(
@@ -465,6 +466,7 @@ class CloudComputeGrid:
         self.governance = governance or GovernanceState()
         self.local_queue = local_queue or LocalSafeQueue(n_threads=n_threads)
         self.ram_threshold_percent = ram_threshold_percent
+        self.cost_guard = cost_guard
         self._jobs: Dict[str, CloudJob] = {}
         self._jobs_lock = threading.Lock()
 
@@ -516,6 +518,16 @@ class CloudComputeGrid:
             self.local_queue.enqueue(job)
             return job
 
+        if self.cost_guard is not None:
+            decision = self.cost_guard.check_dispatch(resolved_type.value, heavy=heavy)
+            if not decision.allowed:
+                job.error = (
+                    f"Cost Guard bloqueou o despacho para preservar US$ 0.00/mês: "
+                    f"{decision.reason}"
+                )
+                self.local_queue.enqueue(job)
+                return job
+
         try:
             artifact = self.dispatcher.dispatch(job)
         except CloudDispatchError as exc:
@@ -523,6 +535,8 @@ class CloudComputeGrid:
             self.local_queue.enqueue(job)
             return job
 
+        if self.cost_guard is not None:
+            self.cost_guard.note_dispatched(resolved_type.value)
         job.assigned_node = "github-actions-grid-16gb"
         job.artifact_url = artifact
         job.transition(JobStatus.DISPATCHED_TO_CLOUD, note="runner ubuntu-latest 16 GB")

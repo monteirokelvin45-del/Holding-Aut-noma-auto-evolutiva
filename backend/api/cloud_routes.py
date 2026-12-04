@@ -155,3 +155,116 @@ def list_jobs(request: Request) -> Dict[str, Any]:
     """Lista os jobs (MissionTimelineView do APK Android)."""
     runtime = _runtime(request)
     return runtime.grid.mission_timeline()
+
+
+# ----------------------------------------------------------------------
+# Monitor de saúde estilo upptime/Uptime Kuma
+# ----------------------------------------------------------------------
+@cloud_router.get("/monitor")
+def monitor_status(request: Request) -> Dict[str, Any]:
+    """Status page: uptime %, latência e incidentes por alvo."""
+    runtime = _runtime(request)
+    return runtime.health.status_page()
+
+
+@cloud_router.post("/monitor/check")
+def monitor_check(request: Request) -> Dict[str, Any]:
+    """Executa uma rodada de probes nos alvos monitorados."""
+    runtime = _runtime(request)
+    results = runtime.health.check_all()
+    return {
+        "checked": len(results),
+        "results": [result.to_dict() for result in results],
+        "summary": runtime.health.status_page()["summary"],
+    }
+
+
+# ----------------------------------------------------------------------
+# Cost Guard: guardião do US$ 0.00/mês
+# ----------------------------------------------------------------------
+@cloud_router.get("/costs")
+def cost_status(request: Request) -> Dict[str, Any]:
+    """Orçamentos dos tiers gratuitos e custo projetado (sempre US$ 0.00)."""
+    runtime = _runtime(request)
+    return runtime.costs.status()
+
+
+# ----------------------------------------------------------------------
+# Notificações (estilo ntfy)
+# ----------------------------------------------------------------------
+@cloud_router.get("/notifications")
+def notifications(request: Request) -> Dict[str, Any]:
+    """Histórico de notificações e spool offline pendente."""
+    runtime = _runtime(request)
+    return {
+        "history": runtime.notifier.history(),
+        "pending_spool": runtime.notifier.pending_spool(),
+    }
+
+
+# ----------------------------------------------------------------------
+# Workflows DAG (estilo n8n/Coolify pipelines)
+# ----------------------------------------------------------------------
+class WorkflowRunRequest(BaseModel):
+    """Corpo de POST /api/v1/cloud/workflows/run."""
+
+    workflow: Optional[str] = None
+    definition: Optional[Dict[str, Any]] = None
+
+
+@cloud_router.post("/workflows/run")
+def run_workflow(body: WorkflowRunRequest, request: Request) -> Dict[str, Any]:
+    """Executa um workflow embutido (revenue_pipeline) ou uma definição custom."""
+    runtime = _runtime(request)
+    from backend.cloud.workflow_engine import (
+        REVENUE_PIPELINE_NAME,
+        WorkflowDefinition,
+        WorkflowError,
+        revenue_pipeline,
+    )
+
+    try:
+        if body.definition is not None:
+            definition = WorkflowDefinition.from_dict(body.definition)
+        elif body.workflow == REVENUE_PIPELINE_NAME:
+            definition = revenue_pipeline()
+        else:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    "Informe workflow='revenue_pipeline' ou uma definição "
+                    "completa em 'definition'."
+                ),
+            )
+        run = runtime.workflows.run(definition)
+    except WorkflowError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"accepted": True, "run": run}
+
+
+@cloud_router.get("/workflows")
+def list_workflows(request: Request) -> Dict[str, Any]:
+    """Histórico de execuções de workflows para a MissionTimeline."""
+    runtime = _runtime(request)
+    return {"runs": runtime.workflows.runs()}
+
+
+# ----------------------------------------------------------------------
+# Proxy reverso auto-HTTPS (estilo Caddy/Traefik)
+# ----------------------------------------------------------------------
+@cloud_router.get("/proxy-config")
+def proxy_config(request: Request) -> Dict[str, Any]:
+    """Gera Caddyfile + Traefik config a partir do endpoint do túnel ativo."""
+    runtime = _runtime(request)
+    from backend.cloud.proxy_config import ProxyConfigError, ProxyConfigManager
+
+    endpoint = runtime.tunnel.get_endpoint()
+    url = endpoint.url if endpoint else "http://127.0.0.1:8000"
+    manager = ProxyConfigManager(
+        output_dir=runtime.root_dir / "storage" / "proxy",
+        upstream="127.0.0.1:8000",
+    )
+    try:
+        return manager.generate_all(url)
+    except ProxyConfigError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc

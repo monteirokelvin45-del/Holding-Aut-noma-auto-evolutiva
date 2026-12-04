@@ -1,0 +1,77 @@
+# Uptime Monitor - estilo upptime (17k stars): monitor de uptime 100% via
+# GitHub Actions cron. Custa US$ 0.00/mês (minutos de repositório público).
+# Roda probes HTTP/TCP, registra latências e atualiza o histórico git-native
+# em state/health/ - o mesmo truque do upptime que torna o monitor gratuito.
+name: Automaton Uptime Monitor
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"  # a cada 30 minutos (2.000 min/mês grátis cobrem de folga)
+  workflow_dispatch:
+    inputs:
+      payload_json:
+        description: "Alvos de monitoramento em JSON (opcional)."
+        required: false
+        type: string
+        default: '{"failure_threshold": 2}'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: automaton-uptime
+  cancel-in-progress: false
+
+jobs:
+  uptime-check:
+    name: Uptime check (estilo upptime)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PAYLOAD_JSON: "${{ inputs.payload_json || '{\"failure_threshold\": 2}' }}"
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Rodar probes de uptime
+        run: |
+          python -m backend.cloud.worker_entry \
+            --job-id "uptime-$(date -u +%Y%m%d%H%M%S)" \
+            --job-type uptime_check \
+            --payload-json "$PAYLOAD_JSON" \
+            --out-dir out
+
+      - name: Atualizar histórico git-native (state/health)
+        if: always()
+        run: |
+          set -euo pipefail
+          git config user.name "automaton-uptime-bot"
+          git config user.email "uptime@ai-automaton-corp"
+          mkdir -p state/health
+          if [ -f out/health_history.json ]; then
+            cp out/health_history.json state/health/history.json
+          fi
+          if [ -f out/uptime_report.json ]; then
+            cp out/uptime_report.json state/health/last_report.json
+          fi
+          git add state/health
+          if git diff --cached --quiet; then
+            echo "Sem mudanças de uptime para commitar."
+          else
+            git commit -m "automaton-state: uptime check $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+
+      - name: Upload do relatório de uptime
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: automaton-uptime-report
+          path: out/
+          if-no-files-found: warn
+          retention-days: 30

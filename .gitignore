@@ -1,7 +1,6 @@
 # --- Automaton Cloud: artefatos gerados que NUNCA entram no Git ---
 storage/
 out/
-state/
 ledger.json
 
 # --- Python ---
