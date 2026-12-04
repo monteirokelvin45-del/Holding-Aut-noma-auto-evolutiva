@@ -43,125 +43,133 @@ data class LinhasDoWidget(
     /** Falso quando não há dados: os botões ficam desactivados. */
     val temDados: Boolean,
     val congelado: Boolean,
-) {
-    companion object {
+)
 
-        /** Sem estado nenhum: nunca ligou ao backend. */
-        fun vazio(): LinhasDoWidget = LinhasDoWidget(
-            rotuloSaldo = "Sem ligação",
-            saldo = "—",
-            patrimonio = "—",
-            fase = "—",
-            aprovacoes = "—",
-            selo = "SEM DADOS",
-            seloPerigo = false,
-            rodape = "nunca ligou ao servidor",
-            temDados = false,
-            congelado = false,
-        )
+/**
+ * As regras de apresentação. Object e não `companion object` dentro do modelo:
+ * a primeira versão declarava as funções num `companion` de [LinhasDoWidget] e
+ * chamava-lhes `ResumoDoWidget` — nome que não existia em lado nenhum. O
+ * compilador apanhou-o («Unresolved reference 'ResumoDoWidget'»), o que é a
+ * prova de que vale a pena compilar antes de escrever a documentação a dizer
+ * que funciona.
+ */
+object ResumoDoWidget {
 
-        /**
-         * Traduz o `/system/status` em linhas.
-         *
-         * @param estado o que o backend devolveu (`null` = falhou a chamada)
-         * @param agoraMs relógio do telefone, injectado para o teste poder fixar
-         * @param ultimoSucessoMs quando é que uma chamada correu bem pela última vez
-         */
-        fun de(
-            estado: SystemStatusResponse?,
-            agoraMs: Long,
-            ultimoSucessoMs: Long?,
-        ): LinhasDoWidget {
-            if (estado == null) {
-                val base = vazio()
-                return base.copy(
-                    rodape = quando(ultimoSucessoMs, agoraMs)?.let { "sem ligação — últimos dados $it" }
-                        ?: "nunca ligou ao servidor",
-                )
-            }
+    /** Sem estado nenhum: nunca ligou ao backend. */
+    fun vazio(): LinhasDoWidget = LinhasDoWidget(
+        rotuloSaldo = "Sem ligação",
+        saldo = "—",
+        patrimonio = "—",
+        fase = "—",
+        aprovacoes = "—",
+        selo = "SEM DADOS",
+        seloPerigo = false,
+        rodape = "nunca ligou ao servidor",
+        temDados = false,
+        congelado = false,
+    )
 
-            val t = estado.treasury
-            val saldo = t.balancesUsd.owner
-            val kill = estado.killSwitch
-
-            return LinhasDoWidget(
-                rotuloSaldo = if (kill.engaged) "Congelado" else "Disponível",
-                saldo = usd(saldo),
-                patrimonio = usd(t.totalAssetsUsd),
-                fase = "Fase ${t.phase}" + if (t.phaseName.isNotBlank()) " · ${t.phaseName}" else "",
-                aprovacoes = aprovacoes(estado),
-                selo = if (kill.engaged) "CONGELADO" else "LIVRE",
-                seloPerigo = kill.engaged,
-                rodape = quando(ultimoSucessoMs, agoraMs)?.let { "ligado há $it" } ?: "ligado agora",
-                temDados = true,
-                congelado = kill.engaged,
+    /**
+     * Traduz o `/system/status` em linhas.
+     *
+     * @param estado o que o backend devolveu (`null` = falhou a chamada)
+     * @param agoraMs relógio do telefone, injectado para o teste poder fixar
+     * @param ultimoSucessoMs quando é que uma chamada correu bem pela última vez
+     */
+    fun de(
+        estado: SystemStatusResponse?,
+        agoraMs: Long,
+        ultimoSucessoMs: Long?,
+    ): LinhasDoWidget {
+        if (estado == null) {
+            val base = vazio()
+            return base.copy(
+                rodape = quando(ultimoSucessoMs, agoraMs)?.let { "sem ligação — últimos dados $it" }
+                    ?: "nunca ligou ao servidor",
             )
         }
 
-        /**
-         * Dinheiro em USD com 2 casas — excepto que o widget não mente sobre
-         * valores pequenos: 0.004 USD aparece como «<0.01», não como «0.00»,
-         * porque «0.00» sugere um cofre vazio.
-         */
-        fun usd(valor: Double): String {
-            if (valor.isNaN() || valor.isInfinite()) return "—"
-            if (valor != 0.0 && abs(valor) < 0.005) {
-                return if (valor > 0) "<US$ 0.01" else ">−US$ 0.01"
-            }
-            return "US$ " + String.format(Locale.US, "%,.2f", valor)
-        }
+        val t = estado.treasury
+        val saldo = t.balancesUsd.owner
+        val kill = estado.killSwitch
 
-        private fun aprovacoes(estado: SystemStatusResponse): String {
-            val a = estado.approvals
-            if (a.pending <= 0) return "nada à espera"
-            val critico = if (a.critical > 0) " (${a.critical} críticas)" else ""
-            val dinheiro = if (a.pendingUsd > 0) " · ${usd(a.pendingUsd)}" else ""
-            return "${a.pending} à espera$critico$dinheiro"
-        }
+        return LinhasDoWidget(
+            rotuloSaldo = if (kill.engaged) "Congelado" else "Disponível",
+            saldo = usd(saldo),
+            patrimonio = usd(t.totalAssetsUsd),
+            fase = "Fase ${t.phase}" + if (t.phaseName.isNotBlank()) " · ${t.phaseName}" else "",
+            aprovacoes = aprovacoes(estado),
+            selo = if (kill.engaged) "CONGELADO" else "LIVRE",
+            seloPerigo = kill.engaged,
+            rodape = quando(ultimoSucessoMs, agoraMs)?.let { "ligado há $it" } ?: "ligado agora",
+            temDados = true,
+            congelado = kill.engaged,
+        )
+    }
 
-        /**
-         * Diferença entre dois instantes, em texto curto.
-         *
-         * Devolve `null` quando não há instante de referência — quem chama
-         * decide a frase, porque «ligado há null» não é português.
-         */
-        fun quando(desdeMs: Long?, agoraMs: Long): String? {
-            if (desdeMs == null) return null
-            val seg = ((agoraMs - desdeMs) / 1000).coerceAtLeast(0)
-            return when {
-                seg < 60 -> "$seg s"
-                seg < 3600 -> "${seg / 60} min"
-                seg < 86_400 -> "${seg / 3600} h"
-                else -> "${seg / 86_400} d"
-            }
+    /**
+     * Dinheiro em USD com 2 casas — excepto que o widget não mente sobre
+     * valores pequenos: 0.004 USD aparece como «<0.01», não como «0.00»,
+     * porque «0.00» sugere um cofre vazio.
+     */
+    fun usd(valor: Double): String {
+        if (valor.isNaN() || valor.isInfinite()) return "—"
+        if (valor != 0.0 && abs(valor) < 0.005) {
+            return if (valor > 0) "<US$ 0.01" else ">−US$ 0.01"
         }
+        return "US$ " + String.format(Locale.US, "%,.2f", valor)
+    }
 
-        /**
-         * A hora a que os dados foram obtidos, no fuso do telefone.
-         *
-         * Existe para o rodapé poder dizer *quando* ficou velho. Não se usa
-         * `java.time` porque o `minSdk` é 26 — aí já existe, mas o resto do
-         * ficheiro é testado em JVM e o `SimpleDateFormat` é o que o
-         * `TimelineModels` já usa; misturar os dois seria pior.
-         */
-        fun hora(ms: Long, fuso: TimeZone = TimeZone.getDefault()): String =
-            SimpleDateFormat("HH:mm", Locale.getDefault()).apply {
-                timeZone = fuso
-            }.format(Date(ms))
+    private fun aprovacoes(estado: SystemStatusResponse): String {
+        val a = estado.approvals
+        if (a.pending <= 0) return "nada à espera"
+        val critico = if (a.critical > 0) " (${a.critical} críticas)" else ""
+        val dinheiro = if (a.pendingUsd > 0) " · ${usd(a.pendingUsd)}" else ""
+        return "${a.pending} à espera$critico$dinheiro"
+    }
 
-        /**
-         * Quanto do caminho para a fase seguinte já está feito [0..1].
-         *
-         * Serve para a barra fina debaixo do saldo. `null` quando o limiar é
-         * zero ou inválido: uma barra a 100% por divisão por zero seria uma
-         * mentira visual.
-         */
-        fun progresso(ativosUsd: Double, limiarUsd: Double): Float? {
-            if (limiarUsd <= 0.0) return null
-            if (ativosUsd <= 0.0) return 0f
-            val fracao = ativosUsd / limiarUsd
-            // Arredonda a 2 casas para o teste não depender de float exótico.
-            return ((fracao * 100).roundToInt() / 100.0).toFloat().coerceIn(0f, 1f)
+    /**
+     * Diferença entre dois instantes, em texto curto.
+     *
+     * Devolve `null` quando não há instante de referência — quem chama
+     * decide a frase, porque «ligado há null» não é português.
+     */
+    fun quando(desdeMs: Long?, agoraMs: Long): String? {
+        if (desdeMs == null) return null
+        val seg = ((agoraMs - desdeMs) / 1000).coerceAtLeast(0)
+        return when {
+            seg < 60 -> "$seg s"
+            seg < 3600 -> "${seg / 60} min"
+            seg < 86_400 -> "${seg / 3600} h"
+            else -> "${seg / 86_400} d"
         }
+    }
+
+    /**
+     * A hora a que os dados foram obtidos, no fuso do telefone.
+     *
+     * Existe para o rodapé poder dizer *quando* ficou velho. Não se usa
+     * `java.time` porque o `minSdk` é 26 — aí já existe, mas o resto do
+     * ficheiro é testado em JVM e o `SimpleDateFormat` é o que o
+     * `TimelineModels` já usa; misturar os dois seria pior.
+     */
+    fun hora(ms: Long, fuso: TimeZone = TimeZone.getDefault()): String =
+        SimpleDateFormat("HH:mm", Locale.getDefault()).apply {
+            timeZone = fuso
+        }.format(Date(ms))
+
+    /**
+     * Quanto do caminho para a fase seguinte já está feito [0..1].
+     *
+     * Serve para a barra fina debaixo do saldo. `null` quando o limiar é
+     * zero ou inválido: uma barra a 100% por divisão por zero seria uma
+     * mentira visual.
+     */
+    fun progresso(ativosUsd: Double, limiarUsd: Double): Float? {
+        if (limiarUsd <= 0.0) return null
+        if (ativosUsd <= 0.0) return 0f
+        val fracao = ativosUsd / limiarUsd
+        // Arredonda a 2 casas para o teste não depender de float exótico.
+        return ((fracao * 100).roundToInt() / 100.0).toFloat().coerceIn(0f, 1f)
     }
 }

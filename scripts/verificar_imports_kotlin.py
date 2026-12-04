@@ -19,6 +19,17 @@ import» quando o import lá estava, só que da outra casa. Uma ferramenta que d
 um falso positivo obriga a ignorá-la, e uma ferramenta ignorada não protege
 nada.
 
+Segunda verificação, acrescentada depois do run 47416299415: **nomes do próprio
+projecto que não existem**. O widget chamava `ResumoDoWidget.de(...)` e
+`ResumoDoWidget` nunca foi declarado (as funções estavam num `companion` de
+`LinhasDoWidget`) — 6 erros de compilação por um nome inventado. Aqui
+recolhem-se todas as declarações de topo do projecto e procura-se por
+`Identificador.ponto` em que o identificador comece por maiúscula, não seja
+conhecido, não seja importado e não venha de uma biblioteca de terceiros.
+É conservador de propósito: só acusa quando o primeiro segmento tem cara de
+nome do nosso código (prefixo `Resumo`, `Widget`, `Linhas`, ...) ou está na
+lista de nomes que este projecto já usou — um falso positivo aqui pára o CI.
+
 Uso:
     python3 scripts/verificar_imports_kotlin.py android_apk/app/src/main/java
 """
@@ -82,6 +93,58 @@ def verificar(caminho: Path) -> list[str]:
     return problemas
 
 
+# Prefixos de nomes que são deste projecto. Um `Xxx.algo()` com um destes
+# prefixos e sem declaração é quase de certeza um nome inventado.
+PREFIXOS_DO_PROJECTO = (
+    "Resumo", "Linhas", "Widget", "Accao", "Cliente", "Estado", "Trabalho",
+    "Holding", "Timeline", "Endpoint", "Api", "Biometric", "Publicacao",
+)
+
+# Bibliotecas cujo `X.y` não se declara neste repositório.
+IGNORAR_SEGMENTO = {
+    "BuildConfig", "R", "Log", "Icons", "Color", "Json", "Result", "Intent",
+    "Context", "MainActivity", "Compose", "Lifecycle", "Dispatchers",
+    "System", "TimeZone", "Locale", "SimpleDateFormat", "Date", "Math",
+    "GlanceMutator", "Unit",
+}
+
+
+def declaracoes(raiz: Path) -> set[str]:
+    """Nomes de topo declarados no projecto (classes, objects, funções, vals)."""
+    nomes: set[str] = set()
+    padrao = re.compile(
+        # \s* à frente: as declarações aninhadas (ex.: `sealed interface
+        # EstadoSaude` dentro de um object) continuam a ser declarações, e a
+        # primeira versão só via a coluna 0 — deu um falso positivo em
+        # EndpointDiscovery.kt.
+        r"^\s*(?:@\w+(?:\([^)]*\))?\s*)*"
+        r"(?:public |internal |private |abstract |open |sealed |data |enum |annotation )*"
+        r"(?:class|object|interface|fun|val|var)\s+(?:<[^>]+>\s*)?([A-Za-z_][\w]*)",
+        re.MULTILINE,
+    )
+    for ficha in raiz.rglob("*.kt"):
+        nomes.update(padrao.findall(ficha.read_text(encoding="utf-8", errors="ignore")))
+    return nomes
+
+
+def verificar_nomes(caminho: Path, conhecidos: set[str]) -> list[str]:
+    texto = caminho.read_text(encoding="utf-8", errors="ignore")
+    imports = " ".join(l for l in texto.splitlines() if l.startswith("import "))
+    problemas: list[str] = []
+    for nome in sorted(set(re.findall(r"(?<![\w.])([A-Z][\w]*)\.[a-zA-Z_]", texto))):
+        if nome in conhecidos or nome in IGNORAR_SEGMENTO:
+            continue
+        if nome in imports or f" import {nome}" in imports:
+            continue
+        if not nome.startswith(PREFIXOS_DO_PROJECTO):
+            continue
+        problemas.append(
+            f"{caminho}: «{nome}» é usado como se existisse, mas não é declarado "
+            f"nem importado em lado nenhum do projecto"
+        )
+    return problemas
+
+
 def main() -> int:
     raiz = Path(sys.argv[1] if len(sys.argv) > 1 else "android_apk/app/src/main/java")
     if not raiz.exists():
@@ -89,11 +152,13 @@ def main() -> int:
         return 2
     problemas: list[str] = []
     ficheiros = 0
+    conhecidos = declaracoes(raiz)
     for ficha in raiz.rglob("*.kt"):
         if any(p in str(ficha).lower() for p in IGNORAR_ARQUIVOS):
             continue
         ficheiros += 1
         problemas.extend(verificar(ficha))
+        problemas.extend(verificar_nomes(ficha, conhecidos))
     for p in problemas:
         print(p)
     print(f"\n{ficheiros} ficheiros verificados, {len(problemas)} problemas")

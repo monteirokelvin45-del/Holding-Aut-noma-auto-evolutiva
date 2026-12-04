@@ -1,7 +1,7 @@
 package com.automaton.holding.widgeta
 
 import android.content.Context
-import android.content.Intent
+import android.content.ComponentName
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
@@ -11,12 +11,15 @@ import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
 import androidx.glance.LocalContext
-import androidx.glance.action.ActionCallback
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
-import androidx.glance.action.actionRunCallback
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
+// NOTA: `ActionCallback` e `actionRunCallback` NÃO estão em androidx.glance.action
+// (o `clickable` está). Vivem no artefacto glance-appwidget. A primeira versão
+// importou-os do sítio errado e o compilador devolveu «Unresolved reference».
+import androidx.glance.appwidget.action.ActionCallback
+import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
@@ -39,10 +42,8 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import androidx.work.WorkManager
 import com.automaton.holding.MainActivity
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * O widget: saldo, aprovações e kill switch — sem abrir a app.
@@ -95,12 +96,7 @@ class WidgetDaHolding : GlanceAppWidget() {
                 .background(Color(0xFF0E1116))
                 .cornerRadius(20.dp)
                 .padding(14.dp)
-                .clickable(
-                    actionStartActivity(
-                        Intent(contexto, MainActivity::class.java)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    )
-                ),
+                .clickable(actionStartActivity<MainActivity>()),
         ) {
             Text(
                 text = "AUTOMATON HOLDING",
@@ -179,9 +175,10 @@ class WidgetDaHolding : GlanceAppWidget() {
                     .padding(8.dp)
                     .clickable(
                         actionStartActivity(
-                            Intent(contexto, MainActivity::class.java)
-                                .putExtra(MainActivity.EXTRA_TAB, MainActivity.TAB_TESOURO)
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            ComponentName(contexto, MainActivity::class.java),
+                            actionParametersOf(
+                                ActionParameters.Key<String>(MainActivity.EXTRA_TAB) to MainActivity.TAB_TESOURO,
+                            ),
                         )
                     ),
             )
@@ -259,17 +256,21 @@ private fun espaco(valor: Int): Dp = valor.dp
  * Acciona ou liberta o kill switch a partir do widget.
  *
  * É uma classe só (e não duas) porque o `actionRunCallback` do Glance exige um
- * tipo com construtor vazio — um lambda não serve. O parâmetro `congelar`
- * distingue os dois botões.
+ * tipo resolvido em tempo de execução. O parâmetro `congelar` distingue os
+ * dois botões.
  */
 class AccaoCongelar : ActionCallback {
     override suspend fun onAction(
         context: Context,
         glanceId: GlanceId,
         parameters: ActionParameters,
-    ): Job? {
+    ) {
+        // `onAction` já é `suspend` e o Glance espera que termine, por isso não
+        // é preciso lançar um Job próprio: devolver `Job?` (a assinatura que eu
+        // tinha inventado) não compila — «'onAction' overrides nothing».
         val congelar = parameters[WidgetDaHolding.PARAMETRO_CONGELAR] ?: true
-        return CoroutineScope(Dispatchers.IO).launch {
+        // O Glance chama isto na thread principal; a rede vai para IO.
+        withContext(Dispatchers.IO) {
             val cliente = ClienteDoWidget(context)
             val resultado = if (congelar) {
                 cliente.accionarKillSwitch("congelado a partir do widget")
