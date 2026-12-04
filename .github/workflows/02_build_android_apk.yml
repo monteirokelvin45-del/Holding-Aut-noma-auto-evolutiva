@@ -1494,8 +1494,31 @@ jobs:
           sudo apt-get install -y -qq ffmpeg espeak-ng
           python -m venv /tmp/venv
           /tmp/venv/bin/pip install --quiet --upgrade pip
-          /tmp/venv/bin/pip install --quiet Pillow numpy PyYAML
-          /tmp/venv/bin/python -c "import PIL, yaml; print('deps ok')"
+          # `espeakng-loader` e não só o binário `espeak-ng`: o
+          # `TTSRegistry._espeak_ng` carrega a BIBLIOTECA via
+          # `espeakng_loader.get_library_path()`. O primeiro run deste worker
+          # (47415054650) disse «success» com ZERO vídeos porque faltava isto —
+          # e o job passou porque o `|| true` engoliu a falha do render.
+          /tmp/venv/bin/pip install --quiet Pillow numpy PyYAML espeakng-loader soundfile
+          /tmp/venv/bin/python -c "import PIL, yaml, espeakng_loader, soundfile; print('deps ok')"
+          # Verificação de fumo: se o TTS não arrancar aqui, o render não
+          # arranca depois — e é melhor saber antes de o pedido correr.
+          # Heredoc indentado: o YAML exige a indentação do bloco, portanto
+          # chegam 10 espaços ao Python. Para código de topo isso é um
+          # `IndentationError`. Truque: `sed` tira os 10 antes de executar.
+          #
+          # A alternativa — corpo na coluna 0 — parte o YAML e já partiu este
+          # ficheiro uma vez (run 46747159022).
+          { sed 's/^          //' <<'PY'
+          import sys
+          sys.path.insert(0, ".")
+          from backend.squads.video_factory_squad import TTSRegistry
+          motores = TTSRegistry().available()
+          print("motores TTS:", motores)
+          if not any(motores.values()):
+              raise SystemExit("ERRO: nenhum motor TTS disponivel")
+          PY
+          } | /tmp/venv/bin/python
           /tmp/venv/bin/python -c "import shutil; print('ffmpeg:', shutil.which('ffmpeg'))"
 
       - name: Escrever o pedido
@@ -1539,11 +1562,21 @@ jobs:
           # `--limite` por variável de ambiente: os inputs do workflow_call são
           # strings, e um valor inválido não pode rebentar o passo.
           LIMITE=$(printf '%s' "${{ inputs.limite }}" | tr -cd '0-9')
+          set +e
           /tmp/venv/bin/python scripts/renderizar_lote.py trabalho/pedido.json \
-            --saida output ${LIMITE:+--limite "$LIMITE"} 2>&1 | tee render.log || true
+            --saida output ${LIMITE:+--limite "$LIMITE"} 2>&1 | tee render.log
+          CODIGO=${PIPESTATUS[0]}
+          set -e
           echo "--- ficheiros produzidos ---"
           find output -name '*.mp4' -exec ls -lh {} \; 2>/dev/null || true
           cat output/relatorio.json 2>/dev/null | head -40 || true
+          # Um job «success» com zero vídeos é a mentira que este projeto
+          # existe para não ter. O primeiro run deste worker fez exactamente
+          # isso: `|| true` engoliu a falha e o relatório dizia success.
+          if [ "$CODIGO" -ne 0 ]; then
+            echo "::error::Nenhum vídeo foi produzido (o renderizador devolveu $CODIGO). Ver o log acima."
+            exit 1
+          fi
 
       - name: Publicar os vídeos
         # `if: always()` de propósito: um lote parcialmente falhado tem de
