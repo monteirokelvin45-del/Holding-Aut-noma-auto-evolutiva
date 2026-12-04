@@ -950,6 +950,31 @@ async def webhook_mpesa(request: Request) -> JSONResponse:
     )
 
 
+@app.get("/afiliados", tags=["governança"], dependencies=[Depends(require_token)])
+def afiliados() -> Dict[str, Any]:
+    """Estado real dos programas de afiliados — e porque nenhum está integrado.
+
+    Devolve a comissão **efectiva** (depois das taxas), não a anunciada. É a
+    diferença entre «30%» e «~25%», e é a única que serve para decidir se vale
+    a pena.
+
+    Nenhum programa está pronto, e isso é o resultado honesto: integrar exige
+    candidatura e aprovação nominais de cada plataforma. O `falta` de cada um
+    diz exactamente o que está a travar.
+    """
+    from .squads.afiliados import GestorDeAfiliados
+
+    configurados = {
+        "gumroad": bool(settings.gumroad_access_token),
+        "lemonsqueezy": bool(settings.lemonsqueezy_api_key),
+        "amazon": bool(settings.amazon_associate_tag),
+        "hotmart": bool(settings.hotmart_affiliate_id),
+        "shopee": bool(settings.shopee_affiliate_id),
+    }
+    gestor = GestorDeAfiliados(settings.vault_path / "afiliados.json")
+    return gestor.relatorio(configurados)
+
+
 @app.get("/pagamentos/entradas", tags=["pagamentos"], dependencies=[Depends(require_token)])
 def entradas_mpesa() -> Dict[str, Any]:
     """O que já entrou, do lado de confirmação automática.
