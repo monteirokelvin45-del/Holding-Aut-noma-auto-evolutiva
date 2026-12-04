@@ -1,0 +1,11 @@
+1
+00:00:00,000 --> 00:00:03,066
+Aceitar M-Pesa na sua loja poupa três horas por semana.
+
+2
+00:00:03,066 --> 00:00:06,237
+O cliente paga pelo telefone, sem trocos e sem fila.
+
+3
+00:00:06,237 --> 00:00:08,313
+Comece hoje: basta o número da loja.

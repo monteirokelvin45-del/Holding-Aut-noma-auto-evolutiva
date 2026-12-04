@@ -1,0 +1,3 @@
+file '/home/runner/work/Holding-Aut-noma-auto-evolutiva/Holding-Aut-noma-auto-evolutiva/output/demo-01/fala_00.wav'
+file '/home/runner/work/Holding-Aut-noma-auto-evolutiva/Holding-Aut-noma-auto-evolutiva/output/demo-01/fala_01.wav'
+file '/home/runner/work/Holding-Aut-noma-auto-evolutiva/Holding-Aut-noma-auto-evolutiva/output/demo-01/fala_02.wav'

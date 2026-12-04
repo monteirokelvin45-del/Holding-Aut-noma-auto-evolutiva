@@ -1,0 +1,48 @@
+{
+  "lote": "demonstracao",
+  "idioma": "pt",
+  "pedidos": 1,
+  "ok": [
+    {
+      "id": "demo-01",
+      "titulo": "M-Pesa para lojas de Maputo",
+      "segundos": 29.2,
+      "ok": true,
+      "video": "output/demo-01/submarino.mp4",
+      "audio": "output/demo-01/narracao.wav",
+      "srt": "output/demo-01/legendas.srt",
+      "tts_engine": "espeak_ng",
+      "duracao_s": 8.31,
+      "frames": 249,
+      "fps": 30,
+      "resolucao": "1080x1920",
+      "ms_tts": 27,
+      "ms_render": 29197,
+      "notas": [
+        "leito sonoro: 8.8s (gerado)"
+      ],
+      "falas": [
+        {
+          "texto": "Aceitar M-Pesa na sua loja poupa três horas por semana.",
+          "inicio_s": 0.0,
+          "duracao_s": 3.07
+        },
+        {
+          "texto": "O cliente paga pelo telefone, sem trocos e sem fila.",
+          "inicio_s": 3.07,
+          "duracao_s": 3.17
+        },
+        {
+          "texto": "Comece hoje: basta o número da loja.",
+          "inicio_s": 6.24,
+          "duracao_s": 2.08
+        }
+      ]
+    }
+  ],
+  "falhas": [],
+  "iniciado": "2026-12-04T20:55:21Z",
+  "terminado": "2026-12-04T20:55:50Z",
+  "total_ok": 1,
+  "total_falhas": 0
+}
