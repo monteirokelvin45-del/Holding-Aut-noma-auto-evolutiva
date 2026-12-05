@@ -108,3 +108,15 @@ entrega/
 storage/
 state/
 estado-ia/*.tmp
+
+# --- Dados pessoais da holding -----------------------------------------
+# vault_data/ guarda estado REAL: o livro financeiro, as aprovações pendentes
+# e as métricas dos esquadrões. Medido: pending_approvals.json continha
+# «Ana Silva declara ter pago $12.00 com o código MP2406AB12CD».
+#
+# Havia já nove regras para vault_data/ (media/, cache/, artifacts/, logs/…)
+# mas todas parciais: os ficheiros com dados pessoais — ledger.json,
+# pending_approvals.json, squad_metrics.json, emergency_stop.json — não eram
+# cobertos por NENHUMA. Uma regra parcial dá a sensação de protecção e não
+# protege nada. O directório inteiro fica de fora.
+vault_data/

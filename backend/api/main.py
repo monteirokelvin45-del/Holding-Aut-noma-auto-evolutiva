@@ -19,7 +19,10 @@ from fastapi import FastAPI
 from backend.api.cloud_routes import cloud_router
 from backend.cloud.runtime import CloudRuntime
 
-__all__ = ["create_app", "app"]
+# ``app`` não entra em ``__all__``: é construída por ``__getattr__`` e um
+# ``from backend.api.main import *`` falharia com ImportError. Quem a quer,
+# pede-a pelo nome.
+__all__ = ["create_app"]
 
 
 def create_app(runtime: Optional[CloudRuntime] = None) -> FastAPI:

@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 import pytest
 from fastapi.testclient import TestClient
@@ -523,3 +523,30 @@ def test_canonical_json_is_deterministic() -> None:
     data = {"b": 2, "a": 1, "nested": {"y": [3, 2], "x": "ç"}}
     assert canonical_json_bytes(data) == canonical_json_bytes(json.loads(json.dumps(data)))
     assert canonical_json_bytes(data) == b'{"a":1,"b":2,"nested":{"x":"\xc3\xa7","y":[3,2]}}'
+
+
+def test_construir_o_cofre_nao_cria_chave_nem_escreve_no_disco(tmp_path: Path) -> None:
+    """A chave HMAC nasce na primeira assinatura, não no construtor.
+
+    Este defeito apareceu **duas vezes**: primeiro em ``backend.main``, que
+    construía o cofre com ``root_dir="."`` ao ser importado; depois no
+    ``worker_entry.run_ledger_backup``, que usa ``Path(payload.get("root_dir", "."))``.
+    Nas duas, o resultado era um ``storage/cloud_vault/.hmac_key`` na raiz do
+    repositório — uma chave de assinatura a nascer de uma construção de objecto.
+
+    A correcção certa não é evitar construir o cofre; é a chave ser preguiçosa.
+    """
+    from backend.cloud.storage_vault import CloudStorageVault
+
+    raiz = tmp_path / "cofre"
+    # O cofre real (local-CAS), mas com o ``root_dir`` dentro do tmp_path —
+    # nunca o directório de trabalho.
+    vault = CloudStorageVault.build_default(root_dir=raiz, ledger_path=raiz / "ledger.json")
+
+    chave = raiz / "storage" / "cloud_vault" / ".hmac_key"
+    assert not chave.exists(), "a chave foi criada só por construir o objecto"
+
+    # Só quando é preciso assinar é que a chave aparece.
+    vault.sign_snapshot({"total": 1.0})
+    assert chave.exists()
+    assert len(chave.read_bytes()) == 32

@@ -1516,9 +1516,12 @@ def _extract_json_object(text: str) -> Optional[Dict[str, Any]]:
         return None
     sem_think = re.sub(r"<think\b[^>]*>.*?</think\s*>", "", text, flags=re.S | re.I)
     if sem_think.strip():
+        # Há conteúdo depois do bloco de raciocínio: é esse que conta.
         text = sem_think
-    elif "<think" not in text.lower():
-        text = text
+    # Caso contrário fica o texto original (o modelo não fechou o <think>, ou
+    # não tinha nenhum). A versão anterior tinha aqui um ``text = text`` —
+    # atribuição a si próprio, que o ruff apanhou. Não fazia nada e confundia
+    # quem lia, sugerindo uma intenção que não existia.
     candidate = text.strip()
     if candidate.startswith("```"):
         candidate = re.sub(r"^```(?:json)?\s*", "", candidate)

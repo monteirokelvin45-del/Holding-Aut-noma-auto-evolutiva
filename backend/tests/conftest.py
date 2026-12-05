@@ -99,7 +99,6 @@ def auth_headers() -> dict[str, str]:
 # provider de verdade marca o teste explicitamente.
 @pytest.fixture(autouse=True)
 def _sem_rede_para_llm(monkeypatch):
-    import os
 
     from backend.core import llm_router as mod
 
@@ -113,16 +112,44 @@ def _sem_rede_para_llm(monkeypatch):
     # `settings` é uma dataclass frozen, por isso monkeypatch.setattr não serve
     # (FrozenInstanceError) — object.__setattr__ contorna, e o valor anterior é
     # reposto no teardown.
+    # Inclui os provedores SEM chave. Não estavam aqui, e o custo era enorme:
+    # cada tarefa do pipeline tentava llm7 e pollinations, pagava o timeout dos
+    # dois (~7 s) e só então caía no motor local. Num pipeline de 15 tarefas
+    # isso são 108 s — mais de metade da suíte inteira, num único teste.
+    #
+    # Um teste não deve tocar na rede (o resultado dependeria da rede de quem o
+    # corre), e aqui também não deve *esperar* por ela.
     campos = ("github_models_token", "groq_api_key", "gemini_api_key",
-              "openrouter_api_key")
+              "openrouter_api_key", "llm_sem_chave_ativo")
     anteriores = {c: getattr(mod.settings, c, "") for c in campos}
     for campo in campos:
-        object.__setattr__(mod.settings, campo, "")
+        # Os tokens são strings; llm_sem_chave_ativo é booleano.
+        object.__setattr__(mod.settings, campo, False if campo == "llm_sem_chave_ativo" else "")
     try:
         yield
     finally:
         for campo, valor in anteriores.items():
             object.__setattr__(mod.settings, campo, valor)
+
+
+@pytest.fixture()
+def provedores_sem_chave_ligados():
+    """Religa os provedores sem chave para testes que os exercitam.
+
+    Por omissão a fixture ``_sem_rede_para_llm`` desliga-os: sem isso, cada
+    tarefa do pipeline pagava o timeout dos dois (~7 s cada) e um único teste
+    demorava 108 s. Mas há testes que verificam precisamente esse caminho, com
+    a resposta HTTP injectada (``_http_post_json`` substituído) — esses não
+    tocam na rede e precisam da cadeia ligada.
+    """
+    from backend.core import llm_router as mod
+
+    anterior = getattr(mod.settings, "llm_sem_chave_ativo", False)
+    object.__setattr__(mod.settings, "llm_sem_chave_ativo", True)
+    try:
+        yield
+    finally:
+        object.__setattr__(mod.settings, "llm_sem_chave_ativo", anterior)
 
 
 # --------------------------------------------------------------------------- #

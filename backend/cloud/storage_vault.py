@@ -33,7 +33,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 __all__ = [
     "StorageBackend",
@@ -510,7 +510,20 @@ class CloudStorageVault:
         self.ledger_path = Path(ledger_path)
         self.root_dir = Path(root_dir)
         self.root_dir.mkdir(parents=True, exist_ok=True)
-        self._secret_key = secret_key or self._load_or_create_key()
+        # A chave é criada **preguiçosamente**, na primeira assinatura.
+        #
+        # Estava a ser criada aqui, no construtor, e o efeito era este: construir
+        # um cofre — mesmo para descobrir que o ledger não existe — escrevia um
+        # `.hmac_key` de 32 bytes no directório de trabalho. Com o valor por
+        # omissão `root_dir="."`, isso punha uma chave de assinatura na raiz do
+        # repositório. Já esteve prestes a ser commitada uma vez; voltou a
+        # aparecer através do `worker_entry`, cujo `run_ledger_backup` usa
+        # `Path(payload.get("root_dir", "."))`.
+        #
+        # Uma chave passa a existir quando é necessária, não quando alguém olha
+        # para o objecto.
+        self._secret_key_explicita = secret_key
+        self._secret_key: Optional[bytes] = secret_key
         self.last_sync: Optional[SyncReport] = None
         self.last_restore: Optional[RestoreReport] = None
 
@@ -519,6 +532,13 @@ class CloudStorageVault:
     # ------------------------------------------------------------------
     def _key_file(self) -> Path:
         return self.root_dir / "storage" / "cloud_vault" / ".hmac_key"
+
+    @property
+    def _chave(self) -> bytes:
+        """A chave HMAC, criada na primeira utilização (nunca no construtor)."""
+        if self._secret_key is None:
+            self._secret_key = self._secret_key_explicita or self._load_or_create_key()
+        return self._secret_key
 
     def _load_or_create_key(self) -> bytes:
         key_file = self._key_file()
@@ -567,7 +587,7 @@ class CloudStorageVault:
     # Assinatura / verificação HMAC-SHA256
     # ------------------------------------------------------------------
     def _hmac(self, data: bytes) -> str:
-        return hmac.new(self._secret_key, data, hashlib.sha256).hexdigest()
+        return hmac.new(self._chave, data, hashlib.sha256).hexdigest()
 
     def sign_snapshot(self, ledger: Dict[str, Any]) -> Dict[str, Any]:
         """Constrói o envelope do snapshot: ledger canônico + SHA-256 + HMAC.

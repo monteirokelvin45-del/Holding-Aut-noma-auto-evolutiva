@@ -521,6 +521,48 @@ def letreiro_estado() -> Dict[str, Any]:
     return {**letreiro.estado(), "url_detectada": url_anunciado()}
 
 
+def _fila_de_trabalho():
+    """A fila persistente, no cofre do produto (nunca na raiz do repo).
+
+    Import tardio: ``backend.cloud`` puxa o cofre, que puxa configuração, e um
+    import no topo de ``main.py`` criaria mais um ciclo.
+    """
+    from .cloud.fila_persistente import FilaPersistente
+
+    return FilaPersistente(Path(settings.vault_path) / "cloud" / "fila_trabalho.json")
+
+
+@app.get("/ia/fila", tags=["sistema"])
+def estado_da_fila() -> Dict[str, Any]:
+    """Trabalho por fazer, e quanto dele está à espera de um modelo.
+
+    É o número que distingue «o sistema está bem» de «o sistema não está a
+    fazer nada». Sem isto, uma holding parada parece uma holding saudável: o
+    ``/system/status`` dizia «ok», o widget dizia «US$ 0,00», e ninguém sabia
+    que havia trabalho acumulado à espera de uma IA que não existe.
+
+    Sem ficheiro de fila devolve zeros honestos — não um 404 nem um erro.
+    """
+    try:
+        fila = _fila_de_trabalho()
+        resumo = fila.resumo()
+        adiados = [
+            {"id": t.id, "tipo": t.tipo, "motivo": t.motivo, "tentativas": t.tentativas}
+            for t in fila.todos()
+            if t.estado == "adiado"
+        ][:10]
+        return {**resumo, "exemplos_adiados": adiados}
+    except Exception as exc:  # pragma: no cover - ficheiro ilegível, disco cheio
+        return {
+            "total": 0,
+            "por_fazer": 0,
+            "por_estado": {},
+            "adiados_por_falta_de_llm": 0,
+            "exemplos_adiados": [],
+            "erro": f"{type(exc).__name__}: {exc}",
+        }
+
+
 #: Último relatório do vigia das AIs, por processo. A sonda toca na rede: não
 #: pode correr a cada pedido do APK. Corre no CI (workflow ``vigia_ia.yml``) e
 #: por pedido explícito; aqui só se guarda o que já se sabe.
