@@ -80,6 +80,26 @@ class CycleReport:
         }
 
 
+def _estado_cloud_seguro() -> Dict[str, Any]:
+    """Estado da Automaton Cloud, ou um motivo honesto para não o ter.
+
+    Import tardio de propósito: ``ceo_orchestrator`` é importado por
+    ``backend.main`` **antes** de a cloud ser montada. Um import no topo do
+    módulo fecharia o ciclo e o produto não arrancava — o mesmo tipo de erro
+    que já apagou este app uma vez.
+    """
+    try:
+        from backend.main import _estado_cloud
+
+        return _estado_cloud()
+    except Exception as exc:  # pragma: no cover - durante arranque
+        return {
+            "estado": "indeterminado",
+            "erro": f"{type(exc).__name__}: {exc}",
+            "subsistemas": [],
+        }
+
+
 class CEOOrchestrator:
     """Coordena todas as camadas. Um ciclo de cada vez (lock global)."""
 
@@ -169,8 +189,12 @@ class CEOOrchestrator:
                 "per_agent_cap_usd": settings.per_agent_daily_cap_usd,
                 "approval_threshold_usd": settings.approval_threshold_usd,
             },
-            "generated_at": utcnow_iso(),
-        }
+        "generated_at": utcnow_iso(),
+        # A cloud não é um detalhe de implementação: se estiver em baixo, o dono
+        # tem de o ver aqui, no topo do APK, e não descobri-lo quando um
+        # despacho falha sem explicação.
+        "cloud": _estado_cloud_seguro(),
+    }
 
     # ------------------------------------------------------------------- ciclo
     def run_cycle(

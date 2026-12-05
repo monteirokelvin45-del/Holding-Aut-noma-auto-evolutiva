@@ -100,3 +100,11 @@ models/*.gguf
 # Regenerável com: bash scripts/descarregar_entrega.sh
 entrega/
 *.whl
+
+# --- Coisa de runtime da Automaton Cloud --------------------------------
+# O CloudRuntime cria storage/ e state/ na raiz quando corre. Dentro de
+# storage/cloud_vault está um .hmac_key de 32 bytes: a chave que assina o
+# cofre financeiro. Um cofre cuja chave está no repositório não é um cofre.
+storage/
+state/
+estado-ia/*.tmp

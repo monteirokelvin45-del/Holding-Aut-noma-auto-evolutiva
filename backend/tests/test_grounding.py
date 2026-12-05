@@ -452,7 +452,10 @@ def test_as_rotas_de_escrita_do_apk_respondem():
     # 7. botão «Ciclo» do Ao Vivo. Aqui NÃO se corre o ciclo: ele produz
     #    vídeo e demora ~200 s (medido: 3m49s nesta suíte). Verifica-se o
     #    contrato da rota — que existe, que exige token e que valida o corpo.
-    assert "/cycle/run" in {r.path for r in app.routes}
+    # Usa-se o schema OpenAPI e não ``app.routes``: routers incluídos
+    # (``_IncludedRouter``) não têm ``.path``, e a cloud passou a ser montada
+    # por ``include_router``. O schema é a fonte estável.
+    assert "/cycle/run" in set(app.openapi()["paths"])
     r = cliente.post("/cycle/run", json={"force_scan": False}, headers={})
     assert r.status_code == 401, r.text   # sem token não passa
 

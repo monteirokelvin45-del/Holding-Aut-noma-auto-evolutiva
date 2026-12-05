@@ -482,6 +482,7 @@ def health() -> Dict[str, Any]:
             "enabled": telegram_client.enabled,
             "allowed_chats": len(telegram_client.allowed),
         },
+        "cloud": _estado_cloud(),
     }
 
 
@@ -518,6 +519,99 @@ def letreiro_estado() -> Dict[str, Any]:
     from .core.letreiro import url_anunciado
 
     return {**letreiro.estado(), "url_detectada": url_anunciado()}
+
+
+#: Último relatório do vigia das AIs, por processo. A sonda toca na rede: não
+#: pode correr a cada pedido do APK. Corre no CI (workflow ``vigia_ia.yml``) e
+#: por pedido explícito; aqui só se guarda o que já se sabe.
+_ultimo_relatorio_ia: Optional[Dict[str, Any]] = None
+
+
+@app.get("/ia/vigia", tags=["sistema"])
+def estado_das_ias(sondar: bool = False) -> Dict[str, Any]:
+    """As AIs estão vivas? Resposta honesta, com a data em que foi medida.
+
+    Sem ``?sondar=true`` devolve o que se sabe — e se nunca se soube, diz
+    ``nao_sondado`` em vez de inventar um «pronto». Foi esse o defeito: o
+    ``/system/status`` anunciava cinco provedores «pronto» que ninguém tinha
+    testado, e a única coisa viva era a heurística local.
+
+    Com ``?sondar=true`` faz uma pergunta de controlo aos provedores sem chave.
+    Demora alguns segundos (inclui os timeouts dos que estão mortos) e gasta um
+    pedido do limite de cada provedor — por isso é explícito e não automático.
+    """
+    global _ultimo_relatorio_ia
+
+    if sondar:
+        from .core.llm_vigia import sondar_provedores
+
+        relatorio = sondar_provedores().to_dict()
+        relatorio["fonte"] = "sonda_agora"
+        _ultimo_relatorio_ia = relatorio
+        return relatorio
+
+    if _ultimo_relatorio_ia is not None:
+        return {**_ultimo_relatorio_ia, "fonte": "memoria_do_processo"}
+
+    return {
+        "quando": None,
+        "veredicto": "nao_sondado",
+        "nota": (
+            "Nenhuma sonda correu neste processo. O estado real dos provedores "
+            "sem chave está em estado-ia/relatorio.json (escrito pelo CI a cada "
+            "6 horas). Pedir /ia/vigia?sondar=true força uma sonda agora."
+        ),
+        "sondas": [],
+        "fonte": "nunca_sondado",
+    }
+
+
+def _estado_cloud() -> Dict[str, Any]:
+    """Estado da Automaton Cloud, dito com verdade mesmo quando está em baixo.
+
+    Três estados possíveis, e o ``/system/status`` distingue-os:
+
+    * ``montada``   — o router está incluído e responde;
+    * ``falhou``    — tentou montar e não conseguiu (motivo em ``erro``);
+    * ``ausente``   — a cloud não faz parte desta instalação.
+
+    A distinção importa: ``falhou`` é uma avaria a corrigir, ``ausente`` é uma
+    escolha. Antes disto, uma cloud que não arrancava era indistinguível de uma
+    cloud que não existia — e ficámos com um servidor sem cloud sem ninguém dar
+    por isso.
+    """
+    runtime = getattr(app.state, "runtime", None)
+    erro = getattr(app.state, "cloud_erro_arranque", None)
+
+    if runtime is None:
+        return {
+            "estado": "falhou" if erro else "ausente",
+            "erro": erro,
+            "subsistemas": [],
+        }
+
+    try:
+        # Os nomes públicos do runtime são os atributos, não os módulos:
+        # ``grid`` vem de compute_grid, ``vault`` de storage_vault, etc.
+        # A primeira versão deste código comparava com os nomes dos módulos e
+        # publicava uma lista vazia — parece igual e não é.
+        modulos = {
+            "compute_grid": "grid",
+            "storage_vault": "vault",
+            "cost_guard": "costs",
+            "health_monitor": "health",
+            "workflow_engine": "workflows",
+        }
+        presentes = [nome for nome, attr in modulos.items() if getattr(runtime, attr, None) is not None]
+        return {
+            "estado": "montada",
+            "erro": None,
+            "subsistemas": presentes,
+            "governanca": runtime.governance.to_dict(),
+            "custos": runtime.costs.status(),
+        }
+    except Exception as exc:  # pragma: no cover - runtime meio construído
+        return {"estado": "falhou", "erro": f"{type(exc).__name__}: {exc}", "subsistemas": []}
 
 
 @app.get("/system/status", tags=["sistema"])
@@ -2041,7 +2135,62 @@ async def websocket_timeline(websocket: WebSocket) -> None:
     finally:
         tarefa_desligar.cancel()
         event_bus.unsubscribe(fila)
-        log.info("Cliente da timeline desligado.")
+
+
+# ===========================================================================
+# Automaton Cloud — montada por cima da app do produto, não ao lado dela
+# ===========================================================================
+#
+# A cloud traz cinco subsistemas (compute grid, cofre, cost guard, health
+# monitor, workflow engine) que não existiam aqui. A tentação é servi-los como
+# uma segunda aplicação FastAPI; é o que o ramo da ilha fazia, e o resultado era
+# um backend sem as 80 rotas do produto e sem APK nenhum.
+#
+# A montagem certa é esta: uma aplicação, um router incluído, e uma regra
+# inviolável — **se a cloud falhar a arrancar, o produto continua de pé**. O dono
+# não pode ficar sem telefone porque um cofre de nuvem não encontrou um ficheiro.
+# Por isso a montagem inteira está dentro de um try/except e o motivo da falha
+# fica publicado em /system/status, em vez de morrer em silêncio nos logs.
+
+
+def _montar_cloud(application: FastAPI) -> Optional[str]:
+    """Inclui o router da cloud. Devolve o motivo da falha, ou None se montou."""
+    try:
+        from .api.cloud_routes import cloud_router
+        from .cloud.governance_bridge import BridgedGovernanceState
+        from .cloud.runtime import CloudRuntime
+    except ImportError as exc:  # pragma: no cover - dependência em falta
+        log.warning("Cloud não montada (import): %s", exc)
+        return f"import: {exc}"
+
+    try:
+        # A governança da cloud passa a delegar no kill switch do produto: um
+        # «Congelar» no telemóvel pára também o despacho para o GitHub Actions.
+        governance = BridgedGovernanceState(kill_switch)
+        # ``root_dir`` explícito, ligado ao cofre do produto (``VAULT_DIR``).
+        #
+        # O valor por omissão do runtime é ``AUTOMATON_ROOT`` ou ``"."`` — o
+        # directório de onde o processo arrancou. Num teste, isso é a raiz do
+        # repositório, e o construtor do cofre escreve lá um
+        # ``storage/cloud_vault/.hmac_key``. Uma chave de assinatura a nascer na
+        # raiz do repo por se ter importado um módulo é o tipo de coisa que
+        # acaba commitada — já esteve, e foi apanhada por sorte antes do push.
+        root_dir = Path(settings.vault_path) / "cloud"
+        runtime = CloudRuntime.build(root_dir=root_dir, governance=governance)
+        application.state.runtime = runtime
+        application.include_router(cloud_router)
+        log.info("Automaton Cloud montada: 5 subsistemas em /api/v1/cloud.")
+        return None
+    except Exception as exc:  # pragma: no cover - avaria de arranque
+        # Nunca propagar: o produto vale mais do que a cloud.
+        log.error("Cloud NÃO montada: %s", exc, exc_info=True)
+        return f"{type(exc).__name__}: {exc}"
+
+
+cloud_erro_arranque: Optional[str] = _montar_cloud(app)
+
+#: Motivo pelo qual a cloud não está montada. ``None`` significa montada.
+app.state.cloud_erro_arranque = cloud_erro_arranque
 
 
 if __name__ == "__main__":  # pragma: no cover
