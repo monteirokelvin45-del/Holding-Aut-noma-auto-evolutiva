@@ -15,8 +15,8 @@ on:
         required: true
         type: choice
         options:
-          - video_render
-          - seo_deploy
+          - video_card
+          - video_narrado
           - ledger_backup
           - market_scrape
           - llm_batch
@@ -57,10 +57,10 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Instalar FFmpeg (renderização 1080x1920)
+      - name: Instalar FFmpeg + espeak-ng (vídeo narrado 1080x1920 com áudio)
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg fonts-dejavu-core
+          sudo apt-get install -y ffmpeg fonts-dejavu-core espeak-ng
 
       - name: Executar pipeline solicitado
         run: |

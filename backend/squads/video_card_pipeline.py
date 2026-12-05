@@ -1,4 +1,4 @@
-"""Pipeline offline de renderização de vídeo (1080x1920) via FFmpeg.
+"""Pipeline video_card - renderização de CARTÕES de vídeo (1080x1920) via FFmpeg.
 
 Executa no GitHub Actions Runner (16 GB RAM / 4 vCPUs) quando despachado pelo
 CloudComputeGrid, ou no nó local quando em modo offline-first. Nunca depende
@@ -210,7 +210,7 @@ def render_batch(payload: Dict[str, Any], out_dir: str | Path) -> Dict[str, Any]
 
     digest = hashlib.sha256(final.read_bytes()).hexdigest()
     manifest = {
-        "pipeline": "offline_video_pipeline",
+        "pipeline": "video_card_pipeline",
         "canvas": f"{CANVAS_WIDTH}x{CANVAS_HEIGHT}",
         "fps": fps,
         "output": str(final),

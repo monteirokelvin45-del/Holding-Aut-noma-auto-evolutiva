@@ -2,17 +2,19 @@
 
 Executa o pipeline solicitado pelo workflow automaton_cloud_worker.yml:
 
-* video_render   -> backend/squads/offline_video_pipeline.py (FFmpeg 1080x1920);
-* seo_deploy     -> backend/squads/seo_deploy_pipeline.py (site SEO + GitHub Pages);
+* video_card     -> backend/squads/video_card_pipeline.py (cartões drawtext 1080x1920);
+* video_narrado  -> backend/squads/video_narrado_pipeline.py (gradiente + tarja +
+                    acentos corretos + narração com áudio);
 * ledger_backup  -> backend/cloud/storage_vault.py (snapshot HMAC-SHA256);
 * market_scrape  -> coleta determinística de mercado com fallback offline;
 * llm_batch      -> processamento em lote determinístico (offline-first; huggingface.co
-                    e ollama.com estão bloqueados na sandbox -> nunca são chamados).
+                    e ollama.com estão bloqueados na sandbox -> nunca são chamados);
+* uptime_check   -> rodada de probes estilo upptime (histórico git-native).
 
 Uso:
     python -m backend.cloud.worker_entry \
-        --job-id <id> --job-type video_render \
-        --payload-json '{"scenes":[{"text":"Olá"}]}' --out-dir out
+        --job-id <id> --job-type video_narrado \
+        --payload-json '{"title":"Automação","lines":["M-Pesa","três"]}' --out-dir out
 """
 
 from __future__ import annotations
@@ -36,16 +38,18 @@ MAX_SCRAPE_BYTES = 512_000
 SCRAPE_TIMEOUT = 10.0
 
 
-def run_video_render(payload: Dict[str, Any], out_dir: Path) -> Dict[str, Any]:
-    from backend.squads.offline_video_pipeline import render_batch
+def run_video_card(payload: Dict[str, Any], out_dir: Path) -> Dict[str, Any]:
+    """Cartões de vídeo com drawtext por cena (pipeline video_card)."""
+    from backend.squads.video_card_pipeline import render_batch
 
     return render_batch(payload, out_dir)
 
 
-def run_seo_deploy(payload: Dict[str, Any], out_dir: Path) -> Dict[str, Any]:
-    from backend.squads.seo_deploy_pipeline import run_seo_deploy as run
+def run_video_narrado(payload: Dict[str, Any], out_dir: Path) -> Dict[str, Any]:
+    """Vídeo narrado: gradiente + tarja + acentos corretos + áudio."""
+    from backend.squads.video_narrado_pipeline import run_narrated_batch
 
-    return run(payload, out_dir)
+    return run_narrated_batch(payload, out_dir)
 
 
 def run_ledger_backup(payload: Dict[str, Any], out_dir: Path) -> Dict[str, Any]:
@@ -179,8 +183,8 @@ def run_uptime_check(payload: Dict[str, Any], out_dir: Path) -> Dict[str, Any]:
 
 
 HANDLERS: Dict[str, Callable[[Dict[str, Any], Path], Dict[str, Any]]] = {
-    "video_render": run_video_render,
-    "seo_deploy": run_seo_deploy,
+    "video_card": run_video_card,
+    "video_narrado": run_video_narrado,
     "ledger_backup": run_ledger_backup,
     "market_scrape": run_market_scrape,
     "llm_batch": run_llm_batch,

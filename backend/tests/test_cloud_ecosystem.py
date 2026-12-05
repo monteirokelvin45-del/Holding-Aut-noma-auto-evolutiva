@@ -5,7 +5,6 @@ Cobertura por módulo:
 * cost_guard      - guardião do US$ 0.00/mês: bloqueio de despacho fora do tier grátis;
 * notifier        - ntfy: entrega multi-canal com spool offline garantido;
 * workflow_engine - n8n/Coolify: DAG com templates de output e detecção de ciclos;
-* proxy_config    - Caddy/Traefik: auto-HTTPS com headers de segurança;
 * API integrada   - /monitor, /costs, /workflows/run ponta a ponta.
 
 100% determinístico e offline-first (nenhum teste depende de rede).
@@ -30,12 +29,6 @@ from backend.cloud.compute_grid import (
 from backend.cloud.cost_guard import Budget, CostGuard
 from backend.cloud.health_monitor import HealthMonitor, MonitorTarget, ProbeResult
 from backend.cloud.notifier import ConsoleChannel, FileSpoolChannel, Notifier, WebhookChannel
-from backend.cloud.proxy_config import (
-    ProxyConfigError,
-    ProxyConfigManager,
-    generate_caddyfile,
-    generate_traefik_config,
-)
 from backend.cloud.runtime import CloudRuntime
 from backend.cloud.workflow_engine import (
     WorkflowDefinition,
@@ -117,7 +110,7 @@ def install_pipeline_handlers(grid: CloudComputeGrid) -> None:
     grid.local_queue.register_handler(
         JobType.SEO_SITE_BUILD,
         lambda job: {
-            "pipeline": "seo_deploy_pipeline",
+            "pipeline": "grid-site-build",
             "sections": len(job.payload.get("sections", [])),
         },
     )
@@ -374,53 +367,9 @@ def test_revenue_pipeline_definition_is_a_valid_dag() -> None:
 
 
 # ----------------------------------------------------------------------
-# Proxy Config (Caddy / Traefik)
+# API integrada (módulos montados)
 # ----------------------------------------------------------------------
-def test_proxy_configs_have_https_and_security_headers() -> None:
-    """Caddyfile e Traefik gerados trazem auto-HTTPS, health check e headers."""
-    url = "https://automaton-xyz.trycloudflare.com"
-    caddyfile = generate_caddyfile(url, upstream="127.0.0.1:8000")
-    assert "automaton-xyz.trycloudflare.com" in caddyfile
-    assert "reverse_proxy 127.0.0.1:8000" in caddyfile
-    assert "Strict-Transport-Security" in caddyfile
-    assert "healthz /healthz" in caddyfile
-    assert "-Server" in caddyfile  # fingerprinting removido
-
-    traefik = generate_traefik_config(url)
-    router = traefik["http"]["routers"]["automaton-api"]
-    assert router["rule"] == "Host(`automaton-xyz.trycloudflare.com`)"
-    assert router["entryPoints"] == ["websecure"]
-    service = traefik["http"]["services"]["automaton-api"]["loadBalancer"]
-    assert service["servers"][0]["url"] == "http://127.0.0.1:8000"
-    assert service["healthCheck"]["path"] == "/healthz"
-
-
-def test_proxy_config_manager_writes_files_and_reads_registry(tmp_path: Path) -> None:
-    """Manager escreve os configs em disco e lê o manifesto assinado do túnel."""
-    manager = ProxyConfigManager(output_dir=tmp_path / "storage" / "proxy")
-    result = manager.generate_all("https://xyz.trycloudflare.com")
-    assert Path(result["caddyfile"]).exists()
-    assert Path(result["traefik_dynamic"]).exists()
-
-    registry_path = tmp_path / "tunnel_registry.json"
-    registry_path.write_text(
-        json.dumps({"endpoint": {"url": "https://abc.trycloudflare.com"}, "signature": "x" * 64}),
-        encoding="utf-8",
-    )
-    from_registry = manager.generate_from_registry(registry_path)
-    assert from_registry["host"] == "abc.trycloudflare.com"
-
-    try:
-        manager.generate_all("ftp://inválido")
-        raise AssertionError("esquema inválido não foi rejeitado")
-    except ProxyConfigError as exc:
-        assert "esquema inválido" in str(exc)
-
-
-# ----------------------------------------------------------------------
-# API integrada (módulos 1-5 + ecossistema)
-# ----------------------------------------------------------------------
-def test_api_monitor_costs_and_notifications_endpoints(tmp_path: Path) -> None:
+def test_api_monitor_costs_and_healthz_endpoints(tmp_path: Path) -> None:
     """Endpoints do ecossistema respondem com telemetria coerente."""
     runtime = CloudRuntime.build(root_dir=tmp_path)
     client = TestClient(create_app(runtime=runtime))
@@ -433,13 +382,9 @@ def test_api_monitor_costs_and_notifications_endpoints(tmp_path: Path) -> None:
     assert costs.status_code == 200
     assert costs.json()["projected_cost_usd"] == 0.0
 
-    notes = client.get("/api/v1/cloud/notifications")
-    assert notes.status_code == 200
-    assert notes.json()["history"] == []
-
-    proxy = client.get("/api/v1/cloud/proxy-config")
-    assert proxy.status_code == 200
-    assert proxy.json()["upstream"] == "127.0.0.1:8000"
+    healthz = client.get("/healthz")
+    assert healthz.status_code == 200
+    assert healthz.json()["status"] == "ok"
 
 
 def test_api_runs_revenue_pipeline_end_to_end(tmp_path: Path) -> None:

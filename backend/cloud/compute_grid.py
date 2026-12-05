@@ -301,13 +301,22 @@ class GitHubActionsDispatcher(CloudDispatcher):
 
     @staticmethod
     def workflow_job_type(job_type: JobType) -> str:
-        """Mapeia o JobType interno para o input job_type do workflow YAML."""
-        return {
-            JobType.VIDEO_RENDER: "video_render",
-            JobType.SEO_SITE_BUILD: "seo_deploy",
+        """Mapeia o JobType interno para o input job_type do workflow YAML.
+
+        SEO_SITE_BUILD NÃO é despachável para o worker: a SEO própria da
+        holding indexa a loja real. Esse job corre na fila local (offline-first).
+        """
+        mapping = {
+            JobType.VIDEO_RENDER: "video_card",
             JobType.MARKET_SCRAPE: "market_scrape",
             JobType.LLM_BATCH: "llm_batch",
-        }[job_type]
+        }
+        if job_type not in mapping:
+            raise CloudDispatchError(
+                f"{job_type.value} não é despachável para o worker Automaton "
+                "(a stack SEO própria indexa a loja real); usando a fila local."
+            )
+        return mapping[job_type]
 
     def dispatch(self, job: CloudJob) -> str:
         if not self.is_configured():

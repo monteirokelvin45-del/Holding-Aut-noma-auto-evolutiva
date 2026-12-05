@@ -39,7 +39,6 @@ from backend.cloud.storage_vault import (
     StorageBackend,
     canonical_json_bytes,
 )
-from backend.cloud.tunnel_manager import LocalLanProvider, TunnelManager
 from backend.core.cfo_engine import (
     distribute_revenue,
     plan_withdrawal,
@@ -392,7 +391,8 @@ def test_status_and_jobs_endpoints(tmp_path: Path) -> None:
     assert status.status_code == 200
     body = status.json()
     assert "ram_total_mb" in body["grid"]["node"]["snapshot"]
-    assert body["tunnel"]["mode"] in ("Modo Local LAN", "Nuvem Ativa (Túnel Criptografado)")
+    assert body["costs"]["projected_cost_usd"] == 0.0
+    assert body["monitor"]["all_up"] is True
     assert body["grounding"]["country"] == "Moçambique"
     assert "M-Pesa (MZN)" in body["grounding"]["payments"]
 
@@ -455,28 +455,6 @@ def test_payment_providers_mpesa_paypal_wise() -> None:
 
     with pytest.raises(ValueError):
         plan_withdrawal(amount_usd=10.00, provider=PaymentProvider.MPESA, target_currency="USD")
-
-
-def test_tunnel_registry_falls_back_to_local_lan(tmp_path: Path) -> None:
-    """Sem cloudflared/tailscale: endpoint LAN + manifesto de descoberta assinado."""
-    manager = TunnelManager(
-        local_url="http://127.0.0.1:8000",
-        registry_path=tmp_path / "tunnel_registry.json",
-        providers=[LocalLanProvider(port=8000)],
-        secret_key=b"registry-secret-key-32-bytes-0000",
-    )
-    endpoint = manager.start()
-    assert endpoint.provider == "local-lan"
-    assert endpoint.is_public is False
-
-    status = manager.status()
-    assert status["mode"] == "Modo Local LAN"
-    assert status["registry_signed"] is True
-    assert manager.verify_registry() is True
-
-    registry = json.loads((tmp_path / "tunnel_registry.json").read_text(encoding="utf-8"))
-    assert registry["endpoint"]["url"].startswith("http://")
-    assert len(registry["signature"]) == 64
 
 
 def test_local_safe_queue_handler_and_garbage_collection(tmp_path: Path) -> None:

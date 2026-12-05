@@ -1,4 +1,4 @@
-"""Pacote backend.cloud - infraestrutura da Automaton Cloud."""
+"""Pacote backend.cloud - montagem enxuta da Automaton Cloud (5 dos 9 módulos)."""
 
 from backend.cloud.compute_grid import (
     CloudComputeGrid,
@@ -28,13 +28,6 @@ from backend.cloud.storage_vault import (
     LedgerIntegrityError,
     LocalCASVault,
     R2Backend,
-)
-from backend.cloud.tunnel_manager import (
-    CloudflareQuickTunnel,
-    LocalLanProvider,
-    TailscaleMeshProvider,
-    TunnelManager,
-    TunnelUnavailableError,
 )
 from backend.cloud.workflow_engine import (
     WorkflowDefinition,
@@ -73,11 +66,6 @@ __all__ = [
     "LedgerIntegrityError",
     "LocalCASVault",
     "R2Backend",
-    "CloudflareQuickTunnel",
-    "LocalLanProvider",
-    "TailscaleMeshProvider",
-    "TunnelManager",
-    "TunnelUnavailableError",
     "WorkflowDefinition",
     "WorkflowEngine",
     "WorkflowError",

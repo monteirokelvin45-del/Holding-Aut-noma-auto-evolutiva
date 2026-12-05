@@ -190,16 +190,9 @@ def cost_status(request: Request) -> Dict[str, Any]:
 
 
 # ----------------------------------------------------------------------
-# Notificações (estilo ntfy)
+# Notificações internas do workflow_engine (biblioteca notifier) -
+# endpoints dedicados ficaram de fora da montagem enxuta.
 # ----------------------------------------------------------------------
-@cloud_router.get("/notifications")
-def notifications(request: Request) -> Dict[str, Any]:
-    """Histórico de notificações e spool offline pendente."""
-    runtime = _runtime(request)
-    return {
-        "history": runtime.notifier.history(),
-        "pending_spool": runtime.notifier.pending_spool(),
-    }
 
 
 # ----------------------------------------------------------------------
@@ -247,24 +240,3 @@ def list_workflows(request: Request) -> Dict[str, Any]:
     """Histórico de execuções de workflows para a MissionTimeline."""
     runtime = _runtime(request)
     return {"runs": runtime.workflows.runs()}
-
-
-# ----------------------------------------------------------------------
-# Proxy reverso auto-HTTPS (estilo Caddy/Traefik)
-# ----------------------------------------------------------------------
-@cloud_router.get("/proxy-config")
-def proxy_config(request: Request) -> Dict[str, Any]:
-    """Gera Caddyfile + Traefik config a partir do endpoint do túnel ativo."""
-    runtime = _runtime(request)
-    from backend.cloud.proxy_config import ProxyConfigError, ProxyConfigManager
-
-    endpoint = runtime.tunnel.get_endpoint()
-    url = endpoint.url if endpoint else "http://127.0.0.1:8000"
-    manager = ProxyConfigManager(
-        output_dir=runtime.root_dir / "storage" / "proxy",
-        upstream="127.0.0.1:8000",
-    )
-    try:
-        return manager.generate_all(url)
-    except ProxyConfigError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
