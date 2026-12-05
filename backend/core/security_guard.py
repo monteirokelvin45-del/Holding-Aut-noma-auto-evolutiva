@@ -281,7 +281,11 @@ class SpendGuard:
                 f"Montante de gasto inválido: {amount_usd!r}",
                 details={"agent_id": agent_id, "purpose": purpose},
             )
-        if amount <= 0 or amount != amount or amount == float("inf"):
+        # ``amount != amount`` é o teste de NaN, e é o idioma correcto: NaN
+        # compara falso consigo próprio. Não é um erro — é a forma portável de
+        # o detectar sem importar ``math``. Um NaN a passar este portão seria um
+        # tecto de gastos que não conta nada. (ruff PLR0124: falso positivo.)
+        if amount <= 0 or amount != amount or amount == float("inf"):  # noqa: PLR0124
             raise SpendCapExceeded(
                 "Montante de gasto deve ser finito e positivo.",
                 details={"agent_id": agent_id, "amount": amount_usd},
@@ -650,7 +654,8 @@ def verify_execution_permission(
             f"Custo estimado inválido: {estimated_cost_usd!r}",
             details={"agent": agent_name, "purpose": purpose},
         )
-    if estimated != estimated or estimated == float("inf"):
+    # Mesmo idioma, mesmo motivo: NaN não pode passar um portão de custo.
+    if estimated != estimated or estimated == float("inf"):  # noqa: PLR0124
         raise SpendCapExceeded(
             "Custo estimado tem de ser finito.",
             details={"agent": agent_name, "estimated_cost_usd": estimated_cost_usd},
