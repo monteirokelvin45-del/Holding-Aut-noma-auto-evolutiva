@@ -120,3 +120,10 @@ estado-ia/*.tmp
 # cobertos por NENHUMA. Uma regra parcial dá a sensação de protecção e não
 # protege nada. O directório inteiro fica de fora.
 vault_data/
+
+# estado-ia/ é o que a sonda MEDIU agora (relatorio.json, historico.json) e o
+# que o ciclo escreveu. É estado, não código: muda a cada execução e geraria
+# um diff por dia. O histórico é commitado pelo próprio workflow, num passo
+# explícito, quando a sonda corre a sério — não por um `git add -A` local.
+estado-ia/
+!estado-ia/.gitkeep

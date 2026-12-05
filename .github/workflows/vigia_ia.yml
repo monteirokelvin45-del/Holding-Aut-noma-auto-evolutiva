@@ -48,36 +48,7 @@ jobs:
 
       - name: Sondar e gravar o relatório
         id: sonda
-        run: |
-          set -uo pipefail
-          mkdir -p estado-ia
-          python - <<'PY'
-          import json
-          import sys
-          import traceback
-
-          from backend.core.llm_vigia import gravar_historico, sondar_provedores
-
-          try:
-              relatorio = sondar_provedores()
-          except Exception:
-              # Uma sonda que rebenta NÃO é um provedor vivo. Sai com erro para
-              # que o job fique vermelho — um verde com zero entregas é falha.
-              traceback.print_exc()
-              sys.exit(1)
-
-          print("VEREDICTO:", relatorio.veredicto)
-          for sonda in relatorio.sondas:
-              print(f"  {sonda.nome:14} {sonda.estado:9} {sonda.latencia_ms}ms {sonda.erro}")
-
-          gravar_historico(relatorio, "estado-ia/historico.json")
-          with open("estado-ia/relatorio.json", "w", encoding="utf-8") as fh:
-              json.dump(relatorio.to_dict(), fh, ensure_ascii=False, indent=2)
-
-          # Publica o veredicto como saída do passo, para o resumo.
-          with open("estado-ia/veredicto.txt", "w", encoding="utf-8") as fh:
-              fh.write(relatorio.veredicto)
-          PY
+        run: python scripts/vigia_ia.py
 
       - name: Resumo no job
         if: always()
@@ -85,22 +56,7 @@ jobs:
           {
             echo "### Vigia das IA"
             echo
-            if [ -f estado-ia/relatorio.json ]; then
-              python - <<'PY'
-              import json
-              d = json.load(open("estado-ia/relatorio.json", encoding="utf-8"))
-              print(f"**Veredicto:** `{d['veredicto']}`")
-              print()
-              print("| Provedor | Estado | Latência | Nota |")
-              print("|---|---|---|---|")
-              for s in d["sondas"]:
-                  print(f"| {s['nome']} | {s['estado']} | {s['latencia_ms']} ms | {s['erro'][:60]} |")
-              print()
-              print(d["nota"])
-              PY
-            else
-              echo "A sonda não produziu relatório — ver o log do passo anterior."
-            fi
+            python scripts/vigia_ia.py --resumo
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Commitar o histórico
@@ -109,7 +65,10 @@ jobs:
           set -euo pipefail
           git config user.name "automaton-vigia-ia"
           git config user.email "vigia@ai-automaton-corp"
-          git add estado-ia
+          # -f porque estado-ia/ está no .gitignore: localmente é estado
+          # efémero e não deve entrar num `git add -A`. Aqui o commit do
+          # histórico é o objectivo do workflow, e é explícito.
+          git add -f estado-ia
           if git diff --cached --quiet; then
             echo "Sem mudanças no relatório."
           else
