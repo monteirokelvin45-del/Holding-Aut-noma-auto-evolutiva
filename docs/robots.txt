@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /store/entregas/
+
+Sitemap: https://monteirokelvin45-del.github.io/Holding-Aut-noma-auto-evolutiva/sitemap.xml

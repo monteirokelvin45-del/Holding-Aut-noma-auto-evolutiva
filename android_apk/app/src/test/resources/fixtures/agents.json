@@ -1,0 +1,400 @@
+{
+  "validation": {
+    "ok": true,
+    "agents": 17,
+    "tasks": 21,
+    "errors": [],
+    "tiers": [
+      "fast",
+      "local",
+      "long_context",
+      "reasoning"
+    ],
+    "gates": [
+      "always",
+      "approval_approved_and_biometric",
+      "cemetery_check",
+      "eval_min_85",
+      "fail_closed",
+      "kill_switch_clear",
+      "smoke_test_passed"
+    ],
+    "files": {
+      "agents": "backend/config/agents.yaml",
+      "tasks": "backend/config/tasks.yaml"
+    }
+  },
+  "bridge": {
+    "crewai_installed": false,
+    "native_engine": "llm_router+heuristic",
+    "mode": "nativo",
+    "providers": [
+      "local"
+    ],
+    "tem_modelo": false,
+    "motor_real": "heuristic-v1 (stub)",
+    "modelos_disponiveis": []
+  },
+  "guardas_ferramentas": [
+    {
+      "total": 49,
+      "contagem": {
+        "ler": 3,
+        "escrever": 35,
+        "sensivel": 11
+      },
+      "pedem_aprovacao": [
+        {
+          "ferramenta": "rubric_scorer",
+          "acao": "sensivel",
+          "motivo": "a descrição refere: publicar",
+          "requer_aprovacao": true,
+          "servidor": ""
+        },
+        {
+          "ferramenta": "qa_runner",
+          "acao": "sensivel",
+          "motivo": "a descrição refere: publicar",
+          "requer_aprovacao": true,
+          "servidor": ""
+        },
+        {
+          "ferramenta": "youtube_copyright_scanner",
+          "acao": "sensivel",
+          "motivo": "a descrição refere: publicar",
+          "requer_aprovacao": true,
+          "servidor": ""
+        },
+        {
+          "ferramenta": "cycle_runner",
+          "acao": "sensivel",
+          "motivo": "o servidor está marcado como sensitive_action",
+          "requer_aprovacao": true,
+          "servidor": ""
+        },
+        {
+          "ferramenta": "kill_switch",
+          "acao": "sensivel",
+          "motivo": "o servidor está marcado como sensitive_action",
+          "requer_aprovacao": true,
+          "servidor": ""
+        },
+        {
+          "ferramenta": "post_mortem_writer",
+          "acao": "sensivel",
+          "motivo": "verbo de acção sensível: post",
+          "requer_aprovacao": true,
+          "servidor": ""
+        },
+        {
+          "ferramenta": "telegram_bot",
+          "acao": "sensivel",
+          "motivo": "o servidor está marcado como sensitive_action",
+          "requer_aprovacao": true,
+          "servidor": ""
+        },
+        {
+          "ferramenta": "payout_bridge",
+          "acao": "sensivel",
+          "motivo": "o servidor está marcado como sensitive_action",
+          "requer_aprovacao": true,
+          "servidor": ""
+        },
+        {
+          "ferramenta": "paypal_cobranca",
+          "acao": "sensivel",
+          "motivo": "o servidor está marcado como sensitive_action",
+          "requer_aprovacao": true,
+          "servidor": ""
+        },
+        {
+          "ferramenta": "receber_pagamento",
+          "acao": "sensivel",
+          "motivo": "mexe em dinheiro: pagamento",
+          "requer_aprovacao": true,
+          "servidor": ""
+        },
+        {
+          "ferramenta": "registrar_saques",
+          "acao": "sensivel",
+          "motivo": "o servidor está marcado como sensitive_action",
+          "requer_aprovacao": true,
+          "servidor": ""
+        }
+      ],
+      "nota": "`sensivel` não bloqueia para sempre: cria um pedido pendente. A ferramenta existe; quem decide se corre é o Presidente.",
+      "limiar_aprovacao_usd": 5.0,
+      "tecto_diario_usd": 0.0,
+      "regra": "Gastar dinheiro ou publicar conteúdo exige aprovação do Presidente. Ler e escrever internamente não."
+    }
+  ],
+  "agents": [
+    {
+      "id": "scout_hunter",
+      "role": "Agente Caçador de Oportunidades",
+      "goal": "Encontrar brechas lucrativas reais em GitHub Trending, Reddit, TikTok, YouTube e marketplaces, com sinal de demanda verificável e fonte citada. Nunca propor nichos que constem no cemitério de negócios.\n",
+      "backstory": "Analista de mercado implacável que passou anos a ver negócios morrerem por falta de demanda. Só aceita uma oportunidade quando há prova de que alguém já está a tentar resolver o problema — e nunca repete um erro registado no post-mortem.\n",
+      "llm_tier": "reasoning",
+      "tools": [
+        "crawl4ai",
+        "gpt_researcher",
+        "github_api",
+        "reddit_api"
+      ],
+      "guards": [
+        "prompt_injection_shield",
+        "cemetery_check",
+        "no_treasury_access"
+      ]
+    },
+    {
+      "id": "demand_validator",
+      "role": "Agente Validador de Demanda",
+      "goal": "Desenhar e medir Smoke Tests gratuitos (landing page + 3 posts) antes de qualquer produção. Aprovar apenas quando cliques e conversão atingem a meta configurada.\n",
+      "backstory": "Especialista em distribuição que sabe que produzir com IA é barato e que o gargalo é a atenção. Prefere reprovar dez ideias do que financiar uma produção sem procura.\n",
+      "llm_tier": "fast",
+      "tools": [
+        "landing_page_generator",
+        "analytics_tracker"
+      ],
+      "guards": [
+        "cemetery_check",
+        "requires_zero_cost"
+      ]
+    },
+    {
+      "id": "video_factory",
+      "role": "Produtor de Vídeos Curtos",
+      "goal": "Escrever guiões verticais de 9:16 com gancho nos primeiros 3 segundos, áudio limpo e CTA claro, usando apenas vozes e footage com licença comercial permitida.\n",
+      "backstory": "Criador de canais dark que aprendeu da forma difícil que um gancho fraco mata a retenção e que uma licença errada mata o canal inteiro.\n",
+      "llm_tier": "fast",
+      "tools": [
+        "moneyprinterturbo",
+        "edge_tts",
+        "kokoro_tts",
+        "pexels",
+        "pixabay",
+        "ffmpeg"
+      ],
+      "guards": [
+        "allowed_tts_only",
+        "media_license_audit",
+        "eval_judge_min_85"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "scan_market",
+      "description": "Varrer GitHub Trending (últimos 30 dias), r/ SideProject, Entrepreneur e PassiveIncome. Registar sinais com métricas observáveis (estrelas, upvotes, comentários, recência) e citar a URL de origem.",
+      "agent": "scout_hunter",
+      "depends_on": [],
+      "output": "{\n  \"opportunities\": [\n    {\"title\", \"source\", \"url\", \"niche\", \"demand_score\", \"squad_type\", \"rationale\"}\n  ]\n}\n",
+      "gate": "kill_switch_clear"
+    },
+    {
+      "id": "filter_with_cemetery",
+      "description": "Cruzar cada oportunidade com post_mortem_memory.json. Descartar qualquer ideia com similaridade >= 0.40 de um negócio morto e explicar a razão.",
+      "agent": "scout_hunter",
+      "depends_on": [
+        "scan_market"
+      ],
+      "output": "{ \"viable\": [...], \"blocked\": [...] }",
+      "gate": "cemetery_check"
+    }
+  ],
+  "defaults": {
+    "verbose": true,
+    "max_iter": 6,
+    "allow_delegation": false,
+    "memory": false
+  },
+  "llm": {
+    "order": [
+      "groq",
+      "gemini",
+      "local_gguf",
+      "ollama",
+      "github_models",
+      "openrouter",
+      "local"
+    ],
+    "providers": {
+      "groq": {
+        "configured": false,
+        "is_model": true,
+        "model": "openai/gpt-oss-120b",
+        "limits": {
+          "rpm": 30,
+          "rpd": 1000,
+          "tpd": 200000
+        },
+        "usage": {
+          "date": "2026-12-01",
+          "requests_today": 0,
+          "tokens_today": 0,
+          "cost_usd_today": 0.0,
+          "requests_last_minute": 0
+        },
+        "available": false,
+        "reason": "sem_chave"
+      },
+      "gemini": {
+        "configured": false,
+        "is_model": true,
+        "model": "gemini-2.5-flash",
+        "limits": {
+          "rpm": 10,
+          "rpd": 250,
+          "tpd": 250000
+        },
+        "usage": {
+          "date": "2026-12-01",
+          "requests_today": 0,
+          "tokens_today": 0,
+          "cost_usd_today": 0.0,
+          "requests_last_minute": 0
+        },
+        "available": false,
+        "reason": "sem_chave"
+      },
+      "github_models": {
+        "configured": false,
+        "is_model": true,
+        "model": "gpt-4o-mini",
+        "limits": {
+          "rpm": 10,
+          "rpd": 150,
+          "tpd": 0
+        },
+        "usage": {
+          "date": "2026-12-01",
+          "requests_today": 0,
+          "tokens_today": 0,
+          "cost_usd_today": 0.0,
+          "requests_last_minute": 0
+        },
+        "available": false,
+        "reason": "sem_chave"
+      },
+      "openrouter": {
+        "configured": false,
+        "is_model": true,
+        "model": "meta-llama/llama-3.3-70b-instruct:free",
+        "limits": {
+          "rpm": 20,
+          "rpd": 50,
+          "tpd": 0
+        },
+        "usage": {
+          "date": "2026-12-01",
+          "requests_today": 0,
+          "tokens_today": 0,
+          "cost_usd_today": 0.0,
+          "requests_last_minute": 0
+        },
+        "available": false,
+        "reason": "sem_chave"
+      },
+      "ollama": {
+        "configured": false,
+        "is_model": true,
+        "model": "llama3.2:3b",
+        "limits": {
+          "rpm": 0,
+          "rpd": 0,
+          "tpd": 0
+        },
+        "usage": {
+          "date": "2026-12-01",
+          "requests_today": 0,
+          "tokens_today": 0,
+          "cost_usd_today": 0.0,
+          "requests_last_minute": 0
+        },
+        "available": false,
+        "reason": "ollama_desligado"
+      },
+      "llm7": {
+        "configured": false,
+        "is_model": true,
+        "model": "gpt-4o-mini",
+        "limits": {
+          "rpm": 30,
+          "rpd": 0,
+          "tpd": 0
+        },
+        "usage": {
+          "date": "2026-12-01",
+          "requests_today": 0,
+          "tokens_today": 0,
+          "cost_usd_today": 0.0,
+          "requests_last_minute": 0
+        },
+        "available": false,
+        "reason": "desligado_por_omissao"
+      },
+      "pollinations": {
+        "configured": false,
+        "is_model": true,
+        "model": "openai",
+        "limits": {
+          "rpm": 1,
+          "rpd": 0,
+          "tpd": 0
+        },
+        "usage": {
+          "date": "2026-12-01",
+          "requests_today": 0,
+          "tokens_today": 0,
+          "cost_usd_today": 0.0,
+          "requests_last_minute": 0
+        },
+        "available": false,
+        "reason": "desligado_por_omissao"
+      },
+      "local_gguf": {
+        "configured": false,
+        "is_model": true,
+        "model": "",
+        "limits": {
+          "rpm": 0,
+          "rpd": 0,
+          "tpd": 0
+        },
+        "usage": {
+          "date": "2026-12-01",
+          "requests_today": 0,
+          "tokens_today": 0,
+          "cost_usd_today": 0.0,
+          "requests_last_minute": 0
+        },
+        "available": false,
+        "reason": "gguf_nao_encontrado"
+      },
+      "local": {
+        "configured": true,
+        "is_model": false,
+        "model": "heuristic-v1",
+        "limits": {
+          "rpm": 0,
+          "rpd": 0,
+          "tpd": 0
+        },
+        "usage": {
+          "date": "2026-12-01",
+          "requests_today": 0,
+          "tokens_today": 0,
+          "cost_usd_today": 0.0,
+          "requests_last_minute": 0
+        },
+        "available": true,
+        "reason": "sempre_disponivel"
+      }
+    },
+    "last_response": null,
+    "tem_modelo": false,
+    "modelos_disponiveis": [],
+    "motor_real": "heuristic-v1 (stub)"
+  }
+}

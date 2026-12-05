@@ -1,0 +1,74 @@
+"""Pacote backend.cloud - montagem enxuta da Automaton Cloud (5 dos 9 módulos)."""
+
+from backend.cloud.compute_grid import (
+    CloudComputeGrid,
+    CloudDispatchError,
+    CloudDispatcher,
+    CloudJob,
+    GitHubActionsDispatcher,
+    JobStatus,
+    JobType,
+    LocalSafeQueue,
+    ResourceMonitor,
+    ResourceSnapshot,
+)
+from backend.cloud.cost_guard import CostGuard, DispatchDecision
+from backend.cloud.health_monitor import DefaultProber, HealthMonitor, Incident, MonitorTarget, ProbeResult
+from backend.cloud.notifier import (
+    ConsoleChannel,
+    FileSpoolChannel,
+    Notification,
+    Notifier,
+    NtfyChannel,
+    WebhookChannel,
+)
+from backend.cloud.storage_vault import (
+    CloudStorageVault,
+    GitHubStateBranchBackend,
+    LedgerIntegrityError,
+    LocalCASVault,
+    R2Backend,
+)
+from backend.cloud.workflow_engine import (
+    WorkflowDefinition,
+    WorkflowEngine,
+    WorkflowError,
+    WorkflowStep,
+    revenue_pipeline,
+)
+
+__all__ = [
+    "CloudComputeGrid",
+    "CloudDispatchError",
+    "CloudDispatcher",
+    "CloudJob",
+    "GitHubActionsDispatcher",
+    "JobStatus",
+    "JobType",
+    "LocalSafeQueue",
+    "ResourceMonitor",
+    "ResourceSnapshot",
+    "CostGuard",
+    "DispatchDecision",
+    "DefaultProber",
+    "HealthMonitor",
+    "Incident",
+    "MonitorTarget",
+    "ProbeResult",
+    "ConsoleChannel",
+    "FileSpoolChannel",
+    "Notification",
+    "Notifier",
+    "NtfyChannel",
+    "WebhookChannel",
+    "CloudStorageVault",
+    "GitHubStateBranchBackend",
+    "LedgerIntegrityError",
+    "LocalCASVault",
+    "R2Backend",
+    "WorkflowDefinition",
+    "WorkflowEngine",
+    "WorkflowError",
+    "WorkflowStep",
+    "revenue_pipeline",
+]

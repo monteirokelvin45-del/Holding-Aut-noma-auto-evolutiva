@@ -1,0 +1,168 @@
+{
+  "limiar": 8,
+  "portoes": {
+    "1": "dor / gasto existente",
+    "2": "encaixe nativo em IA",
+    "3": "dono estreito e alcançável",
+    "4": "urgência e recorrência",
+    "5": "fresta construível em 72h",
+    "6": "fosso durável"
+  },
+  "resumo": {
+    "avaliadas": 8,
+    "aprovadas": 0,
+    "eliminadas": 8,
+    "eliminadas_por_portao": {
+      "1 — dor / gasto existente": 8,
+      "4 — urgência e recorrência": 6
+    },
+    "limiar": 8
+  },
+  "total_encontradas": 8,
+  "amostra": [
+    {
+      "title": "Marvisak/VIctory: An attempt at running GTA VI on PC",
+      "demand_score": 100.0,
+      "veredicto": {
+        "aprovada": false,
+        "total": 4,
+        "limiar": 8,
+        "resumo": "eliminada — zero no portão 1, 4 (4/12)",
+        "portoes": [
+          {
+            "portao": 1,
+            "nome": "dor / gasto existente",
+            "pontuacao": 0,
+            "motivo": "nenhum indício de que alguém pague por isto hoje — estrelas e upvotes não são pagamento"
+          },
+          {
+            "portao": 2,
+            "nome": "encaixe nativo em IA",
+            "pontuacao": 1,
+            "motivo": "não é claro que a tarefa central seja de linguagem — sem sinal nem a favor nem contra"
+          },
+          {
+            "portao": 3,
+            "nome": "dono estreito e alcançável",
+            "pontuacao": 1,
+            "motivo": "dono não identificado — «toda a gente» não é um comprador"
+          },
+          {
+            "portao": 4,
+            "nome": "urgência e recorrência",
+            "pontuacao": 0,
+            "motivo": "nada sugere que a dor se repita"
+          },
+          {
+            "portao": 5,
+            "nome": "fresta construível em 72h",
+            "pontuacao": 1,
+            "motivo": "não identificámos bloqueio nas primeiras 72h"
+          },
+          {
+            "portao": 6,
+            "nome": "fosso durável",
+            "pontuacao": 1,
+            "motivo": "fosso não demonstrado — para um arranque individual a velocidade e a distribuição são o fosso do dia 1"
+          }
+        ]
+      }
+    },
+    {
+      "title": "trustno1-coder/VIctory-NVIDIA: VIctory (Xbox Series compatibility layer) tuned for NVIDIA RTX cards: Series X at 2560x1440 with DLSS, about 26-30 fps o",
+      "demand_score": 100.0,
+      "veredicto": {
+        "aprovada": false,
+        "total": 4,
+        "limiar": 8,
+        "resumo": "eliminada — zero no portão 1, 4 (4/12)",
+        "portoes": [
+          {
+            "portao": 1,
+            "nome": "dor / gasto existente",
+            "pontuacao": 0,
+            "motivo": "nenhum indício de que alguém pague por isto hoje — estrelas e upvotes não são pagamento"
+          },
+          {
+            "portao": 2,
+            "nome": "encaixe nativo em IA",
+            "pontuacao": 1,
+            "motivo": "não é claro que a tarefa central seja de linguagem — sem sinal nem a favor nem contra"
+          },
+          {
+            "portao": 3,
+            "nome": "dono estreito e alcançável",
+            "pontuacao": 1,
+            "motivo": "dono não identificado — «toda a gente» não é um comprador"
+          },
+          {
+            "portao": 4,
+            "nome": "urgência e recorrência",
+            "pontuacao": 0,
+            "motivo": "nada sugere que a dor se repita"
+          },
+          {
+            "portao": 5,
+            "nome": "fresta construível em 72h",
+            "pontuacao": 1,
+            "motivo": "não identificámos bloqueio nas primeiras 72h"
+          },
+          {
+            "portao": 6,
+            "nome": "fosso durável",
+            "pontuacao": 1,
+            "motivo": "fosso não demonstrado — para um arranque individual a velocidade e a distribuição são o fosso do dia 1"
+          }
+        ]
+      }
+    },
+    {
+      "title": "erkamyaman/rust-anything: Rewrite your app in Rust, piece by piece, checked against the original at every step. Works with TypeScript, JavaScript,",
+      "demand_score": 71.08,
+      "veredicto": {
+        "aprovada": false,
+        "total": 6,
+        "limiar": 8,
+        "resumo": "eliminada — zero no portão 1 (6/12)",
+        "portoes": [
+          {
+            "portao": 1,
+            "nome": "dor / gasto existente",
+            "pontuacao": 0,
+            "motivo": "nenhum indício de que alguém pague por isto hoje — estrelas e upvotes não são pagamento"
+          },
+          {
+            "portao": 2,
+            "nome": "encaixe nativo em IA",
+            "pontuacao": 2,
+            "motivo": "tarefa de linguagem/extracção/classificação («write»)"
+          },
+          {
+            "portao": 3,
+            "nome": "dono estreito e alcançável",
+            "pontuacao": 1,
+            "motivo": "dono não identificado — «toda a gente» não é um comprador"
+          },
+          {
+            "portao": 4,
+            "nome": "urgência e recorrência",
+            "pontuacao": 1,
+            "motivo": "recorrência plausível, mas sem confirmação"
+          },
+          {
+            "portao": 5,
+            "nome": "fresta construível em 72h",
+            "pontuacao": 1,
+            "motivo": "dá para começar em 72h, mas o scout não declara as integrações necessárias — não se afirma mais do que se sabe"
+          },
+          {
+            "portao": 6,
+            "nome": "fosso durável",
+            "pontuacao": 1,
+            "motivo": "fosso não demonstrado — para um arranque individual a velocidade e a distribuição são o fosso do dia 1"
+          }
+        ]
+      }
+    }
+  ]
+}

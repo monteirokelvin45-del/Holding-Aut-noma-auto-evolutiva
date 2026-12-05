@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Metadados do widget da Holding.
+
+  minWidth/minHeight com resizeMode="horizontal|vertical": o saldo precisa de
+  largura, as aprovações de altura. Em 2x2 o Glance não tem espaço para o
+  rodapé com a idade dos dados e esconde-o; a partir de 4x2 aparece tudo.
+
+  updatePeriodMillis="0": quem actualiza é o WorkManager (ver
+  TrabalhoDoWidget). O mínimo do sistema para este campo é 1800000 ms e ele é
+  tratado como sugestão — dois relógios a competir davam pedidos a dobrar.
+
+  initialLayout: o Glance desenha por RemoteViews; este layout é só o que o
+  Android mostra no instante entre adicionar o widget e o primeiro
+  provideGlance. É deliberadamente vazio com fundo escuro — nada de números
+  falsos a piscar.
+-->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_descricao"
+    android:initialLayout="@layout/widget_inicial"
+    android:minWidth="180dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="180dp"
+    android:minResizeHeight="110dp"
+    android:previewLayout="@layout/widget_inicial"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="4"
+    android:targetCellHeight="2"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />

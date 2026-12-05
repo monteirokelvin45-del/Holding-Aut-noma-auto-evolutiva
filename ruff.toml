@@ -1,0 +1,86 @@
+# Ruff — o linter que apanha o que eu deixei passar.
+#
+# A regra que segue este ficheiro: **ligar o que encontra defeitos, silenciar o
+# que discute estilo.** O ruff encontrou 1959 avisos neste repositório; 1134
+# deles eram `Dict` em vez de `dict`. Corrigir esses 1134 produz um diff de
+# 5000 linhas que ninguém revê, e esconde uma correção de segurança no meio.
+#
+# O que ficou ligado é o que muda comportamento: imports não usados, variáveis
+# mortas, `except: pass`, `raise` sem `from`, comparações impossíveis.
+
+target-version = "py311"
+line-length = 100
+
+exclude = [
+    ".git",
+    ".venv",
+    "build",
+    "dist",
+    "models",
+    "tools",
+    "vault_data",
+    "storage",
+    "state",
+    "estado-ia",
+]
+
+[lint]
+# E (pycodestyle), F (pyflakes: nomes indefinidos, imports mortos),
+# I (ordem de imports), B (bugbear: defeitos reais), UP (sintaxe moderna),
+# S (bandit: segurança), RUF (regras do próprio ruff),
+# PL (pylint, subconjunto), SIM (simplificações), ISC (strings implícitas).
+select = [
+    "E",
+    "F",
+    "I",
+    "B",
+    "UP",
+    "S",
+    "RUF",
+    "PLW",
+    "SIM",
+    "ISC",
+]
+
+ignore = [
+    # --- estilo, não defeito ---------------------------------------------
+    "UP006",  # Dict/list -> dict/list: cosmético, 1134 ocorrências
+    "UP035",  # importar de typing em vez de collections.abc
+    "UP045",  # Optional[X] -> X | None: cosmético, 307 ocorrências
+    "UP037",  # anotações entre aspas
+    "E501",   # linha demasiado longa: o formatador trata disso
+    "E402",   # import fora do topo: há imports tardios deliberados
+    # --- falsos positivos conhecidos -------------------------------------
+    "S101",   # assert: é o que os testes usam
+    "S105",   # "password" em nomes de campo não é uma password
+    "S106",
+    "S311",   # random não-criptográfico: usado para jitter e amostragem
+    "S324",   # md5/sha1 em hashes de identificação, não de segurança
+    "S104",   # bind em 0.0.0.0: é um servidor de contentores
+    "S603",   # subprocess com lista de argumentos é o modo seguro
+    "S310",   # urlopen com URL montado a partir de configuração nossa
+    "BLE001", # except Exception: deliberado nas fronteiras (ver main.py)
+    "RUF012", # ClassVar em atributos mutáveis de dataclass
+    "RUF100", # noqa não usado: não vale a pena perseguir
+    "ISC004", # string implícita em lista: usado para legibilidade
+    "B008",   # Depends()/Field() em default de argumento é o padrão do FastAPI
+    "B905",   # zip sem strict: o Python 3.11 suporta, mas migrar é ruído
+]
+
+[lint.per-file-ignores]
+# Os testes podem usar asserts, prints e nomes curtos.
+"backend/tests/**" = ["S101", "PLW0603", "PLC0415"]
+# O vigia e a fila tocam em ficheiros por desenho.
+"backend/core/llm_vigia.py" = ["S311"]
+"backend/cloud/**" = ["S324"]
+
+[lint.pydocstyle]
+convention = "google"
+
+# O formatador não se aplica agora: reformatar 259 ficheiros num commit
+# esconde as mudanças que interessam. Fica configurado para quando houver
+# um momento calmo para o fazer sozinho.
+[format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
