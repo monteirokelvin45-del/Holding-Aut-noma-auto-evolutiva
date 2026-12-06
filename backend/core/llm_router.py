@@ -258,6 +258,11 @@ class LLMRequest:
     system: str = ""
     task: str = "general"
     max_tokens: int = 1024
+    #: Tecto de tempo do pedido HTTP, em segundos. Existe porque o caminho
+    #: "sem chave" tinha `timeout=90` cravado no código: um health check que
+    #: pedia 3 s esperava 90, e o `timeout_s` que o chamador passava era
+    #: aceito na assinatura e deitado fora. `None` = usar o valor do router.
+    http_timeout_s: Optional[float] = None
     temperature: float = 0.4
     json_mode: bool = False
     json_schema: Optional[Dict[str, Any]] = None
@@ -987,7 +992,16 @@ class LLMRouter:
         if request.json_mode:
             payload["response_format"] = {"type": "json_object"}
         started = time.monotonic()
-        raw = _http_post_json(url, payload, {}, timeout=90)
+        # 90 s era o valor de antes, cravado. Passa a vir do pedido quando o
+        # chamador o define — e o `timeout=90` era o triplo do timeout global
+        # do router (HTTP_TIMEOUT_SECONDS), pelo que uma sonda "rápida" podia
+        # demorar 90 s sem que ninguém tivesse pedido isso.
+        raw = _http_post_json(
+            url,
+            payload,
+            {},
+            timeout=int(request.http_timeout_s or HTTP_TIMEOUT_SECONDS),
+        )
         latency = int((time.monotonic() - started) * 1000)
         try:
             escolha = (raw.get("choices") or [])[0]

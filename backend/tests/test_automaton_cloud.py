@@ -14,6 +14,8 @@ Os testes são 100% determinísticos e offline-first.
 
 from __future__ import annotations
 
+import os
+
 import json
 from pathlib import Path
 from typing import Any, Dict, List
@@ -337,7 +339,10 @@ def test_kill_switch_blocks_dispatch_with_423(tmp_path: Path) -> None:
         governance=runtime.governance,
     )
     runtime.governance.activate_kill_switch("simulação de emergência financeira")
-    client = TestClient(create_app(runtime=runtime))
+    client = TestClient(
+        create_app(runtime=runtime),
+        headers={"X-Automaton-Token": os.environ.get("API_ACCESS_TOKEN", "")},
+    )
 
     response = client.post(
         "/api/v1/cloud/dispatch",
@@ -363,7 +368,10 @@ def test_biometric_gate_428_then_backup_and_restore(tmp_path: Path) -> None:
     runtime = CloudRuntime.build(root_dir=tmp_path)
     ledger_path = runtime.vault.ledger_path
     ledger_path.write_text(json.dumps(build_ledger(), ensure_ascii=False), encoding="utf-8")
-    client = TestClient(create_app(runtime=runtime))
+    client = TestClient(
+        create_app(runtime=runtime),
+        headers={"X-Automaton-Token": os.environ.get("API_ACCESS_TOKEN", "")},
+    )
 
     blocked = client.post("/api/v1/cloud/sync-vault", json={"action": "backup"})
     assert blocked.status_code == 428
@@ -387,7 +395,10 @@ def test_biometric_gate_428_then_backup_and_restore(tmp_path: Path) -> None:
 def test_status_and_jobs_endpoints(tmp_path: Path) -> None:
     """GET /status e /jobs entregam a telemetria completa para a MissionTimelineView."""
     runtime = CloudRuntime.build(root_dir=tmp_path)
-    client = TestClient(create_app(runtime=runtime))
+    client = TestClient(
+        create_app(runtime=runtime),
+        headers={"X-Automaton-Token": os.environ.get("API_ACCESS_TOKEN", "")},
+    )
 
     status = client.get("/api/v1/cloud/status")
     assert status.status_code == 200

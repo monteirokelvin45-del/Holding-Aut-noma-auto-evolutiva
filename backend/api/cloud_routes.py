@@ -15,14 +15,43 @@ from __future__ import annotations
 
 from typing import Any, Dict, Literal, Optional
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from backend.config.settings import settings
 from backend.core.governance import (
     BiometricGateClosedError,
     GovernanceState,
     KillSwitchActiveError,
 )
+
+def require_token(x_automaton_token: Optional[str] = Header(default=None)) -> None:
+    """Token do APK, quando configurado.
+
+    O `main.py` protege as **suas** rotas com `Depends(require_token)`, mas um
+    router montado não herda essas dependências. Medido com
+    `API_ACCESS_TOKEN=tok`: `POST /api/v1/cloud/sync-vault` sem cabeçalho
+    devolvia 428 (portão biométrico) — ou seja, a autenticação nunca era
+    avaliada e a única barreira era um portão que, com a governança em modo
+    aberto, deixa passar. Qualquer pessoa na internet podia pedir backup ou
+    restauro do cofre financeiro.
+    """
+    esperado = settings.api_access_token
+    if not esperado:
+        return
+    import secrets as _secrets
+
+    if not x_automaton_token or not _secrets.compare_digest(
+        str(x_automaton_token), str(esperado)
+    ):
+        raise HTTPException(
+            status_code=401,
+            detail="Token do APK ausente ou inválido (cabeçalho X-Automaton-Token).",
+        )
+
+
+#: Aplicada rota a rota em todas as escritas deste router.
+AUTENTICADO = [Depends(require_token)]
 
 cloud_router = APIRouter(prefix="/api/v1/cloud", tags=["automaton-cloud"])
 
@@ -84,7 +113,7 @@ def cloud_status(request: Request) -> Dict[str, Any]:
 # ----------------------------------------------------------------------
 # POST /api/v1/cloud/dispatch  (Kill Switch -> HTTP 423)
 # ----------------------------------------------------------------------
-@cloud_router.post("/dispatch")
+@cloud_router.post("/dispatch", dependencies=AUTENTICADO)
 def dispatch_job(body: DispatchRequest, request: Request) -> Dict[str, Any]:
     """Despacha um job para a grade (nuvem ou fila local)."""
     runtime = _runtime(request)
@@ -111,7 +140,7 @@ def dispatch_job(body: DispatchRequest, request: Request) -> Dict[str, Any]:
 # ----------------------------------------------------------------------
 # POST /api/v1/cloud/sync-vault  (Portão Biométrico -> HTTP 428)
 # ----------------------------------------------------------------------
-@cloud_router.post("/sync-vault")
+@cloud_router.post("/sync-vault", dependencies=AUTENTICADO)
 def sync_vault(body: SyncVaultRequest, request: Request) -> Dict[str, Any]:
     """Força backup (HMAC-SHA256) ou restauração atômica do cofre financeiro."""
     runtime = _runtime(request)
@@ -137,7 +166,7 @@ def sync_vault(body: SyncVaultRequest, request: Request) -> Dict[str, Any]:
 # ----------------------------------------------------------------------
 # POST /api/v1/cloud/biometric-gate (abre o portão para operações críticas)
 # ----------------------------------------------------------------------
-@cloud_router.post("/biometric-gate")
+@cloud_router.post("/biometric-gate", dependencies=AUTENTICADO)
 def open_biometric_gate(body: BiometricRequest, request: Request) -> Dict[str, Any]:
     """Abre o Portão Biométrico mediante token válido (hash SHA-256 verificado)."""
     governance = _governance(request)
@@ -167,7 +196,7 @@ def monitor_status(request: Request) -> Dict[str, Any]:
     return runtime.health.status_page()
 
 
-@cloud_router.post("/monitor/check")
+@cloud_router.post("/monitor/check", dependencies=AUTENTICADO)
 def monitor_check(request: Request) -> Dict[str, Any]:
     """Executa uma rodada de probes nos alvos monitorados."""
     runtime = _runtime(request)
@@ -205,7 +234,7 @@ class WorkflowRunRequest(BaseModel):
     definition: Optional[Dict[str, Any]] = None
 
 
-@cloud_router.post("/workflows/run")
+@cloud_router.post("/workflows/run", dependencies=AUTENTICADO)
 def run_workflow(body: WorkflowRunRequest, request: Request) -> Dict[str, Any]:
     """Executa um workflow embutido (revenue_pipeline) ou uma definição custom."""
     runtime = _runtime(request)

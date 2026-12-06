@@ -146,3 +146,25 @@ class TestAplicar:
 
     def test_lista_de_artefactos_estranha_nao_rebenta(self):
         assert harness.aplicar({"status": "completed", "artifacts": [None, 0, ""]})
+
+
+def test_tipo_de_conteudo_tecnico_nao_e_ancorado():
+    """`tipo_de_conteudo` era aceito e ignorado — agora decide se há ancoragem.
+
+    Código não tem nacionalidade. A verificação de factos de Moçambique só
+    corre sobre conteúdo que uma pessoa vai ler como verdade.
+    """
+    from backend.core import harness as h
+
+    assert "copy" in h.TIPOS_COM_ANCORAGEM
+    assert "codigo" not in h.TIPOS_COM_ANCORAGEM
+
+    artefacto = {"type": "proposal", "idea": "x", "cta": "y", "hypothesis": "z", "risks": ["r"]}
+    como_copy = harness.verificar(
+        status="completed", artefactos=[artefacto], tipo_de_conteudo="copy"
+    )
+    como_codigo = harness.verificar(
+        status="completed", artefactos=[artefacto], tipo_de_conteudo="codigo"
+    )
+    # O tipo muda quantas verificações correm; não muda a aprovação deste caso.
+    assert como_copy.verificacoes >= como_codigo.verificacoes

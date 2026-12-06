@@ -271,7 +271,15 @@ def test_batimento_nao_cai_quando_um_provedor_rebenta(tmp_path: Path) -> None:
 # Rotas
 # ---------------------------------------------------------------------------
 def _cliente(tmp_path: Path):
-    """App mínima com o router montado e um runtime real sobre tmp_path."""
+    """App mínima com o router montado e um runtime real sobre tmp_path.
+
+    O cliente leva o token de teste: as escritas do servidor dedicado exigem
+    autenticação desde a auditoria de segurança (antes, um POST sem token
+    devolvia 202). Os testes verificam o comportamento do handler, não a
+    autenticação — essa tem testes próprios em `test_autenticacao_routers.py`.
+    """
+    import os
+
     from fastapi import FastAPI
 
     from backend.api.server_routes import servidor_router
@@ -283,7 +291,8 @@ def _cliente(tmp_path: Path):
     app.state.servidor = runtime
     from fastapi.testclient import TestClient
 
-    return TestClient(app), runtime
+    headers = {"X-Automaton-Token": os.environ.get("API_ACCESS_TOKEN", "")}
+    return TestClient(app, headers=headers), runtime
 
 
 def test_health_responde_e_explica_que_e_local(tmp_path: Path) -> None:

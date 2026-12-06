@@ -56,6 +56,11 @@ log = logging.getLogger(__name__)
 #: completa. Se faltar algum, o artefacto não sai.
 CAMPOS_OBRIGATORIOS_SCOUT = ("idea", "hypothesis", "cta", "risks")
 
+#: Que tipos de conteúdo têm de ser ancorados em factos de Moçambique: copy de
+#: vendas, posts e propostas — texto que uma pessoa vai ler e no qual pode
+#: acreditar. Código e documentação técnica não: um `if` não tem nacionalidade.
+TIPOS_COM_ANCORAGEM = frozenset({"copy", "post", "social", "proposta", "landing", "email"})
+
 #: Marcadores de «não preenchido». Um artefacto com `{{titulo}}` no corpo não
 #: está pronto — está à espera de alguém.
 PLACEHOLDERS = (

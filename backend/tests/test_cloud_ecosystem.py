@@ -12,6 +12,8 @@ Cobertura por módulo:
 
 from __future__ import annotations
 
+import os
+
 import json
 import urllib.error
 from pathlib import Path
@@ -372,7 +374,10 @@ def test_revenue_pipeline_definition_is_a_valid_dag() -> None:
 def test_api_monitor_costs_and_healthz_endpoints(tmp_path: Path) -> None:
     """Endpoints do ecossistema respondem com telemetria coerente."""
     runtime = CloudRuntime.build(root_dir=tmp_path)
-    client = TestClient(create_app(runtime=runtime))
+    client = TestClient(
+        create_app(runtime=runtime),
+        headers={"X-Automaton-Token": os.environ.get("API_ACCESS_TOKEN", "")},
+    )
 
     monitor = client.get("/api/v1/cloud/monitor")
     assert monitor.status_code == 200
@@ -391,7 +396,10 @@ def test_api_runs_revenue_pipeline_end_to_end(tmp_path: Path) -> None:
     """POST /workflows/run executa o revenue_pipeline completo com outputs."""
     runtime = CloudRuntime.build(root_dir=tmp_path)
     install_pipeline_handlers(runtime.grid)
-    client = TestClient(create_app(runtime=runtime))
+    client = TestClient(
+        create_app(runtime=runtime),
+        headers={"X-Automaton-Token": os.environ.get("API_ACCESS_TOKEN", "")},
+    )
 
     response = client.post("/api/v1/cloud/workflows/run", json={"workflow": "revenue_pipeline"})
     assert response.status_code == 200

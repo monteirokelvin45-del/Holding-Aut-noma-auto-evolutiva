@@ -32,14 +32,45 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import secrets
 import threading
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from backend.config.settings import settings
+
+#: Autenticação do servidor dedicado.
+#:
+#: O `main.py` protege as suas próprias rotas com `require_token`, mas os
+#: routers montados (`cloud_router`, este) **não herdavam essa dependência**:
+#: medido com `API_ACCESS_TOKEN` definido, um POST sem token a
+#: `/api/v1/server/tasks/enqueue` devolvia 202. Qualquer pessoa na internet
+#: podia enfileirar trabalho e disparar `POST /state/restore`.
+#:
+#: O webhook de pagamento fica de fora de propósito: quem chama é o PayPal, que
+#: não tem o token do APK. A prova dele é o HMAC sobre o corpo (ver
+#: `webhook_pagamento`), e sem `PAYMENT_WEBHOOK_SECRET` a resposta diz
+#: `assinatura_verificada: false` em vez de fingir.
+def require_token(x_automaton_token: Optional[str] = Header(default=None)) -> None:
+    """A mesma regra do `main.py`: token obrigatório quando configurado."""
+    esperado = settings.api_access_token
+    if not esperado:
+        return
+    if not x_automaton_token or not secrets.compare_digest(
+        str(x_automaton_token), str(esperado)
+    ):
+        raise HTTPException(
+            status_code=401,
+            detail="Token do APK ausente ou inválido (cabeçalho X-Automaton-Token).",
+        )
+
+
+#: Dependência aplicada rota a rota. O webhook de pagamento é a única excepção
+#: deliberada (ver `require_token`).
+AUTENTICADO = [Depends(require_token)]
 
 servidor_router = APIRouter(prefix="/api/v1/server", tags=["servidor-dedicado"])
 
@@ -243,7 +274,7 @@ def saude(request: Request) -> Dict[str, Any]:
 # ---------------------------------------------------------------------------
 # POST /tasks/enqueue
 # ---------------------------------------------------------------------------
-@servidor_router.post("/tasks/enqueue", status_code=202)
+@servidor_router.post("/tasks/enqueue", status_code=202, dependencies=AUTENTICADO)
 def enfileirar(body: EnqueueRequest, request: Request) -> Dict[str, Any]:
     """Enfileira um trabalho. 202 porque o trabalho ainda não está feito.
 
@@ -281,7 +312,7 @@ def enfileirar(body: EnqueueRequest, request: Request) -> Dict[str, Any]:
 # ---------------------------------------------------------------------------
 # POST /state/backup  ·  POST /state/restore
 # ---------------------------------------------------------------------------
-@servidor_router.post("/state/backup")
+@servidor_router.post("/state/backup", dependencies=AUTENTICADO)
 def backup(body: BackupRequest, request: Request) -> Dict[str, Any]:
     """Replica banco + livro, assinados. 428 se o portão biométrico estiver fechado."""
     _exigir_operacional(request, "backup de estado")
@@ -303,7 +334,7 @@ def backup(body: BackupRequest, request: Request) -> Dict[str, Any]:
     return {"motivo": body.motivo, "replicado": relatorio}
 
 
-@servidor_router.post("/state/restore")
+@servidor_router.post("/state/restore", dependencies=AUTENTICADO)
 def restaurar(body: RestoreRequest, request: Request) -> Dict[str, Any]:
     """Restaura réplicas verificadas.
 
