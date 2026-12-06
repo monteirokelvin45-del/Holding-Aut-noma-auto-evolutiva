@@ -516,7 +516,9 @@ def test_a_cadeia_chega_ao_modelo_sem_chave(
     assert resposta.is_llm is True, "o modelo respondeu mas a resposta não foi marcada como LLM"
     assert "Maputo" in resposta.text
     assert resposta.cost_usd == 0.0
-    assert capturado["url"].startswith("https://text.pollinations.ai/")
+    assert capturado["url"].startswith("https://text.pollinations.ai/"), (
+        f"URL={capturado['url']!r} ORDEM={cfg.llm_provider_order}"
+    )
     # Nunca enviamos chave nenhuma: este endpoint não pede.
     assert not any(
         k.lower() in ("authorization", "x-api-key") for k in capturado["headers"]

@@ -109,7 +109,15 @@ jobs:
         run: |
           python -m pip install --quiet --upgrade pip
           python -m pip install --quiet -r requirements-deploy.txt
-          python -m pip install --quiet pytest pytest-cov jsonschema schemathesis
+          python -m pip install --quiet pytest pytest-cov jsonschema schemathesis \
+            pytest-xdist pytest-randomly
+          # `pytest-randomly` (MIT) corre a suíte por ordem aleatória e imprime
+          # a semente. Complementa o `-n auto`: o xdist paraleliza, o randomly
+          # apanha testes que só passam numa ordem específica. Foi ele que
+          # expôs os dois defeitos de isolamento corrigidos nesta sessão — o
+          # cofre do dinheiro partilhado (38,0 em vez de 19,0) e a janela de
+          # quota da pollinations a vazar entre testes. Nenhum dos dois era
+          # visível a correr por ordem alfabética.
       - name: Correr a suíte
         # 13 testes exigem dependências que NÃO estão em requirements-deploy.txt
         # (paypal-server-sdk, espeakng_loader, Pillow, mcp) e falham neste
@@ -120,7 +128,12 @@ jobs:
         #
         # Se aparecer uma falha que NÃO esteja nesta lista, o job falha.
         run: |
-          python -m pytest backend/tests/ -q \
+          # `-n auto` = um worker por vCPU. Medido neste repositório:
+          # 26,9 s → 16,4 s com 2 workers, com os mesmos 596 testes a passar.
+          # Os testes já não partilham estado (ver as fixtures autouse de
+          # `conftest.py`), portanto paralelizar é seguro — e foi preciso
+          # tornar isso verdade antes de o fazer.
+          python -m pytest backend/tests/ -q -n auto \
             --cov=backend --cov-report=term-missing --cov-report=xml \
             --durations=10 \
             --deselect backend/tests/test_paypal_e2e.py \

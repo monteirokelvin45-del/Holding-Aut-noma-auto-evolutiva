@@ -51,6 +51,32 @@ def vault_isolation() -> Iterator[Path]:
 
 
 @pytest.fixture(autouse=True)
+def _cofre_de_dinheiro_limpo(vault_isolation: Path) -> Iterator[None]:
+    """Cada teste começa com o livro financeiro vazio.
+
+    Defeito medido com `pytest-randomly`: `test_receita_retencao_fiscal_de_5_por_cento`
+    registou $100 e esperava `savings_vault_usd == 19.0`; obteve **38.0**,
+    exactamente o dobro. Um teste anterior na ordem aleatória já tinha lançado
+    $100 no mesmo cofre, e a segunda receita somou.
+
+    A causa é a mesma do `_kill_switch_liberado`: o `vault_isolation` dá um
+    cofre temporário, mas UM só para a sessão inteira. Estado que um teste
+    escreve fica lá para o seguinte — e o teste seguinte só falha conforme a
+    ordem em que caiu. Um teste que passa por sorte não testa nada.
+
+    Repõe-se os ficheiros de dinheiro a partir dos `default_*` que o próprio
+    cofre define. Não se apaga nada do disco nem se toca em ficheiros que o
+    teste não devia conhecer.
+    """
+    from backend.core import vault_store as vs
+
+    limpos = (vs.LEDGER, vs.PENDING_APPROVALS, vs.POST_MORTEM)
+    for nome in limpos:
+        vs.vault.write(nome, vs.DEFAULTS[nome]())
+    yield
+
+
+@pytest.fixture(autouse=True)
 def _kill_switch_liberado(vault_isolation: Path) -> Iterator[None]:
     """Cada teste começa com o sistema operacional.
 
@@ -132,6 +158,28 @@ def _sem_rede_para_llm(monkeypatch):
             object.__setattr__(mod.settings, campo, valor)
 
 
+@pytest.fixture(autouse=True)
+def _janelas_de_quota_limpas():
+    """Cada teste começa com as janelas de quota a zero.
+
+    Defeito que isto corrige, medido com `pytest-randomly`: o `llm_router` é um
+    singleton de módulo e o `RateLimiter` vive dentro dele. Um teste que usa a
+    pollinations (`rpm_limit=1`) deixa a janela cheia; o teste SEGUINTE, se for
+    `test_a_cadeia_chega_ao_modelo_sem_chave`, encontra
+    `rpm_excedido (aguardar 60s)`, salta a pollinations e cai no llm7 — que
+    devolve 400. A falha aparecia em 2 de 5 execuções e só com a ordem
+    aleatória.
+
+    Um teste que só passa por causa da ordem em que corre não testa nada.
+    Não se muda o relógio: esquece-se o que um teste anterior fez ao estado
+    global. Os contadores diários (persistidos em disco) não são tocados.
+    """
+    from backend.core import llm_router as mod
+
+    mod.llm_router.limiter.esquecer_janelas()
+    yield
+
+
 @pytest.fixture()
 def provedores_sem_chave_ligados():
     """Religa os provedores sem chave para testes que os exercitam.
@@ -145,11 +193,25 @@ def provedores_sem_chave_ligados():
     from backend.core import llm_router as mod
 
     anterior = getattr(mod.settings, "llm_sem_chave_ativo", False)
+    # A ESPERA PELA JANELA também se desliga aqui.
+    #
+    # O router passou a esperar até 70 s pela janela do provedor sem chave, em
+    # vez de cair em heurística (ver `_espera_vale_a_pena`). Estes testes fazem
+    # DUAS chamadas seguidas com a pollinations a `rpm_limit=1` — a segunda
+    # passou a dormir os 60 s reais. A suíte foi de 25 s para 84 s, e o único
+    # culpado era `test_o_system_ancorado_vai_para_o_endpoint_sem_chave`.
+    #
+    # Aqui o objectivo é verificar que a ancoragem chega ao payload, não cronometrar
+    # o relógio. Quem mede a espera é `test_quota_sem_chave.py`, com `time.sleep`
+    # substituído — sem dormir.
+    espera_anterior = getattr(mod.settings, "llm_espera_max_s", 70.0)
     object.__setattr__(mod.settings, "llm_sem_chave_ativo", True)
+    object.__setattr__(mod.settings, "llm_espera_max_s", 0.0)
     try:
         yield
     finally:
         object.__setattr__(mod.settings, "llm_sem_chave_ativo", anterior)
+        object.__setattr__(mod.settings, "llm_espera_max_s", espera_anterior)
 
 
 # --------------------------------------------------------------------------- #

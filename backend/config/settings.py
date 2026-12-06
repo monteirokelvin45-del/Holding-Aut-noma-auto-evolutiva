@@ -246,6 +246,17 @@ class Settings:
     #: Fracção do limite de um provedor a partir da qual se muda de rota, antes
     #: de bater no 429. 0.85 = 85% do RPM/RPD/TPD mais apertado.
     llm_failover_threshold: float = 0.85
+    #: Quanto tempo o router aceita ESPERAR pela janela de um provedor sem
+    #: chave antes de passar ao seguinte. Zero desliga a espera.
+    #:
+    #: Medido: a pollinations tem 1 pedido/minuto e é o único provedor que
+    #: prova ser um modelo. Sem espera, a segunda pergunta de uma sequência caía
+    #: em heurística — texto inventado — porque a janela ainda não tinha aberto.
+    #: 70 s cobre a janela de 60 s com margem para o relógio.
+    #:
+    #: Só se aplica a provedores SEM CHAVE: um provedor com quota esgotada deve
+    #: passar ao seguinte, porque aí a espera bloqueia sem garantir nada.
+    llm_espera_max_s: float = 70.0
 
     # -------------------------------------------------------- observabilidade
     langfuse_enabled: bool = False
@@ -547,6 +558,7 @@ def _build_settings() -> Settings:
              "llm7", "github_models", "openrouter", "local"],
         ),
         llm_failover_threshold=env_float("LLM_FAILOVER_THRESHOLD", 0.85),
+        llm_espera_max_s=env_float("LLM_ESPERA_MAX_S", 70.0),
         langfuse_enabled=env_bool("LANGFUSE_ENABLED", False),
         langfuse_public_key=env_str("LANGFUSE_PUBLIC_KEY"),
         langfuse_secret_key=env_str("LANGFUSE_SECRET_KEY"),

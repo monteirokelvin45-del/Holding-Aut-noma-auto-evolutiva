@@ -89,6 +89,26 @@ class RateLimiter:
         self._load()
 
     # ------------------------------------------------------------- persistência
+    def esquecer_janelas(self) -> None:
+        """Esquece as janelas de 60 s de todos os provedores.
+
+        Existe para os testes, e por uma razão medida: o `llm_router` é um
+        singleton de módulo e o limitador vive dentro dele. Um teste que gasta
+        a janela da pollinations (`rpm_limit=1`) faz o teste SEGUINTE — noutra
+        ordem, noutro ficheiro — encontrar «rpm_excedido (aguardar 60s)» e cair
+        no llm7. Aparecia como falha intermitente: 2 em 5 execuções, e só com
+        `pytest-randomly` (que foi o que a expôs).
+
+        Um teste que só passa por causa da ordem em que corre não testa nada —
+        e este era o caso. Não se muda o relógio real; esquece-se o que um
+        teste anterior fez ao estado global.
+
+        NÃO toca nos contadores diários: esses são persistidos em disco de
+        propósito e são o registo verdadeiro do uso.
+        """
+        with self._lock:
+            self._windows.clear()
+
     def _reset_day_if_needed(self, provider: str, day: str) -> None:
         entry = self._daily.setdefault(provider, {})
         if entry.get("date") != day:
@@ -134,7 +154,13 @@ class RateLimiter:
             self._reset_day_if_needed(provider, day)
             window = self._windows.get(provider, deque())
             now = time.monotonic()
-            while window and now - window[0] > 60.0:
+            # `>= 60.0` e não `> 60.0`. A janela expira AO segundo 60, e nesse
+            # instante `wait` calculado em `can_call` é 0 — mas a entrada ficava
+            # na deque e `len(window) >= rpm_limit` mantinha a recusa. Resultado
+            # observado: «rpm_excedido (aguardar 0s)», ou seja, o provedor pedia
+            # zero segundos de espera e recusava-se a deixar passar.
+            # Apanhado por `test_duas_chamadas_seguidas_usam_as_duas_o_modelo_real`.
+            while window and now - window[0] >= 60.0:
                 window.popleft()
             entry = self._daily[provider]
             return {
@@ -159,7 +185,13 @@ class RateLimiter:
             self._reset_day_if_needed(provider, day)
             window = self._windows.setdefault(provider, deque())
             now = time.monotonic()
-            while window and now - window[0] > 60.0:
+            # `>= 60.0` e não `> 60.0`. A janela expira AO segundo 60, e nesse
+            # instante `wait` calculado em `can_call` é 0 — mas a entrada ficava
+            # na deque e `len(window) >= rpm_limit` mantinha a recusa. Resultado
+            # observado: «rpm_excedido (aguardar 0s)», ou seja, o provedor pedia
+            # zero segundos de espera e recusava-se a deixar passar.
+            # Apanhado por `test_duas_chamadas_seguidas_usam_as_duas_o_modelo_real`.
+            while window and now - window[0] >= 60.0:
                 window.popleft()
             entry = self._daily[provider]
 
@@ -1221,6 +1253,33 @@ class LLMRouter:
         )
 
     # ------------------------------------------------------------------ público
+    def _espera_vale_a_pena(self, provider: str, motivo: str) -> float:
+        """Segundos a esperar pela janela do provedor, ou 0 para desistir.
+
+        Só responde com um valor > 0 quando TODAS estas condições se verificam:
+
+          - o provedor não usa chave (não há alternativa paga a preservar);
+          - o motivo é `rpm_excedido` (uma janela de tempo, não uma quota);
+          - a espera cabe em `settings.llm_espera_max_s`.
+
+        Zero significa «não vale a pena, passa ao seguinte» — e é o
+        comportamento para tudo o resto, incluindo qualquer motivo que não se
+        saiba interpretar. Na dúvida, não se bloqueia o ciclo.
+        """
+        if provider not in self.SEM_CHAVE_URLS:
+            return 0.0
+        if not motivo.startswith("rpm_excedido"):
+            return 0.0
+        maximo = float(getattr(settings, "llm_espera_max_s", 70.0) or 0.0)
+        if maximo <= 0:
+            return 0.0
+        # O motivo traz «(aguardar 47s)»; se não trouxer, não se adivinha.
+        achado = re.search(r"aguardar\s+([0-9]+)s", motivo or "")
+        if not achado:
+            return 0.0
+        espera = float(achado.group(1))
+        return espera if 0 < espera <= maximo else 0.0
+
     def complete(self, request: LLMRequest) -> LLMResponse:
         """Executa a cadeia de fallback e devolve sempre uma ``LLMResponse``.
 
@@ -1288,19 +1347,76 @@ class LLMRouter:
                 estimated_tokens=estimated,
             )
             if not allowed:
-                chain.append(f"{provider}:skip({reason})")
-                log.info("Provider %s ignorado: %s", provider, reason)
-                continue
+                # ESPERAR A JANELA, em vez de desistir — mas só para provedores
+                # sem chave, e só até um limite.
+                #
+                # O defeito medido: a pollinations responde 3/3 às perguntas de
+                # controlo, é o único provedor que prova ser um modelo, e tem
+                # `rpm_limit=1`. A segunda pergunta, feita segundos depois da
+                # primeira, era recusada com «rpm_excedido (aguardar 60s)» e caía
+                # no heurístico — texto inventado com aparência de raciocínio.
+                #
+                # O router TINHA a informação: `can_call` devolve quanto falta
+                # esperar. Deitava-a fora. Esperar 60 s e receber uma resposta
+                # real é melhor do que responder em 0 ms com uma mentira.
+                #
+                # Três limites, para isto não se tornar uma armadilha:
+                #   1. só para provedores em `SEM_CHAVE_URLS` — um provedor com
+                #      chave e quota esgotada deve passar ao seguinte (pode ser
+                #      pago, e esperar seria pior);
+                #   2. só para `rpm_excedido`, que é uma janela de tempo. `rpd`
+                #      e `tpd` são quotas do dia: esperar não as repõe;
+                #   3. no máximo `llm_espera_max_s` segundos, e o tempo de
+                #      espera conta para o orçamento do pedido.
+                espera = self._espera_vale_a_pena(provider, reason)
+                if espera > 0:
+                    chain.append(f"{provider}:espera({espera:.0f}s)")
+                    log.info(
+                        "Provider %s no limite; a aguardar %.0fs pela janela "
+                        "(resposta real vale mais do que heurística imediata).",
+                        provider, espera,
+                    )
+                    time.sleep(espera)
+                    # Re-verificar: a janela pode não ter aberto o suficiente
+                    # (relógio, ou outro pedido a competir).
+                    allowed, reason = self.limiter.can_call(
+                        provider,
+                        rpm_limit=spec.rpm_limit,
+                        rpd_limit=spec.rpd_limit,
+                        tpd_limit=spec.tpd_limit,
+                        estimated_tokens=estimated,
+                    )
+                if not allowed:
+                    chain.append(f"{provider}:skip({reason})")
+                    log.info("Provider %s ignorado: %s", provider, reason)
+                    continue
 
             # Failover preventivo a 85% do limite: em vez de esperar o 429,
             # guarda o resto da quota para as tarefas críticas.
+            #
+            # MAS NÃO para os provedores sem chave: aí não há quota a guardar.
+            #
+            # Defeito medido no servidor publicado: a pollinations tem
+            # `rpm_limit=1`. Uma chamada faz `requests_last_minute = 1`, e
+            # `headroom` devolve 1/1 = 1,00 >= 0,85 — portanto a SEGUNDA
+            # pergunta, feita segundos depois, era saltada com
+            # `pollinations:skip(quota_100%)` e caía no heurístico. Usar o
+            # provedor uma vez fazia o router concluir que estava esgotado.
+            #
+            # O limiar faz sentido para um recurso escasso com alternativa
+            # paga: se a Groq dá 30/min e gastei 26, guardo os 4. Para um
+            # provedor sem chave com 1/min não há nada a reservar — há uma
+            # janela de tempo a esperar, e saltar para o heurístico perde a
+            # única resposta real em troca de texto inventado. Quem decide é o
+            # `can_call`, que sabe devolver «aguardar 45s».
+            especulativo = provider not in self.SEM_CHAVE_URLS
             used = self.limiter.headroom(
                 provider,
                 rpm_limit=spec.rpm_limit,
                 rpd_limit=spec.rpd_limit,
                 tpd_limit=spec.tpd_limit,
             )
-            if used >= settings.llm_failover_threshold:
+            if especulativo and used >= settings.llm_failover_threshold:
                 chain.append(f"{provider}:skip(quota_{used:.0%})")
                 log.info(
                     "Provider %s em %.0f%% da quota (limiar %.0f%%): a passar "
