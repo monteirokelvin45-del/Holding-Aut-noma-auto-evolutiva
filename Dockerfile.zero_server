@@ -1,0 +1,66 @@
+# =============================================================================
+# Servidor dedicado autónomo — imagem de custo zero.
+#
+# ## Diferença em relação ao `Dockerfile`
+#
+# O `Dockerfile` serve a app toda e é o que qualquer alojamento corre. Este
+# arranca com o servidor dedicado **ligado** (fila SQLite, replicação assinada,
+# batimento) e com o volume de estado declarado, para o `estado.db` não morrer
+# com o contentor.
+#
+# ## O que esta imagem promete e o que não promete
+#
+# Promete: o processo arranca em qualquer sítio que corra Docker, restaura o
+# estado do ramo de réplica se o disco vier vazio, e expõe `/api/v1/server/health`.
+#
+# Não promete: que o alojamento seja grátis e sempre ligado. Não há nenhum que
+# seja as duas coisas — ver `docs/servidor_dedicado.md`. Este ficheiro remove a
+# desculpa técnica, não a económica.
+#
+# ## Tamanho
+#
+# `python:3.12-slim` + as dependências de `requirements-deploy.txt`. Sem
+# litestream, sem PyGithub, sem Redis. A fila é o próprio SQLite.
+# =============================================================================
+FROM python:3.12-slim
+
+# curl para o healthcheck do alojamento; tini para recolher o uvicorn num
+# SIGTERM (sem init, o contentor demora 10 s a morrer e o alojamento marca-o
+# como falha).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl tini \
+    && rm -rf /var/lib/apt/lists/*
+
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PORT=8000 \
+    SERVIDOR_AUTONOMO_ATIVO=true \
+    SERVIDOR_URL_PUBLICA="" \
+    VAULT_DIR=/data/vault
+
+WORKDIR /app
+
+COPY requirements-deploy.txt ./
+RUN pip install --no-cache-dir -r requirements-deploy.txt
+
+COPY backend ./backend
+COPY scripts ./scripts
+COPY etc/litestream.yml ./etc/litestream.yml
+
+# Volume de estado: banco da fila, chave HMAC local e livro do CFO. Criado com
+# o dono certo porque um volume montado como root é o erro clássico destes
+# alojamentos — a app corre como `holding` e não consegue escrever.
+RUN mkdir -p /data/vault /app/storage \
+    && chown -R 1000:1000 /data /app/storage \
+    && useradd -u 1000 -m holding
+
+USER holding
+VOLUME ["/data"]
+
+EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=25s --retries=3 \
+    CMD curl -fsS "http://127.0.0.1:${PORT}/api/v1/server/health" || exit 1
+
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["sh", "-c", "uvicorn backend.main:app --host 0.0.0.0 --port ${PORT} --proxy-headers --forwarded-allow-ips='*'"]

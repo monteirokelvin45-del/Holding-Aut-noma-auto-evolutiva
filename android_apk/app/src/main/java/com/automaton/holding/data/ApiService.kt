@@ -690,6 +690,17 @@ class ApiService(
             json.decodeFromString(HealthResponse.serializer(), text)
         }
 
+    /**
+     * Estado do servidor dedicado (`/api/v1/server/health`).
+     *
+     * Devolve o corpo inteiro como texto e deixa o ViewModel interpretá-lo: o
+     * painel do servidor tem campos opcionais a mais para valer a pena fixar um
+     * esquema que mudaria a cada campo novo. `ignoreUnknownKeys` não ajuda aqui
+     * porque a estrutura é aninhada e variável.
+     */
+    suspend fun serverHealth(): Result<String> =
+        execute(requestBuilder("/api/v1/server/health").get().build()) { text -> text }
+
     suspend fun getSystemStatus(): Result<SystemStatusResponse> =
         execute(requestBuilder("/system/status").get().build()) { text ->
             json.decodeFromString(SystemStatusResponse.serializer(), text)

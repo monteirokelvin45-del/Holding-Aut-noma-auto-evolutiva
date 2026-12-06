@@ -1,0 +1,55 @@
+# =============================================================================
+# Configuração de replicação — referência, não dependência.
+#
+# ## Porque existe um ficheiro para uma ferramenta que não usamos
+#
+# O `litestream` (Apache-2.0) não entra neste projecto pela regra só-MIT. A
+# replicação real é feita em `backend/server/autonomous_server.py`
+# (`LitestreamGitSync`), com HMAC-SHA256 e destino num ramo Git.
+#
+# Este ficheiro fica aqui por duas razões honestas:
+#
+#   1. o formato é o que um operador espera encontrar, e seguir o mesmo
+#      vocabulário (`dbs`, `path`, `replicas`) evita duas gramáticas mentais;
+#   2. se um dia o projecto aceitar Apache-2.0, o destino real passa a ser este
+#      ficheiro com o binário do litestream — sem redesenhar nada.
+#
+# ## O que NÃO está aqui
+#
+# Nenhuma chave. Nem S3, nem Backblaze, nem token. Um ficheiro de configuração
+# com credenciais dentro é o começo de um segredo commitado.
+# =============================================================================
+
+dbs:
+  - path: /data/servidor/estado.db
+    replicas:
+      # Réplica local: o mesmo volume, outra pasta. Serve contra corrupção do
+      # WAL (ficheiro a meio), não contra perda do volume.
+      - type: file
+        path: /data/replica/estado.db
+
+      # Réplica primária deste projecto: ramo Git, feita por código nosso.
+      # Aqui só se declara a intenção; o transporte é
+      # `LitestreamGitSync.replicar()` -> PUT /repos/.../contents.
+      - type: git
+        repo: ${SERVIDOR_REPLICA_REPO}
+        branch: ${SERVIDOR_REPLICA_RAMO}
+        prefix: servidor/
+        assinatura:
+          algoritmo: HMAC-SHA256
+          chave: ${SERVIDOR_HMAC_KEY}
+          # O HMAC cobre nome + instante + sha256 do conteúdo. Alterar um byte
+          # do payload invalida a assinatura; trocar o payload e recomputar o
+          # sha256 não chega, porque a chave não está no repositório.
+
+# Retenção: 7 dias de réplicas locais. O ramo Git guarda todas as versões por
+# natureza (é o histórico), e o GitHub não cobra por commits.
+snapshot:
+  interval: 6h
+  retention: 168h
+
+# Integridade: verificar a assinatura de cada réplica antes de a considerar
+# válida. Restaurar um backup não verificado é restaurar uma esperança.
+verification:
+  enabled: true
+  on_restore: true

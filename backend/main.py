@@ -12,13 +12,13 @@ Execução:
 from __future__ import annotations
 
 import asyncio
-import os
-from pathlib import Path
-import threading
-import time
 import contextlib
 import json
+import os
+import threading
+import time
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from fastapi import (
@@ -33,21 +33,15 @@ from fastapi import (
     WebSocketDisconnect,
 )
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
-from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
 from .config.settings import settings
-from .finance.mpesa_c2b import (
-    LivroDeEntradas,
-    Recusado,
-    assinatura_valida,
-    conciliar_com_loja,
-    validar_payload,
-)
+from .core import agent_tools as guardas_ferramentas
 from .core.approvals import approval_gate
 from .core.clock import utcnow_iso
 from .core.crew_bridge import agent_registry, cobertura_de_tools, crew_bridge
+from .core.endereco_publico import endereco_publico, ip_e_privado
 from .core.errors import (
     ApprovalRequired,
     AutomatonError,
@@ -56,12 +50,11 @@ from .core.errors import (
     NotFound,
     ValidationBlocked,
 )
+from .core.letreiro import letreiro
 from .core.llm_router import LLMRequest, llm_router
 from .core.llm_smoke import run_probe
-from .squads.ai_video_backends import genai_backends
-from .squads.motion_renderer import motion_renderer
-from .squads.research_backends import research_backends
 from .core.logger import get_logger
+from .core.mission_timeline import mission_timeline
 from .core.observability_langfuse import (
     install_observability,
     llm_tracer,
@@ -71,20 +64,26 @@ from .core.runtime_bus import event_bus
 from .core.security_guard import kill_switch, prompt_shield
 from .core.shared_memory import shared_memory
 from .core.vault_store import VAULT_FILES, vault
-from .finance.cfo_treasury import cfo
-from .core import agent_tools as guardas_ferramentas
-from .core.letreiro import letreiro
-from .core.mission_timeline import mission_timeline
-from .core.endereco_publico import endereco_publico, ip_e_privado
 from .finance import cfo_tools
-from .finance.paypal_cobranca import paypal_cobranca
+from .finance.cfo_treasury import cfo
+from .finance.mpesa_c2b import (
+    LivroDeEntradas,
+    Recusado,
+    assinatura_valida,
+    conciliar_com_loja,
+    validar_payload,
+)
 from .finance.payout_bridge import PayoutRequest, payout_bridge
+from .finance.paypal_cobranca import paypal_cobranca
 from .governance.accountant_auditor import accountant
 from .governance.ceo_orchestrator import ceo
 from .governance.hr_department import hr_department
 from .governance.legal_compliance import legal_department
+from .squads.ai_video_backends import genai_backends
 from .squads.infoproducts_affiliate_squad import infoproducts_squad
 from .squads.micro_saas_dev_squad import micro_saas_squad
+from .squads.motion_renderer import motion_renderer
+from .squads.research_backends import research_backends
 from .squads.scout_hunter import scout_hunter
 from .squads.video_factory_squad import video_factory
 from .validation.demand_validator import demand_validator
@@ -2233,6 +2232,26 @@ cloud_erro_arranque: Optional[str] = _montar_cloud(app)
 
 #: Motivo pelo qual a cloud não está montada. ``None`` significa montada.
 app.state.cloud_erro_arranque = cloud_erro_arranque
+
+
+def _montar_servidor(app: Any) -> Any:
+    """Monta o servidor dedicado (fila + réplica + batimento) em /api/v1/server.
+
+    Desligado por omissão: ``SERVIDOR_AUTONOMO_ATIVO=true`` para ligar. Um
+    import de ``backend.main`` não deve criar um ``estado.db`` nem lançar
+    threads — é o mesmo motivo pelo qual a cloud só monta dentro de um ``try``.
+    """
+    try:
+        from backend.server.runtime import montar
+
+        return montar(app)
+    except Exception as exc:  # pragma: no cover - avaria de arranque
+        log.error("Servidor dedicado NÃO montado: %s", exc, exc_info=True)
+        return None
+
+
+servidor_runtime = _montar_servidor(app)
+app.state.servidor_runtime = servidor_runtime
 
 
 if __name__ == "__main__":  # pragma: no cover

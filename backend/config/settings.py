@@ -121,6 +121,19 @@ class Settings:
     base_currency: str = "USD"
     usd_mzn_rate: float = 63.5
 
+    # ------------------------------------------------------ servidor dedicado
+    # Segredo HMAC dos webhooks de pagamento (PayPal/Wise/M-Pesa/e-Mola).
+    # Vazio = webhooks aceites **sem** verificação de assinatura, e a resposta
+    # diz ``assinatura_verificada: false``. Preenchido = assinatura exigida.
+    payment_webhook_secret: str = ""
+    # Destino da réplica do estado: ``dono/repo`` + ramo. Vazio = sem backup
+    # remoto (o /health diz "configurada: false", não finge que replicou).
+    servidor_replica_repo: str = ""
+    servidor_replica_ramo: str = "estado-servidor"
+    # Arranca a fila e o batimento no próprio processo web. Desligado nos
+    # testes, para um import não começar a escrever em disco.
+    servidor_autonomo_ativo: bool = False
+
     # --------------------------------------------------------------------- LLM
     groq_api_key: str = ""
     # IDs de modelo da Groq exigem o sufixo de versão: "gpt-oss-120b" sem
@@ -505,6 +518,10 @@ def _build_settings() -> Settings:
         approval_threshold_usd=env_float("APPROVAL_THRESHOLD_USD", 5.0, minimum=0.0),
         base_currency=env_str("BASE_CURRENCY", "USD"),
         usd_mzn_rate=env_float("USD_MZN_RATE", 63.5, minimum=0.01),
+        payment_webhook_secret=env_str("PAYMENT_WEBHOOK_SECRET"),
+        servidor_replica_repo=env_str("SERVIDOR_REPLICA_REPO"),
+        servidor_replica_ramo=env_str("SERVIDOR_REPLICA_RAMO", "estado-servidor"),
+        servidor_autonomo_ativo=env_bool("SERVIDOR_AUTONOMO_ATIVO", False),
         groq_api_key=env_str("GROQ_API_KEY"),
         groq_model_reasoning=env_str("GROQ_MODEL_REASONING", "openai/gpt-oss-120b"),
         groq_model_fast=env_str("GROQ_MODEL_FAST", "qwen/qwen3-27b"),
@@ -682,13 +699,13 @@ def get_settings() -> Settings:
 
 
 __all__ = [
-    "Settings",
-    "settings",
-    "get_settings",
     "REPO_ROOT",
-    "env_str",
+    "Settings",
     "env_bool",
-    "env_int",
     "env_float",
+    "env_int",
     "env_list",
+    "env_str",
+    "get_settings",
+    "settings",
 ]
