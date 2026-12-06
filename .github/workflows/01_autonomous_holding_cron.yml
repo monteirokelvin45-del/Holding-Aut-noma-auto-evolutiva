@@ -85,6 +85,13 @@ jobs:
           pip install fastapi==0.115.6 uvicorn==0.34.0 pydantic==2.10.4 \
                       httpx==0.28.1 PyYAML==6.0.2 pytest==8.3.4 pytest-asyncio==0.25.0 \
                       edge-tts==7.0.0 imageio-ffmpeg==0.5.1
+          # Os testes de áudio e de MCP exigem estes. Sem eles o `pytest`
+          # dava 13 falhas que não são do código — e um job vermelho por
+          # falhas de ambiente ensina a ignorar o vermelho, que é o pior
+          # estado possível para um CI.
+          pip install Pillow numpy soundfile espeakng-loader misaki \
+                      onnxruntime phonemizer || \
+            echo "::warning::dependências opcionais em falta (testes saltam)"
           # CrewAI (MIT) é opcional: com ele o ciclo usa orquestração
           # multi-agente; sem ele corre no caminho nativo. Nunca falha o job.
           pip install crewai==0.86.0 || \
