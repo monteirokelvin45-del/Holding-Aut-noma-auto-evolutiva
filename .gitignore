@@ -95,6 +95,12 @@ Thumbs.db
 models/kokoro/*.onnx
 models/kokoro/voices/
 models/*.gguf
+# Pesos do LLM local: ~397 MB, reconstruíveis por scripts/fetch_models.sh.
+# O padrão acima é `models/*.gguf` — um nível. Estes vivem em `models/local/`
+# e escapavam-lhe: um `git add -A` teria metido 397 MB no repositório.
+models/local/*.gguf
+models/**/*.gguf
+!models/local/.gitkeep
 
 # Pacote de entrega: artefactos descarregados, não código.
 # Regenerável com: bash scripts/descarregar_entrega.sh

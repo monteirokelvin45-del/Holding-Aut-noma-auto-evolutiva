@@ -30,6 +30,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from ..config.settings import settings
 from ..core.clock import parse_iso, utcnow, utcnow_iso
+from ..core.idioma import e_ingles
 from ..core.llm_router import LLMRequest, llm_router
 from ..core.logger import get_logger
 from ..core.security_guard import prompt_shield
@@ -724,6 +725,81 @@ class ScoutHunter(BaseSquad):
             required_keys=["idea", "hypothesis", "cta", "risks", "price_anchor_usd"],
         )
         is_llm = response.is_llm
+
+        # ---- guarda de língua -------------------------------------------
+        # O system prompt diz «escreves em português de Moçambique» e um
+        # Qwen3-0.6B ignora-o de vez em quando: com um sinal em inglês na
+        # entrada, devolveu a proposta inteira em inglês. Não se corrige
+        # pedindo com mais insistência — corrige-se verificando.
+        #
+        # Uma tentativa de reparação, depois desistência. E a desistência é
+        # **declarada**: a proposta cai para o caminho de regras (português por
+        # construção) e o motivo fica escrito. Aceitar texto inglês em
+        # silêncio seria o pior dos três desfechos.
+        if is_llm and e_ingles(str(data.get("idea") or "")):
+            log.warning(
+                "Proposta em inglês recusada (motor %s); a refazer em português",
+                response.provider,
+            )
+            correcao = LLMRequest(
+                prompt=(
+                    "Traduz e reescreve em PORTUGUÊS DE MOÇAMBIQUE. "
+                    "Não acrescentes nada que não esteja no original.\n"
+                    f"ORIGINAL (em inglês): {str(data.get('idea'))[:400]}\n\n"
+                    "Responde só com o JSON: idea, hypothesis, cta, risks, "
+                    "price_anchor_usd. Tudo em português."
+                ),
+                system=self._default_system(),
+                task="strategy",
+                json_mode=True,
+                max_tokens=700,
+                agent_id=self.owner_agent,
+                context={"squad": self.squad_type, "reparacao": "idioma"},
+            )
+            try:
+                data2, response2 = llm_router.complete_json(
+                    correcao,
+                    required_keys=[
+                        "idea", "hypothesis", "cta", "risks", "price_anchor_usd"
+                    ],
+                )
+            except Exception as exc:  # noqa: BLE001
+                log.warning("Reparação de idioma falhou: %s", exc)
+                data2 = {}
+            if data2 and not e_ingles(str(data2.get("idea") or "")):
+                data = data2
+                response = response2
+            else:
+                return {
+                    "opportunity_id": opportunity_id,
+                    "squad_type": target["squad_type"],
+                    "niche": target["niche"],
+                    "source": target["source"],
+                    "source_url": target["url"],
+                    "idea": f"Versão paga/prática de: {target['title'][:180]}",
+                    "hypothesis": (
+                        f"Se existe demanda visível em {target['source']} "
+                        f"({target['demand_score']:.1f}/100), uma oferta focada "
+                        f"em {target['niche']} com pré-venda converterá >= "
+                        f"{settings.smoke_min_conversion_rate:.0%} em "
+                        f"{settings.smoke_min_days}-{settings.smoke_max_days} dias."
+                    ),
+                    "cta": "Quero entrar na lista VIP",
+                    "price_anchor_usd": _preco_do_tipo(target["squad_type"])[0],
+                    "price_origin": _preco_do_tipo(target["squad_type"])[1],
+                    "risks": [
+                        "Validar ToS da fonte antes de automatizar recolha.",
+                        "Confirmar licença de qualquer ferramenta reutilizada.",
+                    ],
+                    "demand_score": target["demand_score"],
+                    "engine": "rules",
+                    "is_llm": False,
+                    "note": (
+                        "O motor devolveu a proposta em inglês duas vezes. Caiu "
+                        "para o caminho de regras, que escreve em português por "
+                        "construção. Requer revisão humana."
+                    ),
+                }
         if not is_llm:
             # O motor local não "inventa" copy: a proposta é construída por
             # regras a partir do próprio sinal, marcada como não-LLM.
