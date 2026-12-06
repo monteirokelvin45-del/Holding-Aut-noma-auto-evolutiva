@@ -343,6 +343,94 @@ def estado_do_motor(url: str, token: str) -> Dict[str, Any]:
     return {"caminho": None, "erro": ultimo}
 
 
+def _validar_endereco(url: str) -> Optional[str]:
+    """Devolve o motivo de a URL não servir, ou None se servir.
+
+    Existe porque a sonda reportou «URLError: Name or service not known» e isso
+    mandou-me (a mim, humano) procurar DNS e rede, quando a causa era outra: o
+    `ligacao.json` no ramo `estado-servidor` tinha um endereço de ONTEM,
+    `valido_ate` já passado, e o túnel Cloudflare correspondente já não existia.
+    O erro de rede era real; a explicação era falsa.
+
+    Um relatório de diagnóstico que manda procurar no sítio errado é pior do
+    que não ter relatório. Este valida o endereço ANTES de o tentar usar, e diz
+    `expirado` quando é isso, em vez de deixar o DNS falar.
+    """
+    from urllib.parse import urlparse
+
+    pedaco = urlparse(url)
+    if pedaco.scheme not in ("http", "https") or not pedaco.netloc:
+        return f"endereço malformado: {url!r}"
+    if "trycloudflare.com" in pedaco.netloc:
+        return "túnel cloudflare rápido — morre quando o processo termina"
+    return None
+
+
+def ler_ligacao(repo: str, token: str) -> Dict[str, Any]:
+    """Lê `ligacao.json` do ramo `estado-servidor` e diz se ainda vale.
+
+    Devolve ``{"url", "valida", "motivo"}``. Nunca inventa: se não conseguir
+    ler, ``url`` é vazio e ``motivo`` diz porquê.
+    """
+    import urllib.request
+    from datetime import datetime, timezone
+
+    endereco = f"https://api.github.com/repos/{repo}/contents/ligacao.json?ref=estado-servidor"
+    pedido = urllib.request.Request(endereco, headers={
+        "Accept": "application/vnd.github.raw+json",
+        "Authorization": f"Bearer {token}",
+        "User-Agent": "automaton-sonda",
+    })
+    try:
+        with urllib.request.urlopen(pedido, timeout=25) as resposta:
+            dados = json.loads(resposta.read().decode())
+    except Exception as exc:
+        return {"url": "", "valida": False, "motivo": f"não consegui ler ligacao.json: {type(exc).__name__}"}
+
+    url = (dados.get("url") or "").strip()
+    if not url:
+        return {"url": "", "valida": False, "motivo": "ligacao.json sem url"}
+
+    malformado = _validar_endereco(url)
+    if malformado and "malformado" in malformado:
+        # Endereço partido: não vale a pena olhar para a data primeiro.
+        return {"url": url, "valida": False, "motivo": malformado}
+
+    # A DATA primeiro, o aviso do túnel depois. Um endereço trycloudflare.com
+    # com validade passada tem de dizer «EXPIROU», e não «é um túnel rápido»:
+    # o segundo é uma característica normal, o primeiro é o problema. Foi o
+    # teste `test_endereco_de_ontem_diz_expirou_nao_diz_dns` que apanhou esta
+    # ordem errada — a mensagem genérica estava a esconder a específica.
+    expira = dados.get("valido_ate") or ""
+    if expira:
+        try:
+            quando = datetime.fromisoformat(expira.replace("Z", "+00:00"))
+            if quando.tzinfo is None:
+                quando = quando.replace(tzinfo=timezone.utc)
+            agora = datetime.now(timezone.utc)
+            if quando < agora:
+                atraso = agora - quando
+                horas = atraso.total_seconds() / 3600
+                return {
+                    "url": url,
+                    "valida": False,
+                    "motivo": (
+                        f"ligacao.json EXPIRADO em {expira} (há {horas:.1f} h). "
+                        f"O túnel já não existe: o job «Servir backend público» "
+                        f"tem de correr antes da sonda."
+                    ),
+                }
+        except ValueError:
+            pass  # data ilegível: cai no aviso do túnel, sem recusar
+
+    if malformado:
+        # Só aviso: um túnel rápido é normal. Válido, mas o leitor fica a saber
+        # que o endereço morre com o processo, e que pode ter morrido há pouco.
+        return {"url": url, "valida": True, "motivo": malformado}
+
+    return {"url": url, "valida": True, "motivo": ""}
+
+
 def testar_backend(url: str, token: str) -> Dict[str, Any]:
     """Pergunta ao backend que está a correr, não só ao fornecedor.
 
@@ -390,12 +478,26 @@ def main() -> int:
     relatorio = medir(token)
 
     # Se houver um backend publicado, medir o caminho completo.
+    #
+    # Primeiro VALIDAR o endereço, depois usá-lo. Sem esta ordem, um endereço
+    # morto produzia «URLError: Name or service not known» — uma mensagem que
+    # aponta para DNS quando o problema é um túnel que já morreu. A sonda chega
+    # a ler o `ligacao.json` que tem `valido_ate`; ignorá-lo era desperdiçar a
+    # única informação que dizia a verdade.
     import os
     url_backend = os.environ.get("BACKEND_URL", "")
     token_backend = os.environ.get("BACKEND_TOKEN", "apk-token-publico")
-    if url_backend:
-        relatorio["motor"] = estado_do_motor(url_backend, token_backend)
-        relatorio["backend"] = testar_backend(url_backend, token_backend)
+    repo = os.environ.get("REPO", "")
+    if url_backend and repo:
+        ligacao = ler_ligacao(repo, token)
+        relatorio["ligacao"] = ligacao
+        if not ligacao["valida"]:
+            relatorio["motor"] = {"caminho": None, "erro": ligacao["motivo"]}
+            relatorio["backend"] = {"ok": False, "erro": ligacao["motivo"]}
+        else:
+            url_backend = ligacao["url"]
+            relatorio["motor"] = estado_do_motor(url_backend, token_backend)
+            relatorio["backend"] = testar_backend(url_backend, token_backend)
     if "--json" in sys.argv:
         print(json.dumps(relatorio, indent=2, ensure_ascii=False))
         return 0

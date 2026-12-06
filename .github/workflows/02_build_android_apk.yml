@@ -1644,11 +1644,22 @@ jobs:
   # ramo `sonda-ia` — o único canal que se consegue ler de fora.
   # ===========================================================================
   sonda_ia:
-    name: Sonda de IA gratuita
+    # ESPERA PELO SERVIDOR QUANDO OS DOIS CORREM.
+    #
+    # Sem isto, `sonda_ia` e `servir_publico` arrancavam em paralelo e a
+    # sonda media o backend ANTES de ele existir: lia um `ligacao.json` com
+    # o endereço de ONTEM, já expirado, e reportava «Name or service not
+    # known». Aconteceu no run 47634048712 — ✅ nos modelos, ❌ no caminho
+    # completo, com uma explicação que mandava procurar DNS.
+    needs: [servir_publico]
+    # `always()` é obrigatório: sem ele, um servidor que falhe saltaria a
+    # sonda em vez de a deixar reportar o que conseguiu medir.
     if: >-
       ${{
-        github.event_name == 'schedule'
-        || (github.event_name == 'workflow_dispatch' && inputs.sonda_ia)
+        always() && (
+          github.event_name == 'schedule'
+          || (github.event_name == 'workflow_dispatch' && inputs.sonda_ia)
+        )
       }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
