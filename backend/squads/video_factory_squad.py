@@ -272,9 +272,20 @@ class TTSRegistry:
         except Exception as exc:
             return False, f"espeak_ng:{exc}"
 
-    #: Modelo e vozes descarregados em ``models/kokoro/`` (ver docs/stack_audit.md).
-    KOKORO_MODEL = Path("models/kokoro/kokoro-v1.0.q8.onnx")
-    KOKORO_VOICES = Path("models/kokoro/voices-v1.0.npz")
+    #: Modelo e vozes do Kokoro-82M, em ``models/kokoro/``.
+    #:
+    #: Havia aqui uma **terceira** definição destes caminhos, cravada e
+    #: diferente das outras duas: ``settings.py`` dizia
+    #: ``kokoro-q8.onnx`` + ``voices/``, ``kokoro_tts.py`` dizia o mesmo, e
+    #: este ficheiro dizia ``kokoro-v1.0.q8.onnx`` + ``voices-v1.0.npz``.
+    #: Resultado: o instalador escrevia num sítio e este motor procurava
+    #: noutro, e a voz dizia «pesos_ausentes» com 92 MB de pesos ao lado.
+    #: Passa a haver uma só fonte — ``settings`` — e esta classe limita-se a
+    #: lê-la. Quem quiser outro caminho muda a variável de ambiente.
+    @staticmethod
+    def _kokoro_caminhos() -> tuple[Path, Path]:
+        """Onde estão o modelo e a pasta de vozes, segundo `settings`."""
+        return Path(settings.kokoro_modelo_onnx), Path(settings.kokoro_vozes_dir)
 
     @staticmethod
     def _configure_phonemizer() -> Optional[str]:
@@ -346,43 +357,29 @@ class TTSRegistry:
                 sf.write(str(out_path), np.concatenate(chunks), 24000)
                 return True, "kokoro:ok"
             except ImportError:
-                from kokoro_onnx import Kokoro  # type: ignore
+                # Motor certo: `kokoro_local` (onnxruntime + misaki), que lê
+                # `voices/<voz>.bin` (510×256 f32) e tem vozes portuguesas
+                # (`pf_dora`, `pm_alex`, `pm_santa`).
+                #
+                # O que aqui estava antes usava `kokoro_onnx.Kokoro(model,
+                # voices_npz)` e concluía «o pacote voices-v1.0 só tem vozes
+                # en/zh; usar edge-tts para português». Era falso, e por duas
+                # razões: (1) as vozes são de um pacote npm com 28 `.bin`,
+                # não o `voices-v1.0.npz` do HuggingFace; (2) `kokoro_onnx`
+                # não lê `.bin` de todo. O resultado prático era o português
+                # offline nunca funcionar mesmo com os pesos todos em disco.
+                from .kokoro_tts import kokoro_local
 
-                model = TTSRegistry.KOKORO_MODEL
-                voices = TTSRegistry.KOKORO_VOICES
-                if not model.is_file() or not voices.is_file():
-                    return False, (
-                        "kokoro_onnx:pesos_ausentes (esperado "
-                        f"{model} + {voices})"
-                    )
-                # O phonemizer tem de saber onde está a libespeak-ng.so antes
-                # do primeiro ``create``; caso contrário o Kokoro nem arranca.
-                phonemizer_error = TTSRegistry._configure_phonemizer()
-                if phonemizer_error:
-                    return False, f"kokoro_onnx:{phonemizer_error}"
-                kokoro = Kokoro(str(model), str(voices))
-                # Esta exportação espera style com rank 2 ([1, 256]); a lib
-                # devolve [256] e o onnxruntime recusa. Compat explícita.
-                kokoro._style_for = (  # noqa: SLF001 - correcção de forma
-                    lambda voice, length: np.asarray(
-                        voice[min(length, len(voice)) - 1], dtype=np.float32
-                    ).reshape(1, 256)
+                pronto, motivo = kokoro_local.disponivel()
+                if not pronto:
+                    return False, f"kokoro_onnx:{motivo}"
+                # A assinatura é (texto, saida, voz, velocidade): o idioma
+                # vem da voz, não de um argumento. `pf_dora` é portuguesa.
+                return kokoro_local.sintetizar(
+                    text,
+                    out_path,
+                    voz="pf_dora" if language.startswith("pt") else "af_heart",
                 )
-                # Não há vozes portuguesas no pacote de vozes v1.0 (só en/zh).
-                # Usar uma voz inglesa a ler português sairia incompreensível:
-                # devolvemos falha explícita e o registo passa ao próximo motor.
-                if language.startswith("pt"):
-                    return False, (
-                        "kokoro_onnx:sem_voz_pt (o pacote voices-v1.0 só tem "
-                        "vozes en/zh; usar edge-tts para português)"
-                    )
-                samples, rate = kokoro.create(
-                    text, voice="af_heart", speed=1.0, lang="en-us"
-                )
-                import soundfile as sf  # type: ignore
-
-                sf.write(str(out_path), samples, rate)
-                return True, "kokoro_onnx:ok"
         except Exception as exc:
             return False, f"kokoro:{exc}"
 

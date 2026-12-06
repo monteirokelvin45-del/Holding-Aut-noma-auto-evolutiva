@@ -128,13 +128,44 @@ def test_servidor_mcp_real_lista_ferramentas():
 def test_chamar_uma_tool_mcp_devolve_conteudo():
     from backend.core.mcp_bridge import executar
 
-    resultado = executar(
+    # O que se prova é o caminho completo: servidor MCP sobe, recebe a chamada,
+    # devolve conteúdo. Não se prova que um directório tem ficheiros.
+    #
+    # A versão anterior listava `vault_data/artifacts` — que **existe e está
+    # vazia** neste repositório. A tool devolvia `ok=True` com `texto=""`,
+    # que é a resposta honesta para uma pasta vazia, e o teste falhava. O
+    # teste estava errado, não a tool: um directório vazio é um caso legítimo.
+    # Usa-se a raiz do repositório, que tem sempre conteúdo.
+    #
+    # E o caminho tem de estar na raiz permitida do servidor, que é
+    # `vault_data/artifacts` por configuração. Passar a raiz do repositório é
+    # **recusado** — e essa recusa é a guarda a funcionar: «Access denied -
+    # path outside allowed directories». Testar com a raiz punha o teste a
+    # exigir que a guarda não existisse.
+    import uuid
+    from pathlib import Path
+
+    artefactos = Path(__file__).resolve().parents[2] / "vault_data" / "artifacts"
+    artefactos.mkdir(parents=True, exist_ok=True)
+    prova = artefactos / f"prova-mcp-{uuid.uuid4().hex[:8]}.txt"
+    prova.write_text("conteudo", encoding="utf-8")
+    try:
+        resultado = executar(
+            "filesystem", "list_directory", {"path": str(artefactos)}
+        )
+        assert resultado["ok"] is True
+        assert prova.name in resultado["texto"]
+    finally:
+        prova.unlink(missing_ok=True)
+
+    # E a guarda continua a recusar o que está fora da raiz permitida.
+    fora = executar(
         "filesystem",
         "list_directory",
-        {"path": "/home/user/Holding-Aut-noma-auto-evolutiva/vault_data/artifacts"},
+        {"path": str(Path(__file__).resolve().parents[2])},
     )
-    assert resultado["ok"] is True
-    assert resultado["texto"] != ""
+    assert fora["ok"] is False
+    assert "outside allowed directories" in (fora["texto"] or "")
 
 
 @precisa_npx

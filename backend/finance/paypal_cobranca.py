@@ -122,6 +122,20 @@ class PedidoPayPal:
         return self.estado.upper() in ESTADOS_PAGOS
 
 
+def _sdk_instalado() -> bool:
+    """O SDK oficial está instalado? Informativo — não é requisito.
+
+    Existe para o diagnóstico poder dizer a verdade sobre o ambiente. O
+    cliente em uso é o REST nativo; este campo responde apenas «e se alguém
+    instalou o SDK?».
+    """
+    try:
+        __import__("paypalserversdk")
+    except ImportError:
+        return False
+    return True
+
+
 class PayPalCobranca:
     """Recebe pagamentos: cria pedidos, lê estado, captura.
 
@@ -153,75 +167,54 @@ class PayPalCobranca:
         return falta
 
     def _sdk_disponivel(self) -> bool:
-        """Só responde a uma pergunta: dá para importar o SDK?"""
-        try:
-            __import__("paypalserversdk")
-        except ImportError:
-            return False
+        """Há cliente utilizável?
+
+        Deixou de ser «dá para importar o SDK?». O caminho principal passou a
+        ser o cliente REST nativo (``paypal_rest.py``): biblioteca padrão,
+        zero dependências, e a licença do SDK da PayPal não é MIT. O SDK
+        oficial, se estiver instalado, continua a ser aceite — mas já não é
+        requisito, e por isso esta função responde sempre que haja cliente.
+        """
         return True
 
     def cliente(self) -> Any:
-        """Cliente do SDK oficial, criado uma vez por processo.
+        """Cliente PayPal do processo — REST nativo, biblioteca padrão.
 
-        Três armadilhas da API 2.4.0, todas apanhadas a testar a sério:
-        (1) não aceita ``client_id=``; (2) ``from_environment(client_id=...)``
-        rebenta em ``clone_with``; (3) os controladores recebem
-        ``options={"body": ...}`` / ``options={"id": ...}``, não
-        ``body=``/``order_id=`` como argumentos nomeados.
+        Antes construía-se aqui o ``paypal-server-sdk``. Deixou de ser: o SDK
+        não é MIT (licença própria da PayPal) e traz ~40 MB de modelos gerados
+        para fazer quatro chamadas HTTP. O substituto está em
+        ``backend/finance/paypal_rest.py`` e expõe a **mesma forma**
+        (``.orders.create_order(options={"body": ...})``), pelo que nenhuma
+        outra linha deste ficheiro mudou de lógica.
 
-        A assinatura do SDK não é a que os exemplos sugerem: não aceita
-        ``client_id=``/``client_secret=`` (dá ``TypeError: unexpected keyword
-        argument``). Usa-se ``from_environment(**overrides)``, que lê
-        ``PAYPAL_CLIENT_ID``/``PAYPAL_CLIENT_SECRET`` do ambiente.
-
-        `PAYPAL_BASE_URL` permite apontar o SDK para outro servidor. Serve
-        para dois casos concretos: um sandbox local em teste (é assim que o
-        caminho completo é provado sem internet) e um proxy de saída em
-        produção. Sem a variável, o SDK usa o URL oficial do ambiente.
+        ``PAYPAL_BASE_URL`` continua a mandar o cliente para outro servidor:
+        é o gancho que permite provar o caminho completo contra o PayPal falso
+        dos testes, sem internet e sem conta.
         """
         if self._cliente is not None:
             return self._cliente
-        try:
-            from paypalserversdk.paypal_serversdk_client import (
-                PaypalServersdkClient,
-            )
-        except ImportError as exc:  # pragma: no cover - depende do ambiente
-            raise ExternalServiceError(
-                "paypal-server-sdk não instalado (pip install paypal-server-sdk)"
-            ) from exc
-        # As credenciais não se passam como `client_id=`/`client_secret=`
-        # (TypeError), nem `from_environment(client_id=...)` (TypeError em
-        # clone_with). A forma que funciona com 2.4.0 é esta:
-        #   ClientCredentialsAuthCredentials(o_auth_client_id=..., o_auth_client_secret=...)
-        try:
-            from paypalserversdk.http.auth.o_auth_2 import (
-                ClientCredentialsAuthCredentials,
-            )
-            from paypalserversdk.paypal_serversdk_client import Environment
-        except ImportError as exc:  # pragma: no cover
-            raise ExternalServiceError(f"SDK PayPal incompleto: {exc}") from exc
+
+        from backend.finance.paypal_rest import ClientePayPal
 
         base_url = (os.environ.get("PAYPAL_BASE_URL") or "").strip()
         try:
-            self._cliente = PaypalServersdkClient(
-                client_credentials_auth_credentials=ClientCredentialsAuthCredentials(
-                    o_auth_client_id=settings.paypal_client_id,
-                    o_auth_client_secret=settings.paypal_client_secret,
-                ),
-                # `environment="sandbox"` (string) dá KeyError: 'sandbox' na
-                # altura de montar o URL — tem de ser o enum.
-                environment=Environment.from_value(
-                    "sandbox" if self.sandbox else "production",
-                    Environment.SANDBOX,
-                ),
+            self._cliente = ClientePayPal(
+                client_id=settings.paypal_client_id,
+                client_secret=settings.paypal_client_secret,
+                sandbox=self.sandbox,
+                base_url=base_url,
             )
-        except (TypeError, ValueError) as exc:  # pragma: no cover - varia com a versão
+        except (TypeError, ValueError) as exc:
             raise ExternalServiceError(
-                f"SDK PayPal com assinatura inesperada ({exc}). "
-                "Versão testada: paypal-server-sdk==2.4.0."
+                f"Cliente PayPal não construído: {type(exc).__name__}: {exc}"
             ) from exc
         if base_url:
-            self._apontar_para(base_url)
+            log.warning(
+                "PayPal apontado para %s (ambiente %s) por PAYPAL_BASE_URL. "
+                "É para teste — não usar em produção.",
+                base_url,
+                "sandbox" if self.sandbox else "production",
+            )
         return self._cliente
 
     def _apontar_para(self, base_url: str) -> None:
@@ -315,33 +308,13 @@ class PayPalCobranca:
                 raw={"payload": payload, "faltam": self.faltam()},
             )
 
+        # Envia-se o `payload` (dicionário) e não um `OrderRequest` do SDK:
+        # é exactamente o mesmo JSON, e assim o corpo não depende de o SDK
+        # oficial estar instalado. O `payload` é montado acima e é a
+        # representação fiel do corpo REST que a PayPal documenta.
         try:
-            from paypalserversdk.models.checkout_payment_intent import (
-                CheckoutPaymentIntent,
-            )
-            from paypalserversdk.models.money import Money
-            from paypalserversdk.models.order_request import OrderRequest
-            from paypalserversdk.models.purchase_unit_request import (
-                PurchaseUnitRequest,
-            )
-        except ImportError as exc:  # pragma: no cover
-            raise ExternalServiceError(
-                f"Modelos do SDK PayPal indisponíveis: {exc}"
-            ) from exc
-
-        pedido = OrderRequest(
-            intent=CheckoutPaymentIntent.CAPTURE,
-            purchase_units=[
-                PurchaseUnitRequest(
-                    reference_id=reference_id or f"ref-{int(time.time())}",
-                    description=descricao[:127],
-                    amount=Money(currency_code=moeda, value=f"{valor_usd:.2f}"),
-                )
-            ],
-        )
-        try:
-            resposta = self.cliente().orders.create_order(options={"body": pedido})
-        except Exception as exc:  # noqa: BLE001 - o SDK levanta tipos variados
+            resposta = self.cliente().orders.create_order(options={"body": payload})
+        except Exception as exc:  # noqa: BLE001 - rede, HTTP e parsing falham assim
             raise ExternalServiceError(
                 f"PayPal recusou a criação do pedido: {type(exc).__name__}: {exc}"
             ) from exc
@@ -531,8 +504,11 @@ class PayPalCobranca:
             "configurado": self.configurado,
             "faltam": self.faltam(),
             "modo": "sandbox" if self.sandbox else "live",
-            "sdk_oficial_instalado": self._sdk_disponivel(),
-            "sdk_pacote": "paypalserver-sdk (import: paypalserversdk)",
+            "cliente": "REST nativo (biblioteca padrão, sem dependências)",
+            "cliente_dependencias": [],
+            "sdk_oficial_instalado": _sdk_instalado(),
+            "sdk_pacote": "paypal-server-sdk (opcional; não é MIT — não é requisito)",
+            "sdk_necessario": False,
             "toolkit_instalado": bool(ferramentas),
             "ferramentas_do_agente": len(ferramentas),
             "moedas": list(MOEDAS_SUPORTADAS),

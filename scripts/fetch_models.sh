@@ -11,9 +11,14 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Os nomes dos ficheiros vêm de `backend/config/settings.py` — descoberto por
+# auditoria: o script gravava `kokoro-v1.0.q8.onnx` + `voices-v1.0.npz` e o
+# código lia `kokoro-q8.onnx` + `voices/*.bin`. Os dois nunca se encontravam:
+# o download dizia «ok» e o motor de voz dizia «modelo ausente». Duas verdades
+# sobre o mesmo disco. Agora há uma só fonte.
 DEST="$ROOT/models/kokoro"
-MODEL="$DEST/kokoro-v1.0.q8.onnx"
-VOICES="$DEST/voices-v1.0.npz"
+MODEL="$DEST/kokoro-q8.onnx"
+VOICES_DIR="$DEST/voices"
 EXPECTED_SHA="fbae9257e1e05ffc727e951ef9b9c98418e6d79f1c9b6b13bd59f5c9028a1478"
 NPM="https://registry.npmjs.org"
 TMP="$(mktemp -d)"
@@ -23,7 +28,7 @@ mkdir -p "$DEST"
 
 sha_of() { sha256sum "$1" | cut -d' ' -f1; }
 
-if [[ -f "$MODEL" && -f "$VOICES" ]]; then
+if [[ -f "$MODEL" && -d "$VOICES_DIR" ]] && [[ -n "$(ls -A "$VOICES_DIR" 2>/dev/null)" ]]; then
   if [[ "$(sha_of "$MODEL")" == "$EXPECTED_SHA" ]]; then
     echo "ok: pesos já presentes e verificados em $DEST"
     exit 0
@@ -32,7 +37,21 @@ if [[ -f "$MODEL" && -f "$VOICES" ]]; then
 fi
 
 command -v curl >/dev/null || { echo "erro: curl em falta" >&2; exit 1; }
-PY="${PYTHON:-python3}"
+# Interpretador: `PYTHON` manda; senão o do venv activo (`$VIRTUAL_ENV`), que é
+# o que tem `numpy` quando há um; só no fim o `python3` do sistema. A versão
+# anterior cravava `python3` e falhava dentro de qualquer venv — o script
+# dizia "No module named numpy" com o numpy instalado ao lado.
+if [[ -n "${PYTHON:-}" ]]; then
+  PY="$PYTHON"
+elif [[ -n "${VIRTUAL_ENV:-}" && -x "$VIRTUAL_ENV/bin/python" ]]; then
+  PY="$VIRTUAL_ENV/bin/python"
+else
+  PY="python3"
+fi
+"$PY" -c "import numpy" 2>/dev/null || {
+  echo "erro: $PY não tem numpy (pip install numpy, ou export PYTHON=...)" >&2
+  exit 1
+}
 
 echo "==> 1/3 fragmentos do modelo (kokoro-q8-shards@1.0.0)"
 curl -fsSL "$NPM/kokoro-q8-shards/-/kokoro-q8-shards-1.0.0.tgz" -o "$TMP/shards.tgz"
@@ -65,10 +84,15 @@ if [[ "$GOT" != "$EXPECTED_SHA" ]]; then
 fi
 echo "    sha256 ok ($(du -h "$MODEL" | cut -f1))"
 
-echo "==> 2/3 vozes (kokoro-local-runtime@0.1.0)"
-curl -fsSL "$NPM/kokoro-local-runtime/-/kokoro-local-runtime-0.1.0.tgz" -o "$TMP/voices.tgz"
+echo "==> 2/3 vozes (kokoro-js@1.2.1)"
+# Fonte corrigida por auditoria. O `kokoro-local-runtime@0.1.0` que aqui estava
+# traz **28 vozes, todas inglesas** (`af_*`, `am_*`). O código — e os testes —
+# pedem `pf_dora`, `pm_alex` e `pm_santa`, que são portuguesas: com aquele
+# pacote o português offline falhava sempre, mesmo com o modelo descarregado.
+# O `kokoro-js@1.2.1` traz as 54 vozes da v1.0, incluindo as três PT.
+curl -fsSL "$NPM/kokoro-js/-/kokoro-js-1.2.1.tgz" -o "$TMP/voices.tgz"
 tar -xzf "$TMP/voices.tgz" -C "$TMP"
-"$PY" - "$TMP" "$VOICES" <<'PY'
+"$PY" - "$TMP" "$VOICES_DIR" <<'PY'
 import sys
 from pathlib import Path
 
@@ -80,19 +104,18 @@ src, dest = Path(sys.argv[1]), Path(sys.argv[2])
 bins = sorted(src.rglob("voices/*.bin"))
 if not bins:
     sys.exit("erro: nenhum voices/*.bin dentro do .tgz")
-out = {}
+dest.mkdir(parents=True, exist_ok=True)
 for path in bins:
     flat = np.fromfile(path, dtype=np.float32)
     if flat.size != 510 * 256:
         sys.exit(f"erro: {path.name} tem {flat.size} floats, esperado {510*256}")
-    out[path.stem] = flat.reshape(510, 256)
-np.savez(dest, **out)
-print(f"    {len(out)} vozes -> {dest.name}")
+    (dest / f"{path.stem}.bin").write_bytes(flat.astype(np.float32).tobytes())
+print(f"    {len(bins)} vozes -> {dest}/")
 PY
 
 echo "==> 3/3 verificação final"
 [[ -f "$MODEL" ]] || { echo "erro: modelo ausente" >&2; exit 1; }
-[[ -f "$VOICES" ]] || { echo "erro: vozes ausentes" >&2; exit 1; }
+[[ -d "$VOICES_DIR" ]] || { echo "erro: pasta de vozes ausente" >&2; exit 1; }
 "$PY" - "$ROOT" <<'PY'
 import sys
 from pathlib import Path

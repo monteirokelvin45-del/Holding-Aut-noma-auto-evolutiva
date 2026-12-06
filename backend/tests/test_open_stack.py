@@ -626,11 +626,18 @@ def test_tts_available_expoe_os_motores_offline():
     assert motores["kokoro"] is True, "pesos em models/kokoro/ deviam ser detectados"
     assert motores["espeak_ng"] is True, "espeakng-loader devia ser detectado"
     assert set(motores) >= {"edge_tts", "kokoro", "chatterbox", "piper", "espeak_ng"}
-    # O nome mudou: o instalador grava kokoro-q8.onnx (remontado de 6
-    # fragmentos com SHA verificado), não o kokoro-v1.0.q8.onnx do
-    # fetch_models.sh.
-    assert Path("models/kokoro/kokoro-q8.onnx").is_file(), (
-        "correr scripts/instalar_motor_local.sh"
+    # Os caminhos vêm de `settings` — a fonte única. Antes havia três
+    # definições e duas apontavam para ficheiros que o instalador nunca
+    # escrevia. Este teste lê o caminho do próprio código em vez de o cravar,
+    # para que voltem a divergir só se alguém voltar a duplicar a definição.
+    from backend.config.settings import settings
+
+    assert Path(settings.kokoro_modelo_onnx).is_file(), (
+        f"modelo ausente: {settings.kokoro_modelo_onnx} — correr "
+        "`bash scripts/fetch_models.sh`"
+    )
+    assert Path(settings.kokoro_vozes_dir).is_dir(), (
+        f"pasta de vozes ausente: {settings.kokoro_vozes_dir}"
     )
 
 

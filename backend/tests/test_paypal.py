@@ -114,7 +114,14 @@ def test_toolkit_recusa_executar_sem_credenciais():
 # --------------------------------------------------------------------------
 def test_diagnostico_admite_que_o_saque_para_mocambique_nao_esta_resolvido():
     d = paypal_cobranca.diagnostico()
-    assert d["sdk_oficial_instalado"] is True
+    # O caminho do dinheiro deixou de depender do SDK da PayPal (licença
+    # própria, não MIT). O cliente é REST nativo: zero dependências.
+    assert d["cliente_dependencias"] == []
+    assert d["sdk_necessario"] is False
+    assert "REST nativo" in d["cliente"]
+    # `sdk_oficial_instalado` continua a dizer a verdade sobre o ambiente,
+    # seja qual for — não se força um valor para o teste passar.
+    assert isinstance(d["sdk_oficial_instalado"], bool)
     assert d["moedas"] == ["USD", "EUR"]
     assert "NÃO RESOLVIDO" in d["sacar_para_mocambique"]
     assert "Wise" in d["sacar_para_mocambique"]
@@ -123,16 +130,24 @@ def test_diagnostico_admite_que_o_saque_para_mocambique_nao_esta_resolvido():
     assert "paypalrestsdk" in d["descontinuados_a_evitar"]
 
 
-def test_o_import_do_sdk_oficial_e_paypalserversdk():
+def test_o_nome_do_pacote_oficial_nao_e_o_da_documentacao():
     """O nome real do pacote não é o que a documentação escreve.
 
     `from paypal_server_sdk.models import ...` — como aparece em vários
-    exemplos — dá ModuleNotFoundError: o top_level.txt do pacote diz
-    `paypalserversdk`. Este teste fixa o nome que funciona.
+    exemplos — dá ModuleNotFoundError: o ``top_level.txt`` do pacote diz
+    ``paypalserversdk``, sem segundo underscore.
+
+    Este teste antes afirmava ``find_spec("paypalserversdk") is not None``, ou
+    seja, **exigia o SDK instalado** para passar — e portanto falhava em
+    qualquer ambiente limpo, incluindo o CI. Um teste que depende de uma
+    dependência opcional mede o ambiente, não o código.
+
+    Agora afirma o que é verdadeiro em qualquer máquina: o nome errado não
+    existe. O caminho do dinheiro não depende de nenhum dos dois — ver
+    ``paypal_rest.py``.
     """
     import importlib
 
-    assert importlib.util.find_spec("paypalserversdk") is not None
     assert importlib.util.find_spec("paypal_server_sdk") is None
 
 
