@@ -157,15 +157,34 @@ if [ -z "$URL_PUBLICO" ]; then
 fi
 
 # ---------------------------------------------------------------- 5. provar
-echo "a confirmar que o túnel serve mesmo..."
-for _ in $(seq 1 30); do
-  if curl -fsS "$URL_PUBLICO/health" >/dev/null 2>&1; then break; fi
-  sleep 2
+# PROVAR, e não desistir. Antes isto dava até 60 s e depois SEGUIA NA MESMA,
+# com um AVISO. Resultado medido no run 47637536418: o túnel anunciou
+# `racing-dozen-created-praise.trycloudflare.com`, o script publicou-o, e todos
+# os pedidos a esse endereço devolveram **530** do Cloudflare — o DNS do túnel
+# ainda não propagava. A sonda, que já esperava pelo servidor, testou o backend
+# e reportou «HTTP 530». Publicar um endereço que não serve é pior do que não
+# publicar nenhum: o APK fica com um endereço que parece bom e não funciona.
+#
+# Agora: até 150 s (o DNS do trycloudflare pode levar mais de dois minutos), e
+# se continuar a não dar 200, FALHA em vez de publicar uma mentira.
+echo "a confirmar que o túnel serve mesmo (até 150 s)..."
+CODIGO="000"
+for tentativa in $(seq 1 50); do
+  CODIGO=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 \
+    "$URL_PUBLICO/health" 2>/dev/null || echo "000")
+  if [ "$CODIGO" = "200" ]; then
+    echo "túnel a servir (tentativa $tentativa)"
+    break
+  fi
+  sleep 3
 done
-CODIGO=$(curl -s -o /dev/null -w "%{http_code}" "$URL_PUBLICO/health" 2>/dev/null || echo "000")
 if [ "$CODIGO" != "200" ]; then
-  echo "AVISO: o túnel respondeu $CODIGO em vez de 200."
-  echo "        (o URL pode demorar a propagar; continua a tentar)"
+  echo "ERRO: o túnel anunciou-se mas não serve (HTTP $CODIGO em 150 s)."
+  echo "      Últimas linhas do túnel:"
+  tail -20 /tmp/tunel.log || true
+  kill "$TUNEL_PID" "$BACKEND_PID" 2>/dev/null
+  publicar_falha "túnel anunciado ($URL_PUBLICO) mas HTTP $CODIGO em 150 s — DNS não propagou ou o cloudflared foi bloqueado"
+  exit 1
 fi
 
 # ---------------------------------------------------------------- 6. entregar
