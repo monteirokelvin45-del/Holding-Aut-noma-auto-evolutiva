@@ -100,6 +100,65 @@ def _estado_cloud_seguro() -> Dict[str, Any]:
         }
 
 
+def _estado_ias_seguro() -> Dict[str, Any]:
+    """Estado das IAs gratuitas e do trabalho que espera por elas.
+
+    Duas perguntas que o dashboard NÃO respondia, e sem as quais «tudo ok» é
+    uma afirmação que ninguém verificou:
+
+      1. Há alguma IA viva? Se não houver, tudo o que aparece escrito no app
+         foi heurística local, e tem de ser lido como tal.
+      2. Há trabalho acumulado à espera de uma IA? Uma holding parada e uma
+         holding saudável eram indistinguíveis: o ``/system/status`` dizia «ok»,
+         o tesouro dizia US$ 0, e ninguém sabia que havia dezenas de tarefas
+         adiadas à espera de um modelo.
+
+    Nunca sonda a rede — isso demora segundos e gasta o limite dos provedores.
+    Devolve o que já se sabe, e diz ``nao_sondado`` quando não se sabe nada. A
+    sonda explícita fica em ``GET /ia/vigia?sondar=true``.
+
+    Import tardio pelo mesmo motivo de :func:`_estado_cloud_seguro`: ``main``
+    ainda não acabou de carregar quando isto é chamado pela primeira vez.
+    """
+    try:
+        from backend.main import _fila_de_trabalho, _ultimo_relatorio_ia
+
+        relatorio = _ultimo_relatorio_ia
+        if relatorio is None:
+            vigia: Dict[str, Any] = {
+                "veredicto": "nao_sondado",
+                "sondas": [],
+                "nota": (
+                    "Nunca se perguntou aos provedores se estão vivos. "
+                    "GET /ia/vigia?sondar=true responde. Até lá, texto sem "
+                    "marca de IA é heurística local."
+                ),
+            }
+        else:
+            dados = relatorio if isinstance(relatorio, dict) else relatorio.to_dict()
+            vigia = {
+                "veredicto": dados.get("veredicto", "desconhecido"),
+                "sondas": [
+                    {
+                        "nome": s.get("nome", ""),
+                        "estado": s.get("estado", ""),
+                        "latencia_ms": s.get("latencia_ms", 0),
+                    }
+                    for s in dados.get("sondas", [])
+                ],
+                "nota": dados.get("nota", ""),
+            }
+
+        fila = _fila_de_trabalho().resumo()
+        return {"vigia": vigia, "fila": fila}
+    except Exception as exc:  # pragma: no cover - durante arranque
+        return {
+            "vigia": {"veredicto": "indeterminado", "sondas": [], "nota": ""},
+            "fila": {"total": 0, "por_fazer": 0, "adiados_por_falta_de_llm": 0},
+            "erro": f"{type(exc).__name__}: {exc}",
+        }
+
+
 class CEOOrchestrator:
     """Coordena todas as camadas. Um ciclo de cada vez (lock global)."""
 
@@ -194,6 +253,10 @@ class CEOOrchestrator:
         # tem de o ver aqui, no topo do APK, e não descobri-lo quando um
         # despacho falha sem explicação.
         "cloud": _estado_cloud_seguro(),
+        # As IAs e a fila, no mesmo sítio que a cloud: o dono tem de ver aqui,
+        # no topo, que uma tarefa está à espera de um modelo — e não descobrir
+        # mais tarde que a holding esteve parada três dias a dizer «ok».
+        "ias": _estado_ias_seguro(),
     }
 
     # ------------------------------------------------------------------- ciclo
