@@ -207,7 +207,13 @@ def _como_dict(valor: Any) -> Dict[str, Any]:
 
 
 def _texto_de(opportunity: Dict[str, Any]) -> str:
-    """Todo o texto disponível sobre a oportunidade, em minúsculas."""
+    """Todo o texto disponível sobre a oportunidade, em minúsculas.
+
+    Inclui o `repo` do sinal: num bounty, o dono é **o repositório que paga**.
+    Sem isto, o portão 3 dizia «dono não identificado» sobre uma oportunidade
+    cujo pagador está escrito no próprio sinal — um dado que existia e era
+    ignorado.
+    """
     sinal = _como_dict(opportunity.get("signal"))
     partes = [
         str(opportunity.get("title") or ""),
@@ -215,6 +221,7 @@ def _texto_de(opportunity: Dict[str, Any]) -> str:
         str(opportunity.get("raw_excerpt") or ""),
         str(opportunity.get("niche") or ""),
         str(sinal.get("description") or ""),
+        str(sinal.get("repo") or ""),
     ]
     return _sem_acentos(" ".join(partes).lower())
 
@@ -273,8 +280,18 @@ def avaliar(opportunity: Dict[str, Any]) -> Veredicto:
         ))
 
     # ---- 3. dono estreito e alcançável -------------------------------
+    # Duas provas possíveis, por ordem de força:
+    #   a) o sinal traz `dono_declarado` (num bounty, o repo que paga) — é um
+    #      pagador concreto, não um segmento de mercado;
+    #   b) o texto nomeia um sector de NOS_DE_DONO.
+    dono_declarado = str(sinal.get("repo") or "").strip()
     dono = _contem(texto, NOS_DE_DONO)
-    if dono:
+    if dono_declarado:
+        portoes.append(Portao(
+            3, PORTOES[3], 2,
+            f"dono identificável: pagador declarado ({dono_declarado[:60]})",
+        ))
+    elif dono:
         portoes.append(Portao(
             3, PORTOES[3], 2,
             f"dono identificável: {NOS_DE_DONO[dono]}",
@@ -288,6 +305,12 @@ def avaliar(opportunity: Dict[str, Any]) -> Veredicto:
     # ---- 4. urgência e recorrência -----------------------------------
     # Recorrência mede-se pelo tipo de tarefa; urgência pelo decaimento
     # temporal que o scout já calcula. Um sinal de 40 dias não é urgente.
+    # `dono` é `dono or dono_declarado`: a versão anterior exigia
+    # `NOS_DE_DONO` (sector) e ignorava um pagador declarado no sinal. O
+    # portão 3 já reconhecia esse pagador; o 4 não. Resultado: um bounty de
+    # clínica com pagador concreto levava 1 onde a regra escrita prevê 2 —
+    # dois portões a discordar sobre o que é «ter dono».
+    dono = dono or dono_declarado
     if tarefa and dono:
         base = 2
         motivo = "tarefa de linguagem num mercado com dono — costuma ser semanal"

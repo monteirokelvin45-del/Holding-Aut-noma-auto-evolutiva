@@ -107,6 +107,15 @@ class Veredicto:
         }
 
 
+#: Tipos de artefacto que relatam o que se viu e não entregam nada avaliável.
+TIPOS_DE_DIAGNOSTICO = frozenset({"scan", "scout_report", "relatorio", "diagnostico"})
+
+
+def _e_diagnostico(artefacto: Dict[str, Any]) -> bool:
+    """É um relatório de observação, não uma entrega de conteúdo?"""
+    return str(artefacto.get("type") or "").strip().lower() in TIPOS_DE_DIAGNOSTICO
+
+
 def _texto_do_artefacto(artefacto: Any) -> str:
     """Todo o texto de um artefacto, seja dict, str ou lista."""
     if isinstance(artefacto, str):
@@ -192,6 +201,17 @@ def verificar(
         faltam: List[str] = []
         for artefacto in uteis:
             if not isinstance(artefacto, dict):
+                continue
+            # Diagnósticos não são entregas.
+            #
+            # O Scout devolve sempre um artefacto `{"type": "scan", ...}` com
+            # o relatório da varredura, além das propostas. Esse relatório não
+            # tem — nem pode ter — `idea`/`cta`/`risks`: é o que se viu, não o
+            # que se propõe. Aplicar-lhe os campos obrigatórios reprovava TODA
+            # a execução do Scout, mesmo com propostas completas ao lado, e a
+            # mensagem («faltam campos: cta, hypothesis, idea, risks») escondia
+            # que a entrega estava bem.
+            if _e_diagnostico(artefacto):
                 continue
             for campo in campos_obrigatorios:
                 if not artefacto.get(campo):

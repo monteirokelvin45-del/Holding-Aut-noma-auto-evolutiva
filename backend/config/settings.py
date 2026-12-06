@@ -596,14 +596,16 @@ def _build_settings() -> Settings:
         scout_sources=env_list(
             "SCOUT_SOURCES",
             [
+                # Fontes com implementação real. As quatro que aqui estavam
+                # (`gumroad`, `appsumo`, `youtube_trending`, `tiktok_creative`)
+                # não tinham uma única linha de código: o `scan_sources` nunca
+                # as tratava e o diagnóstico culpava a falta de Crawl4AI. Um
+                # ciclo com metade das fontes a fingir não é um ciclo.
                 "github_trending",
+                "github_bounties",   # pagamento DECLARADO, não inferido
                 "reddit_sideproject",
                 "reddit_entrepreneur",
                 "reddit_passiveincome",
-                "gumroad",
-                "appsumo",
-                "youtube_trending",
-                "tiktok_creative",
             ],
         ),
         scout_interval_minutes=env_int("SCOUT_INTERVAL_MINUTES", 360, minimum=30),

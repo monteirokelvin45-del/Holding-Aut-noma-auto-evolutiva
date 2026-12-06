@@ -95,7 +95,13 @@ SUBREDDITS = {
 }
 
 # Fontes sem endpoint público estável: exigem chave/API oficial ou Crawl4AI.
-SOURCES_REQUIRING_TOOLING = {"gumroad", "appsumo", "youtube_trending", "tiktok_creative"}
+#: Fontes que existem na configuração e **não têm implementação**. Não são
+#: «requerem ferramenta»: exigem código que nunca foi escrito. A distinção
+#: importa porque a mensagem anterior mandava instalar Crawl4AI — e instalar
+#: 1 GB de Playwright não cria um `_fetch_gumroad` que não existe.
+SOURCES_SEM_IMPLEMENTACAO = {"gumroad", "appsumo", "youtube_trending", "tiktok_creative"}
+#: Nome antigo, mantido para não partir importadores externos.
+SOURCES_REQUIRING_TOOLING = SOURCES_SEM_IMPLEMENTACAO
 
 
 def _http_get_json(url: str, headers: Optional[Dict[str, str]] = None,
@@ -237,6 +243,56 @@ class ScoutHunter(BaseSquad):
                 )
             )
         return opportunities
+
+    def _fetch_github_bounties(self, limit: int = 10) -> List[ScoutOpportunity]:
+        """Issues com recompensa declarada — pagamento explícito, não inferido.
+
+        Cada oportunidade carrega `valor_declarado_usd` e `proveniencia_valor`,
+        para o portão 1 (dor / gasto existente) ter um facto e para quem decidir
+        avançar saber que o valor foi *lido de um texto*, não confirmado.
+        """
+        from .fonte_bounties import pagar_por_trabalho
+
+        resultado = pagar_por_trabalho(limite=max(limit, 10))
+        if not resultado.get("ok"):
+            log.info("Scout: bounties indisponíveis (%s)", resultado.get("motivo"))
+            return []
+
+        oportunidades: List[ScoutOpportunity] = []
+        for item in resultado["itens"]:
+            texto = f"{item['titulo']} {item['repo']}"
+            valor = float(item["valor_declarado_usd"])
+            oportunidades.append(
+                ScoutOpportunity(
+                    id=self.stable_id("opp", "bounty", item["url"]),
+                    source="github_bounties",
+                    title=item["titulo"],
+                    url=item["url"],
+                    signal={
+                        "valor_declarado_usd": valor,
+                        "proveniencia_valor": item["proveniencia_valor"],
+                        "comentarios": item["comentarios"],
+                        "repo": item["repo"],
+                        "created_at": item["criado_em"],
+                        "license": "n/a",
+                    },
+                    niche=self._guess_niche(texto),
+                    demand_score=self._score_demand(
+                        primary=int(valor),
+                        secondary=int(item["comentarios"]),
+                        engagement=int(item["comentarios"]),
+                        age_days=self._age_days(item["criado_em"]),
+                    ),
+                    squad_type=self._guess_squad(texto),
+                    rationale=(
+                        f"recompensa declarada de ${valor:,.0f} em {item['repo']}; "
+                        f"valor de {item['proveniencia_valor']}, a confirmar no "
+                        "repositório antes de avançar"
+                    ),
+                    raw_excerpt=item["titulo"][:200],
+                )
+            )
+        return oportunidades
 
     def _fetch_reddit(self, source_key: str, limit: int = 10) -> List[ScoutOpportunity]:
         subreddit = SUBREDDITS.get(source_key)
@@ -390,6 +446,8 @@ class ScoutHunter(BaseSquad):
             items: List[ScoutOpportunity] = []
             if source == "github_trending":
                 items = self._fetch_github_trending()
+            elif source == "github_bounties":
+                items = self._fetch_github_bounties()
             elif source in SUBREDDITS:
                 items = self._fetch_reddit(source)
             elif source == "deep_research":
@@ -404,15 +462,21 @@ class ScoutHunter(BaseSquad):
                 research_used.append(meta)
             if source in SOURCES_REQUIRING_TOOLING and not items:
                 availability = research_backends.availability()
-                reason = (
-                    "pesquisa profunda sem resultados legíveis"
-                    if availability["active"] != "native"
-                    else "requer Crawl4AI/GPT-Researcher ou chave oficial"
-                    f" (motores prontos: {availability['active']})"
-                )
+                if source in SOURCES_SEM_IMPLEMENTACAO:
+                    # Diagnóstico verdadeiro: não falta ferramenta, falta
+                    # código. Dizer «requer Crawl4AI» mandava instalar 1 GB
+                    # para resolver um problema que a instalação não resolve.
+                    reason = "fonte sem implementação (extractor nunca escrito)"
+                elif availability["active"] != "native":
+                    reason = "pesquisa profunda sem resultados legíveis"
+                else:
+                    reason = (
+                        "extractor nativo devolveu nada"
+                        f" (motores prontos: {availability['active']})"
+                    )
                 skipped.append({"source": source, "reason": reason})
                 continue
-            if source not in ("github_trending", "deep_research", *SUBREDDITS.keys()):
+            if source not in ("github_trending", "github_bounties", "deep_research", *SUBREDDITS.keys()):
                 skipped.append({"source": source, "reason": "fonte desconhecida"})
                 continue
             per_source[source] = len(items)
@@ -763,23 +827,59 @@ class ScoutHunter(BaseSquad):
             skipped=scan["sources_skipped"],
         )
 
-        status = "completed" if scan["total_found"] else "blocked"
+        # Estado honesto: encontrar sinais não é produzir propostas.
+        #
+        # A versão anterior escrevia `completed` sempre que havia sinais na
+        # rede (8, num ciclo medido), mesmo com 0 viáveis e 0 propostas. O
+        # harness chumbava depois com «campos_em_falta» — uma mensagem que
+        # aponta para um artefacto incompleto quando a causa real é não haver
+        # nada a propor. O ciclo ficava `awaiting_validation` para sempre, e o
+        # relatório fazia crer que faltava preencher campos em vez de dizer que
+        # nenhum sinal passou os portões.
+        if proposals:
+            status = "completed"
+        elif scan["total_found"]:
+            # Sinais existem, nenhum serve. É um resultado, não uma conclusão.
+            status = "awaiting_validation"
+        else:
+            status = "blocked"
         summary = (
             f"{scan['total_found']} oportunidades encontradas, "
             f"{scan['viable_count']} passaram os portões. "
             f"Fontes consultadas: {', '.join(scan['sources_fetched']) or 'nenhuma'}."
         )
-        blockers = (
-            []
-            if scan["total_found"]
-            else [
+        if not scan["total_found"]:
+            blockers = [
                 {
                     "reason": "nenhum sinal obtido",
                     "skipped_sources": scan["sources_skipped"],
                     "hint": "Verificar conectividade ou configurar CRAWL4AI_ENABLED/GITHUB_TOKEN.",
                 }
             ]
-        )
+        elif not proposals:
+            # A causa mais frequente diz-se em números, não em adjectivos.
+            portoes = scan.get("portoes") or {}
+            # Estrutura real: {"eliminadas_por_portao": {"1 — dor / ...": 8}}.
+            por_portao = (portoes.get("eliminadas_por_portao") or {}) if isinstance(
+                portoes, dict
+            ) else {}
+            pior = sorted(por_portao.items(), key=lambda kv: int(kv[1] or 0), reverse=True)[:1]
+            blockers = [
+                {
+                    "reason": "sinais sem procura de pagamento comprovada",
+                    "found": scan["total_found"],
+                    "viable": scan["viable_count"],
+                    "portoes": portoes,
+                    "hint": (
+                        "Nenhum sinal passou os 6 portões. A fonte "
+                        "`github_bounties` exprime pagamento declarado e é a "
+                        "única em que o portão 1 tem facto em vez de inferência."
+                    ),
+                    "portao_mais_reprovado": pior[0][0] if pior else None,
+                }
+            ]
+        else:
+            blockers = []
         return self._verificar_antes_de_concluir(SquadRunResult(
             squad_id="scout",
             squad_type=self.squad_type,

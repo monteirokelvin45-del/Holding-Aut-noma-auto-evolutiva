@@ -56,6 +56,11 @@ class SmokeTest:
     deadline_at: str
     min_clicks: int
     min_conversion_rate: float
+    #: Houve decisão de preço? `False` = ninguém a tomou e a página diz
+    #: "gratuito" por omissão. Fica depois dos campos obrigatórios porque um
+    #: `default` antes deles não é Python válido — e fica com omissão para não
+    #: invalidar registos já gravados no cofre.
+    price_anchored: bool = False
     clicks: int = 0
     unique_clicks: int = 0
     signups: int = 0
@@ -142,7 +147,13 @@ class DemandValidator:
         log.info("Cemitério OK para '%s' (corpus=%s).", idea[:60], cemetery["corpus_size"])
 
         # ---- 2. copy do teste (LLM opcional) -------------------------------
-        copy = self._generate_copy(idea, niche, cta, price_anchor_usd)
+        # Chega ``None`` quando o scout não encontrou âncora de preço.
+        # Passa a ``0.0`` só DEPOIS de registar que faltava: substituir o
+        # ``None`` em silêncio faria a página dizer "gratuito" sem que
+        # ninguém soubesse que a decisão de preço nunca foi tomada.
+        ancoragem_declarada = price_anchor_usd is not None and float(price_anchor_usd) > 0
+        price_anchor_usd = float(price_anchor_usd or 0.0)
+        copy = self._generate_copy(idea, niche, cta, price_anchor_usd or None)
 
         clicks_goal = int(min_clicks or settings.smoke_min_clicks)
         conversion_goal = float(
@@ -186,6 +197,10 @@ class DemandValidator:
             hypothesis=(hypothesis or copy["hypothesis"])[:500],
             cta=cta[:160],
             price_anchor_usd=round(float(price_anchor_usd), 2),
+            # Sem âncora de preço a página diz "gratuito" — mas isso é uma
+            # omissão, não uma decisão. Este campo separa as duas coisas:
+            # `False` = ninguém definiu preço; `True` = foi definido e é 0.
+            price_anchored=ancoragem_declarada,
             status="running",
             created_at=created.replace(microsecond=0).isoformat(),
             deadline_at=deadline,
@@ -490,7 +505,14 @@ class DemandValidator:
                 prompt=(
                     "Escreve copy de uma landing page de validação de demanda.\n"
                     f"IDEIA: {idea}\nNICHO: {niche or 'geral'}\nCTA: {cta}\n"
-                    f"ÂNCORA DE PREÇO: ${price_anchor_usd:.2f}\n\n"
+                    # ``price_anchor_usd`` pode ser ``None``: ``_decidir_preco``
+                    # devolve ``(None, motivo)`` quando não há âncora defensável.
+                    # Formatar ``None`` com ``:.2f`` lançava ``TypeError``, e o
+                    # ``except`` genérico engolia-o: o LLM nunca era chamado com
+                    # preço nenhum e a mensagem não sugeria a causa.
+                    "ÂNCORA DE PREÇO: "
+                    + (f"${price_anchor_usd:.2f}" if price_anchor_usd is not None else "sem âncora")
+                    + "\n\n"
                     "Devolve JSON com as chaves: headline (máx 70 chars), "
                     "subheadline (máx 160), bullets (3 strings curtas), "
                     "hypothesis (1 frase). Português europeu/moçambicano, "
@@ -573,7 +595,12 @@ class DemandValidator:
         bullet_html = "\n".join(f"        <li>{safe(str(b))}</li>" for b in bullets)
         price_block = (
             f'<p class="price">Pré-venda de fundador: <strong>${price_anchor_usd:.2f}</strong></p>'
-            if price_anchor_usd > 0
+            # ``None`` = não há âncora de preço defensável (ver
+            # `preco_mercado.decidir`). Comparar ``None > 0`` lançava
+            # ``TypeError`` e o ciclo abortava o smoke test. ``None`` e
+            # ``0.0`` dão a mesma página ("gratuito"), mas por razões
+            # diferentes — e o registo guarda qual foi.
+            if (price_anchor_usd or 0) > 0
             else '<p class="price">Acesso antecipado <strong>gratuito</strong> para a lista VIP</p>'
         )
         return f"""<!DOCTYPE html>
