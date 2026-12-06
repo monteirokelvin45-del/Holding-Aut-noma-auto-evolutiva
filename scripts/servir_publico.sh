@@ -36,6 +36,49 @@ cd "$RAIZ" || exit 1
 # e um bloco em buffer chega depois de o utilizador já ter desistido.
 export PYTHONUNBUFFERED=1
 
+# ------------------------------------------------------------------ 0. falhas
+# Uma falha do servidor tem de ser legível de QUALQUER lado.
+#
+# Motivo concreto: o job «Servir backend público» falhou em 71 s no run
+# 47634803386 e eu não consegui ler o log. Os logs do runner são servidos de
+# `productionresultssa18.blob.core.windows.net`, que o sandbox de
+# desenvolvimento não alcança; no telemóvel é preciso abrir a interface do
+# GitHub, escolher o run, abrir o job e expandir o passo — e às vezes o log
+# expira antes disso. Resultado: um job vermelho que não diz porquê.
+#
+# Esta função publica o motivo no ramo `estado-servidor`, num ficheiro com nome
+# estável ao lado do `ligacao.json`. Lê-se com um pedido HTTP, de qualquer
+# sítio, sem interface nenhuma.
+publicar_falha() {
+  local motivo="$1"
+  echo "FALHA: $motivo"
+  if [ -z "${GITHUB_REPOSITORY:-}" ] || [ -z "${GH_TOKEN:-}" ]; then
+    return 0
+  fi
+  (
+    cd /tmp && rm -rf pub_falha && mkdir pub_falha && cd pub_falha
+    git init -q -b estado-servidor
+    python3 - "$motivo" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" <<'PYJSON' > falha_servidor.json
+import json, sys, os, platform, shutil
+motivo, quando = sys.argv[1], sys.argv[2]
+print(json.dumps({
+    "ok": False,
+    "motivo": motivo,
+    "quando": quando,
+    "run": os.environ.get("GITHUB_RUN_ID", ""),
+    "python": platform.python_version(),
+    "cloudflared": shutil.which("cloudflared") or "ausente",
+}, ensure_ascii=False, indent=2))
+PYJSON
+    git add falha_servidor.json
+    git -c user.name="automaton-servidor" -c user.email="servidor@ai-automaton-corp" \
+        commit -q -m "falha do servidor: $motivo" || return 0
+    git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+        estado-servidor 2>/dev/null \
+      || echo "AVISO: não consegui publicar a falha em estado-servidor"
+  ) || true
+}
+
 echo "==============================================================="
 echo "  Backend público da holding"
 echo "==============================================================="
@@ -73,6 +116,8 @@ done
 if ! curl -fsS "http://127.0.0.1:$PORTA/health" >/dev/null 2>&1; then
   echo "ERRO: o backend não respondeu em 40 s. Últimas linhas:"
   tail -30 /tmp/backend_publico.log
+  ULTIMA=$(grep -iE "error|erro|traceback|exception" /tmp/backend_publico.log | tail -1 || true)
+  publicar_falha "backend não respondeu em 40 s: ${ULTIMA:-sem erro no log}"
   exit 1
 fi
 echo "backend a responder"
@@ -82,7 +127,7 @@ if ! command -v cloudflared >/dev/null 2>&1; then
   echo "a descarregar cloudflared..."
   URL_BIN="https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64"
   if ! curl -fsSL --retry 3 -o /tmp/cloudflared "$URL_BIN"; then
-    echo "ERRO: não consegui descarregar o cloudflared"
+    publicar_falha "não consegui descarregar o cloudflared de github releases"
     exit 1
   fi
   chmod +x /tmp/cloudflared
@@ -105,7 +150,9 @@ done
 if [ -z "$URL_PUBLICO" ]; then
   echo "ERRO: o túnel não anunciou um URL em 60 s. Log:"
   tail -20 /tmp/tunel.log
+  ULTIMA=$(grep -iE "error|erro|failed|denied" /tmp/tunel.log | tail -1 || true)
   kill "$BACKEND_PID" "$TUNEL_PID" 2>/dev/null
+  publicar_falha "túnel sem URL em 60 s: ${ULTIMA:-log vazio}"
   exit 1
 fi
 

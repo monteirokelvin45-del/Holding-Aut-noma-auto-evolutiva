@@ -1887,6 +1887,10 @@ jobs:
           if [ "$MIN" -lt 5 ]; then MIN=5; fi
           if [ "$MIN" -gt 350 ]; then MIN=350; fi
           echo "minutos efectivos: $MIN"
+          # O exit code do script é o do job. Verificado: `set -uo pipefail`
+          # (sem `-e`), portanto um `exit 1` dentro do script propaga-se. Se um
+          # dia alguém puser `|| true` aqui, o job fica verde com o servidor em
+          # baixo — e o APK fica sem endereço sem ninguém saber.
           bash scripts/servir_publico.sh "$MIN"
 
       - name: Resumo com URL e token
