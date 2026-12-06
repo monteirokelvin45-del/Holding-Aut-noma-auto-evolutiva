@@ -571,3 +571,37 @@ def test_livro_de_eventos_sobrevive_a_reinicio(tmp_path: Path) -> None:
     segundo = _LivroDeEventos(caminho)
     assert segundo.ja_visto("evt-9")
     assert json.loads(caminho.read_text().strip())["event_id"] == "evt-9"
+
+
+def test_health_mostra_trabalho_enfileirado_agora(tmp_path: Path) -> None:
+    """`/health` tem de reflectir o instante, não a fotografia de há 10 s.
+
+    Defeito medido no servidor a correr: `POST /tasks/enqueue` devolvia
+    `tarefa_id: 1` (e a linha estava no SQLite) enquanto `GET /health` dizia
+    `fila.total: 0`. O `/health` lia `batimento.instantaneo()`, que é a
+    medição do último ciclo do batimento — 10 segundos de desfasamento.
+
+    Na prática: o APK mostrava uma fila vazia com trabalho dentro, e trabalho
+    concluído como se ainda estivesse à espera. Um painel que mente sobre o
+    trabalho é pior do que não ter painel.
+    """
+    cliente, runtime = _cliente(tmp_path)
+
+    antes = cliente.get("/api/v1/server/health").json()["estado"]["fila"]
+    assert antes["total"] == 0
+
+    resposta = cliente.post(
+        "/api/v1/server/tasks/enqueue",
+        json={"nome": "verificar_ledger"},
+    )
+    assert resposta.status_code == 202, resposta.text
+    assert resposta.json()["tarefa_id"] >= 1
+
+    # Sem qualquer espera: se isto falhar, o health está a ler a cache.
+    depois = cliente.get("/api/v1/server/health").json()["estado"]["fila"]
+    assert depois["total"] == 1, (
+        "o /health não viu o trabalho enfileirado — está a ler o instantâneo "
+        "do batimento em vez de medir agora"
+    )
+    assert depois["por_fazer"] == 1
+    runtime.fila.fechar()

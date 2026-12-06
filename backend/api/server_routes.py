@@ -235,7 +235,10 @@ def saude(request: Request) -> Dict[str, Any]:
     aqui seria indistinguível de «não há servidor», que é outra coisa.
     """
     servidor = _servidor(request)
-    estado = servidor.batimento.instantaneo()
+    # `medir_agora` e não `instantaneo`: o batimento só refresca de 10 em 10 s,
+    # e um painel com dados de há 10 s mostra fila vazia com trabalho dentro e
+    # trabalho feito como se estivesse à espera.
+    estado = servidor.batimento.medir_agora()
 
     ram = estado.get("ram") or {}
     fila = estado.get("fila") or {}

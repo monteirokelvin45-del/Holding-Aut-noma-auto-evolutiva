@@ -833,6 +833,24 @@ class ServerHeartbeatDaemon:
         if self._thread:
             self._thread.join(timeout=5)
 
+    def medir_agora(self) -> Dict[str, Any]:
+        """Mede neste instante, sem passar pela cache do batimento.
+
+        O ``instantaneo()`` devolve a fotografia do último ciclo, que corre de
+        10 em 10 segundos. Um painel a ler só essa fotografia mostra trabalho
+        que já foi feito como se ainda estivesse à espera, e trabalho acabado
+        de enfileirar como se não existisse. Medido: `POST /tasks/enqueue`
+        com `tarefa_id: 1` (gravado na base) e `GET /health` a dizer
+        `total: 0` durante 10 segundos — o APK mostraria uma fila vazia.
+
+        A cache é útil para o batimento que corre sozinho (não martela o
+        SQLite), mas quem pergunta «como está agora» tem de receber agora.
+        """
+        medicao = self._medir()
+        with self._lock:
+            self._instantaneo = medicao
+        return medicao
+
     def instantaneo(self) -> Dict[str, Any]:
         with self._lock:
             return dict(self._instantaneo)
