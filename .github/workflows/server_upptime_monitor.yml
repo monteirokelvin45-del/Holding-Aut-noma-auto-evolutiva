@@ -5,28 +5,34 @@
 #
 # O `uptime_monitor.yml` já existe e corre a cada 30 minutos. Um servidor que
 # cai e volta em 20 minutos passaria despercebido. Cinco minutos apanha a queda
-# e continua dentro dos 2.000 minutos/mês grátis de um repositório público:
-# 288 execuções/dia × ~20 s ≈ 96 min/mês.
+# e continua dentro dos 2.000 minutos/mês grátis de um repositório público.
 #
-# ## O que este workflow faz quando o servidor não responde
+# ## Porque o histórico vive em `monitor/` e não em `state/`
 #
-# Uma coisa só: escreve a falha em `state/servidor/` e falha o próprio job. Não
-# tenta reiniciar nada, não abre issues a cada 5 minutos. Uma issue por cada
-# batimento perdido é ruído; um ficheiro de histórico é sinal.
+# A primeira versão escrevia em `state/servidor/`. O `.gitignore` deste
+# repositório ignora `state/` (linha 109) porque o CloudRuntime cria lá lixo em
+# tempo de execução. O `git add` era um no-op **silencioso**: o job passava a
+# verde sem registar nada. Verificado com `git check-ignore`, não por leitura.
+#
+# ## Porque não se commita todas as amostras
+#
+# 288 execuções/dia × 1 commit = 288 commits por dia e um histórico ilegível.
+# Commita-se **quando o estado muda** (transição) ou a cada 30 minutos como
+# prova de vida. Um servidor estável produz ~48 commits/dia, não 288 — e o que
+# fica registado é o que interessa: quando mudou.
 #
 # ## O que ele não faz
 #
-# Não cria o servidor. Se `SERVIDOR_URL` não estiver configurado, o job regista
-# «não configurado» e sai com sucesso — porque não ter servidor não é uma
-# falha do monitor, é o estado actual do projecto. Ver
-# `docs/servidor_dedicado.md`.
+# Não cria o servidor e não reinicia nada. Se `SERVIDOR_URL` não estiver
+# definido, regista «não configurado» e sai com sucesso — não ter servidor não
+# é uma falha do monitor. Ver `docs/servidor_dedicado.md`.
 # =============================================================================
 name: Servidor dedicado (monitor)
 
 on:
   schedule:
-    # A cada 5 minutos. O cron do GitHub atrasa em horas de ponta; o atraso
-    # não afecta o resultado, só o instante da amostra.
+    # A cada 5 minutos. O cron do GitHub atrasa em horas de ponta; o atraso não
+    # afecta o resultado, só o instante da amostra.
     - cron: "*/5 * * * *"
   workflow_dispatch:
     inputs:
@@ -43,6 +49,10 @@ concurrency:
   group: servidor-monitor
   cancel-in-progress: false
 
+env:
+  # Caminho versionável. NÃO usar `state/`: está no .gitignore.
+  DIR_HISTORICO: monitor/servidor
+
 jobs:
   vigiar:
     name: Verificar /api/v1/server/health
@@ -51,8 +61,6 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.ref_name }}
 
       - name: Sondar o servidor
         id: sonda
@@ -60,13 +68,13 @@ jobs:
           URL_BASE: ${{ inputs.url || vars.SERVIDOR_URL }}
         run: |
           set -u
-          mkdir -p state/servidor
+          mkdir -p "$DIR_HISTORICO"
           agora="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
           if [ -z "${URL_BASE:-}" ]; then
             echo "estado=nao_configurado" >> "$GITHUB_OUTPUT"
-            echo "- $agora — sem SERVIDOR_URL: nada a vigiar." >> state/servidor/historico.md
-            echo "Sem SERVIDOR_URL configurado. O monitor não inventa um alvo." >&2
+            echo "mudou=false" >> "$GITHUB_OUTPUT"
+            echo "Sem SERVIDOR_URL configurado (Settings > Variables). O monitor não inventa um alvo."
             exit 0
           fi
 
@@ -77,48 +85,69 @@ jobs:
             --max-time 30 --retry 2 --retry-delay 3 \
             "$base/api/v1/server/health" 2>/tmp/curl.err || echo "000")"
 
-          echo "HTTP $codigo de $base"
-          echo "- $agora — HTTP $codigo" >> state/servidor/historico.md
-          if [ -s /tmp/saude.json ]; then
-            # Guardar o último corpo: é o que permite ver *porque* caiu sem
-            # abrir o registo do alojamento (que pode já ter rodado).
-            cp /tmp/saude.json state/servidor/ultimo_health.json
+          semaforo="?"
+          if [ "$codigo" = "200" ] && [ -s /tmp/saude.json ]; then
+            semaforo="$(python3 -c "import json;print(json.load(open('/tmp/saude.json')).get('semaforo','?'))" 2>/dev/null || echo "?")"
+            # Guardar o último corpo: permite ver PORQUE caiu sem abrir o
+            # registo do alojamento, que pode já ter rodado.
+            cp /tmp/saude.json "$DIR_HISTORICO/ultimo_health.json"
           fi
 
-          if [ "$codigo" = "200" ]; then
-            echo "estado=ok" >> "$GITHUB_OUTPUT"
-            # Semáforo amarelo/vermelho é «está de pé mas mal»: o monitor não
-            # falha o job, mas regista-o para o relatório.
-            semaforo="$(python3 -c "import json;print(json.load(open('/tmp/saude.json')).get('semaforo','?'))" 2>/dev/null || echo "?")"
-            echo "semaforo=$semaforo" >> "$GITHUB_OUTPUT"
-          else
-            echo "estado=em_falha" >> "$GITHUB_OUTPUT"
-            echo "Servidor não respondeu (HTTP $codigo)." >&2
+          novo="$codigo/$semaforo"
+          anterior=""
+          [ -f "$DIR_HISTORICO/estado.txt" ] && anterior="$(cat "$DIR_HISTORICO/estado.txt")"
+
+          echo "- $agora — HTTP $codigo · semáforo $semaforo" >> "$DIR_HISTORICO/historico.md"
+          echo "$novo" > "$DIR_HISTORICO/estado.txt"
+
+          mudou="false"
+          if [ "$novo" != "$anterior" ]; then
+            mudou="true"
+            echo "Transição: ${anterior:-<sem registo>} -> $novo"
+            echo "- **$agora** — transição \`${anterior:-<sem registo>}\` -> \`$novo\`" >> "$DIR_HISTORICO/historico.md"
+          fi
+
+          # Prova de vida mesmo sem transição: se o último commit deste
+          # directório é anterior a 30 min, commita-se a amostra.
+          ultimo_epoch="$(git log -1 --format=%ct -- "$DIR_HISTORICO" 2>/dev/null || echo 0)"
+          agora_epoch="$(date +%s)"
+          idade=$(( agora_epoch - ultimo_epoch ))
+          if [ "$idade" -ge 1800 ]; then
+            mudou="true"
+            echo "Sem transição, mas passaram ${idade}s desde o último registo: commita-se a amostra."
+          fi
+
+          echo "estado=$([ "$codigo" = "200" ] && echo ok || echo em_falha)" >> "$GITHUB_OUTPUT"
+          echo "semaforo=$semaforo" >> "$GITHUB_OUTPUT"
+          echo "mudou=$mudou" >> "$GITHUB_OUTPUT"
+
+          if [ "$codigo" != "200" ]; then
+            echo "Sem resposta (HTTP $codigo)." >&2
             cat /tmp/curl.err >&2 || true
           fi
 
       - name: Podar o histórico
         run: |
-          # 2.000 linhas ≈ 7 dias a 5 minutos. Sem poda, o ficheiro cresce para
-          # sempre e cada commit fica maior do que o anterior.
-          ficheiro=state/servidor/historico.md
+          # 2.000 linhas: sem poda o ficheiro cresce para sempre e cada commit
+          # fica maior do que o anterior.
+          ficheiro="$DIR_HISTORICO/historico.md"
           [ -f "$ficheiro" ] || exit 0
-          linhas="$(wc -l < "$ficheiro")"
-          if [ "$linhas" -gt 2000 ]; then
+          if [ "$(wc -l < "$ficheiro")" -gt 2000 ]; then
             tail -n 2000 "$ficheiro" > "$ficheiro.tmp" && mv "$ficheiro.tmp" "$ficheiro"
           fi
 
       - name: Registar no repositório
+        if: steps.sonda.outputs.mudou == 'true'
         run: |
           git config user.name "servidor-monitor"
           git config user.email "servidor-monitor@users.noreply.github.com"
-          git add state/servidor
+          git add "$DIR_HISTORICO"
           if git diff --cached --quiet; then
-            echo "Sem alterações."
-          else
-            git commit -m "monitor: ${{ steps.sonda.outputs.estado }} $(date -u +%H:%M)"
-            git push
+            echo "Sem alterações para commitar."
+            exit 0
           fi
+          git commit -m "monitor: ${{ steps.sonda.outputs.estado }} (${{ steps.sonda.outputs.semaforo }}) $(date -u +%H:%M)"
+          git push
 
       - name: Falhar quando o servidor está em baixo
         if: steps.sonda.outputs.estado == 'em_falha'
