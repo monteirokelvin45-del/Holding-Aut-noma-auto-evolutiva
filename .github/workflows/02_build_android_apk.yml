@@ -974,7 +974,18 @@ jobs:
           # Fica só como último recurso, se o instalador não deixou nada.
           [ -f models/kokoro/kokoro-q8.onnx ] || bash scripts/fetch_models.sh || true
           ls -lh models/kokoro/ 2>/dev/null | head -3 || true
-          echo "LOCAL_GGUF_PATH=$HOME/modelos/Qwen3-0.6B-Q4_K_M.gguf" >> "$GITHUB_ENV"
+            # O modelo local: 397 MB reconstruídos de 5 fragmentos npm, com os
+            # 5 sha256 verificados. Antes apontava-se `LOCAL_GGUF_PATH` para
+            # `$HOME/modelos/…`, que só existia se o instalador tivesse
+            # funcionado — e nunca se verificava. Sem modelo, o ciclo corria em
+            # heurístico sem que ninguém soubesse.
+            bash scripts/fetch_llm_local.sh || \
+              echo "::warning::modelo local indisponível; o ciclo corre em heurístico"
+            if [ -f models/local/Qwen3-0.6B-Q4_K_M.gguf ]; then
+              echo "LOCAL_GGUF_PATH=$PWD/models/local/Qwen3-0.6B-Q4_K_M.gguf" >> "$GITHUB_ENV"
+            else
+              echo "LOCAL_GGUF_PATH=$HOME/modelos/Qwen3-0.6B-Q4_K_M.gguf" >> "$GITHUB_ENV"
+            fi
           echo "LOCAL_GGUF_THREADS=2" >> "$GITHUB_ENV"
           echo "TTS_ENGINE=kokoro" >> "$GITHUB_ENV"
           # Os logs do Actions não são alcançáveis de fora (o blob de

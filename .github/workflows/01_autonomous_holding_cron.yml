@@ -117,8 +117,9 @@ jobs:
           }
           print("Providers configurados:", keys)
           if not any(keys.values()):
-              print("::warning::Sem chaves LLM — o ciclo usará o motor "
-                    "heurístico local (resultados marcados como não-LLM).")
+                print("::notice::Sem chaves LLM de nuvem — o ciclo usa o modelo"
+                      " local (Qwen3-0.6B, is_llm=True) ou, se faltar, o"
+                      " heurístico (marcado is_llm=False).")
           PY
 
       - name: Diagnosticar integração com IA (chamada real, custo $0.00)
