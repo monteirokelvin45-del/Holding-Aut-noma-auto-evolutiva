@@ -371,7 +371,12 @@ class CEOOrchestrator:
                         squad_type=proposal["squad_type"],
                         hypothesis=proposal.get("hypothesis", ""),
                         cta=proposal.get("cta", "Quero entrar na lista VIP"),
-                        price_anchor_usd=proposal.get("price_anchor_usd", 0.0),
+                        # `0.0` é uma afirmação («custa zero»); `None` é a
+                        # ausência de âncora. A regra do projecto é que um
+                        # valor não medido aparece como «—» na interface,
+                        # nunca como 0.00. O `get(..., 0.0)` transformava
+                        # «não sei» em «é grátis».
+                        price_anchor_usd=proposal.get("price_anchor_usd"),
                         campaign_source=proposal.get("source", "scout"),
                     )
                     created_tests.append(result["test"])

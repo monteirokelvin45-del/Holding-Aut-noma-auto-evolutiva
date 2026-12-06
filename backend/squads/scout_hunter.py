@@ -736,7 +736,10 @@ class ScoutHunter(BaseSquad):
                 "idea": f"Versão paga/prática de: {target['title'][:180]}",
                 "hypothesis": (
                     f"Se existe demanda visível em {target['source']} "
-                    f"({target['demand_score']:.0f}/100), uma oferta focada em "
+                    # Uma casa decimal, não zero: o score real é 17,82 e
+                    # escrever «18/100» inventa uma precisão que não existe.
+                    # Quem lê a hipótese tem de poder reconhecer o número.
+                    f"({target['demand_score']:.1f}/100), uma oferta focada em "
                     f"{target['niche']} com pré-venda converterá >= "
                     f"{settings.smoke_min_conversion_rate:.0%} em "
                     f"{settings.smoke_min_days}-{settings.smoke_max_days} dias."
