@@ -471,6 +471,63 @@ def testar_backend(url: str, token: str) -> Dict[str, Any]:
     }
 
 
+def testar_repeticao(url: str, token: str) -> Dict[str, Any]:
+    """Duas perguntas SEGUIDAS ao backend publicado.
+
+    É o teste que corresponde ao defeito medido: a pollinations responde 1
+    pedido/minuto, e a segunda chamada caía em `provider=local` (heurística)
+    porque o router desistia da janela em vez de esperar por ela.
+
+    Uma sonda que só faz UM pedido nunca teria apanhado isto. A distinção que
+    interessa é `is_llm`: se a segunda vier `False`, o sistema está a inventar
+    texto — e é isso que o dono precisa de saber, não a latência.
+
+    Demora até ~70 s quando a janela está fechada (é o router a esperar). Daí
+    ser um passo próprio e não parte da sonda rápida.
+    """
+    corpo = json.dumps({
+        "prompt": "Diz apenas: segunda chamada.",
+        "task": "fast",
+    }).encode()
+
+    def _um() -> Dict[str, Any]:
+        pedido = urllib.request.Request(
+            url.rstrip("/") + "/llm/chat",
+            data=corpo,
+            headers={"Content-Type": "application/json", "X-Automaton-Token": token},
+            method="POST",
+        )
+        inicio = time.monotonic()
+        try:
+            with urllib.request.urlopen(pedido, timeout=180) as resposta:
+                dados = json.loads(resposta.read().decode())
+        except Exception as exc:
+            return {"ok": False, "erro": f"{type(exc).__name__}: {exc}"[:200]}
+        meta = dados.get("meta") or {}
+        return {
+            "ok": True,
+            "http_ms": int((time.monotonic() - inicio) * 1000),
+            "provider": meta.get("provider"),
+            "is_llm": meta.get("is_llm"),
+        }
+
+    primeira = _um()
+    segunda = _um()
+    ambas_reais = bool(primeira.get("is_llm")) and bool(segunda.get("is_llm"))
+    return {
+        "primeira": primeira,
+        "segunda": segunda,
+        "ambas_reais": ambas_reais,
+        "veredicto": (
+            "duas_respostas_reais"
+            if ambas_reais
+            else "segunda_caiu_em_heuristica"
+            if primeira.get("is_llm")
+            else "nenhuma_real"
+        ),
+    }
+
+
 def main() -> int:
     token = ""
     import os
@@ -498,6 +555,7 @@ def main() -> int:
             url_backend = ligacao["url"]
             relatorio["motor"] = estado_do_motor(url_backend, token_backend)
             relatorio["backend"] = testar_backend(url_backend, token_backend)
+            relatorio["repeticao"] = testar_repeticao(url_backend, token_backend)
     if "--json" in sys.argv:
         print(json.dumps(relatorio, indent=2, ensure_ascii=False))
         return 0
@@ -536,6 +594,23 @@ def main() -> int:
             print(f"{marca} texto: {backend['texto'][:90]}")
             print(f"   provider={backend['provider']} model={backend['model']} is_llm={backend['is_llm']}")
             print(f"   acertou Moçambique (Metical/MZN): {backend['acertou']} em {backend['http_ms']} ms")
+
+    repeticao = relatorio.get("repeticao")
+    if repeticao:
+        print("=" * 70)
+        print("  REPETIÇÃO (duas chamadas seguidas — a janela de 1/min)")
+        print("=" * 70)
+        marca = "✅" if repeticao["ambas_reais"] else "❌"
+        print(f"{marca} veredicto: {repeticao['veredicto']}")
+        for nome in ("primeira", "segunda"):
+            r = repeticao[nome]
+            if r.get("ok"):
+                print(
+                    f"   {nome:8} provider={r['provider']} "
+                    f"is_llm={r['is_llm']} {r['http_ms']} ms"
+                )
+            else:
+                print(f"   {nome:8} falhou: {r.get('erro')}")
     return 0
 
 
