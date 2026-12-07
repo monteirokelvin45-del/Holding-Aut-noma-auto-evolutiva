@@ -325,7 +325,28 @@ sleep 2
 #
 # Um endereço que já não serve é pior do que nenhum: manda a pessoa bater numa
 # porta fechada. Quem publica é responsável por retirar o que publicou.
+#
+# MAS SÓ SE A PUBLICAÇÃO FOR MINHA. A primeira versão disto apagava sempre, e
+# apagou o endereço de um run que continuava a servir — o utilizador ficou com
+# a app a pedir endereço enquanto o servidor respondia. Medido minutos depois
+# de escrever este bloco: `ligacao.json` a 404 com o run longo vivo.
+# Só se apaga a publicação se ela for deste túnel. Se for de outro run que
+# continua a servir, apagá-la tira o endereço a quem está a funcionar —
+# aconteceu com a primeira versão deste bloco.
+RETIRAR="nao"
 if [ -n "${GITHUB_REPOSITORY:-}" ] && [ -n "${GH_TOKEN:-}" ]; then
+  NO_RAMO_FIM=$(curl -sf --max-time 10 \
+    -H "Accept: application/vnd.github.raw+json" \
+    "https://api.github.com/repos/${GITHUB_REPOSITORY}/contents/ligacao.json?ref=estado-servidor" \
+    | python3 -c 'import json,sys;print(json.load(sys.stdin).get("url",""))' 2>/dev/null || true)
+  if [ "${NO_RAMO_FIM:-}" = "$URL_PUBLICO" ]; then
+    RETIRAR="sim"
+  elif [ -n "${NO_RAMO_FIM:-}" ]; then
+    echo "a publicação no ramo é de outro servidor ($NO_RAMO_FIM) — não mexo"
+  fi
+fi
+
+if [ "$RETIRAR" = "sim" ]; then
   (
     cd /tmp && rm -rf pub_fim && mkdir pub_fim && cd pub_fim
     git init -q -b estado-servidor
