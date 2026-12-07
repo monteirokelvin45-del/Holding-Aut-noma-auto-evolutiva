@@ -61,30 +61,56 @@ android {
         // engana: `1.1.0-4-gabc123` quer dizer «4 commits depois da tag
         // 1.1.0», não «é a 1.1.0».
         //
-        // Se o git não estiver disponível (build a partir de um zip, por
-        // exemplo), cai para 1 e «1.0.0» com um aviso — um build que não sabe
-        // a sua versão não deve inventar uma.
-        val contaCommits: String = try {
-            val saida = providers.exec {
-                commandLine("git", "rev-list", "--count", "HEAD")
+        // ATENÇÃO: o `fetch-depth` do checkout importa — e falhou em silêncio.
+        //
+        // A primeira versão disto correu com o `actions/checkout` por omissão
+        // (--depth 1). Medido no APK publicado: `versionName` saiu certo
+        // (`139a909`, do `git describe`), mas `versionCode` saiu **1** — porque
+        // `git rev-list --count HEAD` num clone raso conta UM commit. O `try`
+        // engoliu o número em vez de o considerar inválido, e o resultado foi um
+        // APK a dizer «versão 1» num repositório com 300 commits. Reproduzido
+        // com um clone `--depth 1`: conta = 1.
+        //
+        // Duas proteções, e a segunda é a que interessa:
+        //   1. o workflow faz `fetch-depth: 0` (histórico completo);
+        //   2. se a contagem vier 1 ou o clone for raso e houver git, o build
+        //      FALHA. Uma versão errada em silêncio é pior do que um build
+        //      vermelho: só se descobre quando já se instalou.
+        fun git(vararg args: String): String? = try {
+            val resultado = providers.exec {
+                commandLine("git", *args)
                 workingDir = rootDir
-            }.standardOutput.asText.get().trim()
-            if (saida.toIntOrNull() != null) saida else "1"
+                isIgnoreExitValue = true
+            }
+            if (resultado.result.get().exitValue == 0) {
+                resultado.standardOutput.asText.get().trim().ifBlank { null }
+            } else {
+                null
+            }
         } catch (e: Exception) {
-            "1"
-        }
-        val descricao: String = try {
-            val saida = providers.exec {
-                commandLine("git", "describe", "--tags", "--always", "--dirty=-sujo")
-                workingDir = rootDir
-            }.standardOutput.asText.get().trim()
-            saida.ifBlank { "1.0.0" }
-        } catch (e: Exception) {
-            logger.lifecycle("aviso: sem git; a versão fica 1.0.0 (build sem identificação)")
-            "1.0.0"
+            logger.lifecycle("aviso: git indisponível (${e.message})")
+            null
         }
 
-        versionCode = contaCommits.toIntOrNull() ?: 1
+        val contaCommits = git("rev-list", "--count", "HEAD")?.toIntOrNull()
+        val descricao = git("describe", "--tags", "--always", "--dirty=-sujo") ?: "1.0.0"
+        val raso = git("rev-parse", "--is-shallow-repository") == "true"
+        val temGit = git("rev-parse", "--git-dir") != null
+
+        if (temGit && (contaCommits == null || contaCommits <= 1 || raso)) {
+            throw GradleException(
+                "versionCode não derivável: commits=${contaCommits ?: "?"}, clone raso=$raso. " +
+                    "O checkout precisa de `fetch-depth: 0` — sem isso todos os builds " +
+                    "dizem «versão 1» e nenhum se distingue do anterior."
+            )
+        }
+        // Só um build a partir de um zip (sem git) fica com 1 / 1.0.0, e nesse
+        // caso fica dito em voz alta: um build que não sabe a sua versão não
+        // deve inventar uma, mas também não deve fingir que sabe.
+        if (!temGit) {
+            logger.lifecycle("aviso: sem git; versão fica 1 / 1.0.0 (build não identificado)")
+        }
+        versionCode = contaCommits ?: 1
         versionName = descricao
 
         // Ver o bloco no topo do ficheiro.
