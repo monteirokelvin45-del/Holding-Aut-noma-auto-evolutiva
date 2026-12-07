@@ -42,8 +42,50 @@ android {
         applicationId = "com.automaton.holding"
         minSdk = 26            // BiometricPrompt + WebSocket nativo
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        // VERSÃO — derivada do git, não escrita à mão.
+        //
+        // Até 2026-12-07 era `versionCode = 1` e `versionName = "1.0.0"`,
+        // fixos. Duas consequências, as duas más:
+        //
+        //   1. todos os builds saíam como «1.0.0», portanto a versão não
+        //      identificava nada — não servia para dizer «instalaste a de
+        //      ontem?»;
+        //   2. um `versionCode` que nunca sobe torna a app inactualizável por
+        //      mecanismos que comparam códigos, e esconde o facto de estarmos
+        //      a distribuir builds diferentes com o mesmo número.
+        //
+        // O número vem do histórico do git: `git rev-list --count HEAD` é
+        // monotónico (cada commit soma 1) e reinicia sozinho se o repositório
+        // for recriado. A versão legível combina a tag mais recente com a
+        // distância até ela — `git describe` —, que é a convenção que não
+        // engana: `1.1.0-4-gabc123` quer dizer «4 commits depois da tag
+        // 1.1.0», não «é a 1.1.0».
+        //
+        // Se o git não estiver disponível (build a partir de um zip, por
+        // exemplo), cai para 1 e «1.0.0» com um aviso — um build que não sabe
+        // a sua versão não deve inventar uma.
+        val contaCommits: String = try {
+            val saida = providers.exec {
+                commandLine("git", "rev-list", "--count", "HEAD")
+                workingDir = rootDir
+            }.standardOutput.asText.get().trim()
+            if (saida.toIntOrNull() != null) saida else "1"
+        } catch (e: Exception) {
+            "1"
+        }
+        val descricao: String = try {
+            val saida = providers.exec {
+                commandLine("git", "describe", "--tags", "--always", "--dirty=-sujo")
+                workingDir = rootDir
+            }.standardOutput.asText.get().trim()
+            saida.ifBlank { "1.0.0" }
+        } catch (e: Exception) {
+            logger.lifecycle("aviso: sem git; a versão fica 1.0.0 (build sem identificação)")
+            "1.0.0"
+        }
+
+        versionCode = contaCommits.toIntOrNull() ?: 1
+        versionName = descricao
 
         // Ver o bloco no topo do ficheiro.
         buildConfigField("String", "BASE_URL", "\"$baseUrlPadrao\"")

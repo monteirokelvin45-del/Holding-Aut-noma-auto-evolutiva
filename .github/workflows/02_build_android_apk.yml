@@ -552,21 +552,74 @@ jobs:
           retention-days: 90
           if-no-files-found: warn
 
-      - name: Anexar APK à release (em tags)
-        if: ${{ startsWith(github.ref, 'refs/tags/v') && steps.release_ok.outputs.ok == 'true' }}
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            dist/app-release.apk
-            dist/app-debug.apk
-          generate_release_notes: true
-
-      # Os logs do Actions são servidos de *.blob.core.windows.net, que nem
-      # sempre é alcançável a partir de fora. O erro fica também num comentário
-      # do PR, que é legível por API em qualquer lado.
-      # O APK vive num artefacto em *.blob.core.windows.net, inalcançável a
-      # partir de algumas redes. Em vez de confiar que "ficou lá", o runner
-      # inspecciona o binário que produziu e publica as provas no PR.
+      # RELEASES COM NOME FIXO — é isto que faz o link não mudar.
+      #
+      # A ideia de pôr a versão no nome do FICHEIRO resolve um problema e cria
+      # outro: o nome passa a mudar a cada build, portanto o link deixa de
+      # servir — quem o guardou tem de descobrir o nome novo. O sítio certo
+      # para a versão é dentro do artefacto (é o `versionName`, e a app
+      # mostra-o no ecrã), não no caminho.
+      #
+      # O que resolve as duas coisas é uma release por versão, com um asset de
+      # nome estável: `automaton-holding.apk`. O histórico fica nas releases
+      # (uma por tag), o link de download não muda nunca.
+      #
+      #   .../releases/latest/download/automaton-holding.apk          ← última
+      #   .../releases/download/v1.2.3/automaton-holding.apk          ← exacta
+      #
+      # As releases são CRIADAS por este passo, não por uma tag escrita à mão:
+      # uma tag manual aponta para um commit cujo APK pode não existir, e a
+      # release passaria a prometer um ficheiro que ninguém compilou.
+      - name: Publicar release com o APK (link de nome fixo)
+        # RELEASES COM NOME FIXO — é isto que faz o link não mudar.
+        #
+        # Pôr a versão no nome do FICHEIRO resolve um problema e cria outro: o
+        # nome passa a mudar a cada build, e o link que alguém guardou deixa de
+        # servir. O sítio da versão é dentro do artefacto (`versionName`, que a
+        # app mostra no ecrã), não no caminho.
+        #
+        # Uma release por versão, com um asset de nome ESTÁVEL, resolve os dois:
+        #
+        #   .../releases/latest/download/automaton-holding.apk   ← a última
+        #   .../releases/download/v1.2.3/automaton-holding.apk   ← a exacta
+        #
+        # E as releases são criadas AQUI, não por uma tag escrita à mão: uma tag
+        # manual aponta para um commit cujo APK pode não existir, e a release
+        # passaria a prometer um ficheiro que ninguém compilou.
+        if: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -uo pipefail
+          APK=android_apk/app/build/outputs/apk/debug/app-debug.apk
+          test -f "$APK" || { echo "::error::APK ausente"; exit 1; }
+          BT="$ANDROID_HOME/build-tools/35.0.0"
+          BADGING=$("$BT/aapt2" dump badging "$APK" 2>/dev/null)
+          VNAME=$(echo "$BADGING" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -1)
+          VCODE=$(echo "$BADGING" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -1)
+          if [ -z "$VNAME" ]; then
+            echo "::error::não consegui ler a versão do APK"
+            exit 1
+          fi
+          # `tr -c` marca como inválido o `\n` final que o `sed` deixa, e a tag
+          # saía `v1.0.0-`. Medido antes de escrever o passo. O `printf` sem
+          # newline e o `sed` a limpar as pontas resolvem-no.
+          TAG="v$(printf '%s' "$VNAME" | tr -c 'A-Za-z0-9._-' '-' | sed 's/-*$//')"
+          echo "release: $TAG (versionCode $VCODE)"
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            echo "::notice::release $TAG já existe — o mesmo commit não se republica"
+            exit 0
+          fi
+          NOTES=$(printf 'APK de debug da holding, compilado do commit %s.\n\nInstalar no telefone: descarregar e abrir. O Android pede para permitir «fontes desconhecidas» — é normal, nao vem da Play Store.\n\nAssinatura: chave de debug estavel, instala por cima das versoes anteriores.\n' "${GITHUB_SHA:0:7}")
+          if gh release create "$TAG" --repo "$REPO" \
+              --title "Automaton Holding $VNAME" \
+              --notes "$NOTES" \
+              "$APK#automaton-holding.apk"; then
+            echo "::notice::release $TAG publicada em /releases/latest/download/automaton-holding.apk"
+          else
+            echo "::warning::não consegui publicar a release $TAG (o APK continua no ramo apk-artifact)"
+          fi
       - name: Verificar o APK gerado
         id: verificar
         env:
@@ -727,6 +780,32 @@ jobs:
           # cada dependência) nem texto de interface (muda com o copy).
           CLASSES_APP=$(strings /tmp/alldex.bin | grep -c 'Lcom/automaton/holding' || true)
           echo "classes da app: $CLASSES_APP" >> "$OUT"
+            # A versão do APK tem de identificar o commit que o gerou.
+            #
+            # Não é decoração: em 2026-12-07 dois APKs diferentes saíram com
+            # `versionName 1.0.0` e `versionCode 1`, e o documento de entrega
+            # apontava para um deles enquanto o ramo tinha outro. Não havia,
+            # nem no telefone nem no ficheiro, forma de dizer qual era qual.
+            #
+            # Agora o `versionCode` é a contagem de commits e o `versionName`
+            # vem do `git describe`. Este passo compara com o `SHA` do build:
+            # se a versão não mencionar este commit e não for a contagem
+            # esperada, o APK não é o que diz ser.
+            VCODE_APK=$("$BT/aapt2" dump badging "$APK" 2>/dev/null \
+              | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -1)
+            VNAME_APK=$("$BT/aapt2" dump badging "$APK" 2>/dev/null \
+              | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -1)
+            echo "versão do APK: $VNAME_APK (versionCode $VCODE_APK)" >> "$OUT"
+            CONTAGEM=$(git rev-list --count HEAD)
+            if [ "$VCODE_APK" != "$CONTAGEM" ]; then
+              echo "::error::versionCode do APK ($VCODE_APK) não é a contagem de commits deste build ($CONTAGEM)."
+              exit 1
+            fi
+            if [ -z "$VNAME_APK" ] || [ "$VNAME_APK" = "1.0.0" ]; then
+              echo "::error::versionName do APK é «$VNAME_APK» — o build não conseguiu derivar a versão do git."
+              exit 1
+            fi
+            echo "versão: identifica o build (commit ${SHA:0:7})" >> "$OUT"
           OBRIGATORIAS="MainActivity HoldingViewModel ApiService Dinheiro TreasuryScreen ApprovalDeckScreen GovernanceScreen LiveOpsScreen SquadsPortfolioScreen EndpointRules ResumoDoWidget"
           FALTAM=""
           for CLASSE in $OBRIGATORIAS; do
