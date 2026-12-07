@@ -1,0 +1,97 @@
+# Vigia das AIs — as AIs estão vivas?
+#
+# Este workflow responde a uma pergunta que o sistema estava a esconder: os
+# nove provedores de LLM declarados, sem uma única chave de API, respondem
+# mesmo? Ou o que sai do backend é heurística local com ar de raciocínio?
+#
+# Corre a cada 6 horas e guarda o veredicto em estado-ia/relatorio.json, que é
+# versionado. Assim o estado das AIs ao longo do tempo é um facto registado e
+# não uma memória — e uma queda de provedor aparece no histórico do git com
+# data e hora.
+#
+# Custo: US$ 0.00. Repositório público, 4 sondas/dia de ~30 s cada.
+
+name: Vigia das IA
+
+on:
+  schedule:
+    - cron: "17 */6 * * *" # de 6 em 6 horas, ao minuto 17 (fora dos picos)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: automaton-vigia-ia
+  cancel-in-progress: false
+
+jobs:
+  vigia:
+    name: Sondar provedores sem chave
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Instalar dependências do vigia
+        run: |
+          set -euo pipefail
+          python -m pip install --quiet --upgrade pip
+          # O vigia usa o LLMRouter, que só precisa de stdlib + pydantic.
+          python -m pip install --quiet "pydantic==2.10.6" PyYAML httpx
+
+      - name: Sondar e gravar o relatório
+        id: sonda
+        run: python scripts/vigia_ia.py
+
+      - name: Resumo no job
+        if: always()
+        run: |
+          {
+            echo "### Vigia das IA"
+            echo
+            python scripts/vigia_ia.py --resumo
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Commitar o histórico
+        if: always()
+        run: |
+          set -euo pipefail
+          git config user.name "automaton-vigia-ia"
+          git config user.email "vigia@ai-automaton-corp"
+          # -f porque estado-ia/ está no .gitignore: localmente é estado
+          # efémero e não deve entrar num `git add -A`. Aqui o commit do
+          # histórico é o objectivo do workflow, e é explícito.
+          git add -f estado-ia
+          if git diff --cached --quiet; then
+            echo "Sem mudanças no relatório."
+          else
+            git commit -m "estado-ia: sonda de $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+
+      - name: Falhar se nenhuma IA estiver viva
+        # Duas notas sobre este passo:
+        #
+        # 1. Falha de propósito. Um job verde a dizer «sem_llm» normaliza a
+        #    mentira: ao fim de três semanas já ninguém olha. Vermelho obriga a
+        #    olhar — e se o dono decidir que sem LLM é aceitável, desliga-se o
+        #    passo com uma linha, conscientemente.
+        # 2. Só falha no `schedule`. Num `workflow_dispatch` manual o objectivo
+        #    é muitas vezes exactamente diagnosticar, e o relatório já está no
+        #    resumo e no artefacto.
+        if: github.event_name == 'schedule'
+        run: |
+          set -euo pipefail
+          veredicto="$(cat estado-ia/veredicto.txt 2>/dev/null || echo 'desconhecido')"
+          echo "Veredicto: $veredicto"
+          if [ "$veredicto" != "llm_vivo" ]; then
+            echo "::error::Nenhum provedor de LLM respondeu. O backend está a produzir heurística local, não raciocínio de modelo. Ver estado-ia/relatorio.json."
+            exit 1
+          fi

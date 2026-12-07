@@ -1,0 +1,115 @@
+# Automaton Cloud Worker - GitHub Actions Runner gratuito (16 GB RAM / 4 vCPUs)
+# Despachado pelo CloudComputeGrid via POST .../actions/workflows/automaton_cloud_worker.yml/dispatches
+# Custo: US$ 0.00/mês (minutos públicos gratuitos + artefatos gratuitos).
+name: Automaton Cloud Worker
+
+on:
+  workflow_dispatch:
+    inputs:
+      job_id:
+        description: "ID único do job (MissionTimeline)."
+        required: true
+        type: string
+      job_type:
+        description: "Pipeline a executar."
+        required: true
+        type: choice
+        options:
+          - video_card
+          - video_narrado
+          - ledger_backup
+          - market_scrape
+          - llm_batch
+      payload_json:
+        description: "Payload do job em JSON."
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: automaton-cloud-${{ inputs.job_id }}
+  cancel-in-progress: false
+
+jobs:
+  run-job:
+    name: Runner 16 GB - ${{ inputs.job_type }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      JOB_ID: ${{ inputs.job_id }}
+      JOB_TYPE: ${{ inputs.job_type }}
+      PAYLOAD_JSON: ${{ inputs.payload_json }}
+      AUTOMATON_GITHUB_TOKEN: ${{ secrets.AUTOMATON_GITHUB_TOKEN || github.token }}
+      AUTOMATON_GITHUB_OWNER: ${{ github.repository_owner }}
+      AUTOMATON_GITHUB_REPO: ${{ github.event.repository.name }}
+      AUTOMATON_R2_ACCOUNT_ID: ${{ secrets.AUTOMATON_R2_ACCOUNT_ID }}
+      AUTOMATON_R2_ACCESS_KEY_ID: ${{ secrets.AUTOMATON_R2_ACCESS_KEY_ID }}
+      AUTOMATON_R2_SECRET_ACCESS_KEY: ${{ secrets.AUTOMATON_R2_SECRET_ACCESS_KEY }}
+      AUTOMATON_R2_BUCKET: ${{ secrets.AUTOMATON_R2_BUCKET }}
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Instalar FFmpeg + espeak-ng (vídeo narrado 1080x1920 com áudio)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core espeak-ng
+
+      - name: Executar pipeline solicitado
+        run: |
+          python -m backend.cloud.worker_entry \
+            --job-id "$JOB_ID" \
+            --job-type "$JOB_TYPE" \
+            --payload-json "$PAYLOAD_JSON" \
+            --out-dir out
+
+      - name: Upload do artefato gerado
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: automaton-job-${{ inputs.job_id }}
+          path: out/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Atualizar MissionTimeline (commit de conclusão)
+        if: always()
+        run: |
+          set -euo pipefail
+          git config user.name "automaton-cloud-worker"
+          git config user.email "worker@ai-automaton-corp"
+          mkdir -p state/missions
+          STATUS="COMPLETED"
+          if [ ! -f out/result.json ]; then STATUS="FAILED"; fi
+          python - "$JOB_ID" "$JOB_TYPE" "$STATUS" <<'PY'
+          import json, sys, datetime, pathlib
+          job_id, job_type, status = sys.argv[1], sys.argv[2], sys.argv[3]
+          entry = {
+              "job_id": job_id,
+              "job_type": job_type,
+              "status": status,
+              "updated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+              "runner": "github-actions-16gb",
+          }
+          result_path = pathlib.Path("out/result.json")
+          if result_path.exists():
+              entry["result"] = json.loads(result_path.read_text(encoding="utf-8"))
+          path = pathlib.Path(f"state/missions/{job_id}.json")
+          path.parent.mkdir(parents=True, exist_ok=True)
+          path.write_text(json.dumps(entry, ensure_ascii=False, indent=2, sort_keys=True), encoding="utf-8")
+          print(f"MissionTimeline atualizada: {path}")
+          PY
+          git add state/missions || true
+          if git diff --cached --quiet; then
+            echo "Nada novo para commitar na MissionTimeline."
+          else
+            git commit -m "automaton-state: job $JOB_ID ($JOB_TYPE) $STATUS"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi

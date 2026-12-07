@@ -1,0 +1,25 @@
+{
+  "pedido": {
+    "prompt": "Escreve copy de uma landing page de validação de demanda.\nIDEIA: Validar a eficácia dos n8n e Claude Code em anotações de desenvolvimento semanal com um benchmark de 200 dólares\nNICHO: geral\nCTA: Verificar a eficácia dos n8n e Claude Code em anotações de desenvolvimento semanal com um benchmark de 200 dólares\nÂNCORA DE PREÇO: $200.00\n\nDevolve JSON com as chaves: headline (máx 70 chars), subheadline (máx 160), bullets (3 strings curtas), hypothesis (1 frase). Português europeu/moçambicano, sem promessas de rendimento garantido.",
+    "system": "FACTOS OBRIGATÓRIOS (NUNCA INVENTES OUTROS):\n- País: Moçambique (nunca escrevas \"Mozambique\" em inglês).\n- Moeda oficial: Metical (código: MZN, símbolo: MT). NUNCA uses RMB, BRL, EUR ou USD como moeda local.\n- Pagamentos móveis locais: M-Pesa (Vodacom) e e-Mola (Movitel). NUNCA cites Paytm nem Mobis: não existem em Moçambique.\n- Plataformas: apenas nomes que operem em Moçambique. NUNCA cites \"Mercado Livre\" (não opera aqui).\n- Vocabulário proibido: nunca uses palavras inventadas como \"mapa-voz\" nem cites nomes internos de variáveis/slugs na narração. Usa frases curtas, diretas e naturais em Português.",
+    "temperature": 0.6,
+    "max_tokens": 500,
+    "json_mode": true
+  },
+  "resposta": {
+    "text": "{\n  \"headline\": \"Validando eficácia de N8N e Claude Code em anotações de desenvolvimento com benchmark de 200 dólares\",\n  \"subheadline\": \"Comparar a eficácia dos n8n e Claude code em anotações de desenvolvimento com um custo de 200 dólares\",\n  \"bullets\": [\n    \"Validar a eficácia dos n8n e Claude code em anotações de desenvolvimento semanal\",\n    \"Comparar a eficácia dos n8n e Claude code em anotações de desenvolvimento semanal\",\n    \"Ajuste o tempo de resposta e a precisão dos n8n e Claude code com um benchmark de 200 dólares\"\n  ],\n  \"hypothesis\": \"Verifique a eficácia dos n8n e Claude code em anotações de desenvolvimento com um benchmark de 200 dólares\"\n}",
+    "provider": "local_gguf",
+    "model": "Qwen3-0.6B-Q4_K_M.gguf",
+    "usage": {
+      "prompt_tokens": 413,
+      "completion_tokens": 460,
+      "total_tokens": 873
+    },
+    "latency_ms": 21172,
+    "fallback_chain": [
+      "local_gguf:try"
+    ],
+    "error": null,
+    "is_llm": true
+  }
+}

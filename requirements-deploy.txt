@@ -1,0 +1,27 @@
+# Dependências mínimas para servir o backend em produção.
+#
+# Deliberadamente curto. Cada linha aqui é peso na imagem, tempo de build e
+# superfície de ataque — e nenhuma delas é opcional:
+#
+#   fastapi/uvicorn  o servidor em si
+#   pydantic         os modelos de dados (versão fixa: 2.10 não tem wheels
+#                    para Python 3.14, que é o que os runners trazem)
+#   PyYAML           as políticas da holding são YAML
+#   httpx            o router de LLM fala HTTP
+#   websockets       SEM ISTO O /ws/live DÁ 404 e a aba «Ao Vivo» do APK fica
+#                    em pausa com um erro que parece de rede. Já aconteceu.
+#
+# O que NÃO está aqui e porquê:
+#   kokoro-onnx, soundfile, numpy, Pillow, imageio-ffmpeg
+#       → só o esquadrão de vídeo precisa; arrastam ~500 MB para uma imagem
+#         que era para ser leve. Num alojamento gratuito isso não cabe.
+#   llama-cpp-python
+#       → o motor GGUF local. Um alojamento gratuito dá 512 MB de RAM; o
+#         Qwen3-0.6B sozinho ocupa 397 MB de ficheiro e mais que isso em
+#         execução. O router já cai para heurística e DIZ que caiu.
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+pydantic==2.10.4
+PyYAML==6.0.2
+httpx==0.28.1
+websockets==12.0
