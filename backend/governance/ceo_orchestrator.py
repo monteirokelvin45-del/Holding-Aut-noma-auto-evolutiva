@@ -313,12 +313,22 @@ class CEOOrchestrator:
             # ---- 2. higiene ------------------------------------------------
             expired = approval_gate.sweep()
             smoke_changed = demand_validator.sweep_expired()
+            # Testes criados a partir de respostas gravadas por testes, antes
+            # de o cache de cassettes deixar de ler `backend/tests/` em
+            # produção. Reconhecidos por prova documental (a ideia existe numa
+            # cassette); cancelados, nunca apagados.
+            contaminados = []
+            try:
+                contaminados = demand_validator.arquivar_contaminados_por_cassette()
+            except Exception as exc:  # nunca parte o ciclo
+                log.warning("Higiene de cassettes falhou: %s", exc)
             self._passo(report, {
                     "step": "hygiene",
                     "status": "ok",
                     "detail": {
                         "approvals_expired": expired,
                         "smoke_tests_decided": smoke_changed,
+                        "smoke_tests_contaminados": len(contaminados),
                     },
                 }
             )

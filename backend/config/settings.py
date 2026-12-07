@@ -225,7 +225,15 @@ class Settings:
     #: O que NÃO se faz: gravar respostas do heurístico. Uma resposta do stub
     #: guardada como se fosse de um modelo ficaria a responder para sempre —
     #: ver `LLMRouter._gravar_cassette`.
-    llm_cassettes_mode: str = "auto"
+    #:
+    #: CORRIGIDO (auditoria 2026-12-07): era `auto` e o directório por omissão
+    #: era `backend/tests/cassettes`. Juntas, as duas coisas fizeram a produção
+    #: servir-se de respostas gravadas por testes — o ciclo criou um smoke test
+    #: com a ideia «Proposta de Smoke Test para demanda com preço de $150», que
+    #: é uma fixture. Agora o default é `desligado` e o cache só existe com
+    #: `LLM_CASSETTES_DIR` explícito. `auto` continua disponível para quem o
+    #: pedir — o que já não acontece é ser o comportamento de quem nunca pediu.
+    llm_cassettes_mode: str = "desligado"
 
     local_gguf_path: str = ""
     #: Contexto do motor GGUF. 2048 chega para os prompts dos esquadrões e
@@ -557,7 +565,7 @@ def _build_settings() -> Settings:
         ollama_enabled=env_bool("OLLAMA_ENABLED", False),
         letreiro_activo=env_bool("LETREIRO_ACTIVO", True),
         llm_sem_chave_ativo=env_bool("LLM_SEM_CHAVE_ATIVO", True),
-        llm_cassettes_mode=env_str("LLM_CASSETTES_MODE", "auto"),
+        llm_cassettes_mode=env_str("LLM_CASSETTES_MODE", "desligado"),
         local_gguf_path=_gguf_configurado(),
         local_gguf_ctx=env_int("LOCAL_GGUF_CTX", 2048),
         kokoro_modelo_onnx=env_str("KOKORO_MODELO_ONNX", "models/kokoro/kokoro-q8.onnx"),
