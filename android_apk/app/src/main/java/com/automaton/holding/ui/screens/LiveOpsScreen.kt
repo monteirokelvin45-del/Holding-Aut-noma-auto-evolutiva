@@ -48,6 +48,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.automaton.holding.ui.Dinheiro
 import com.automaton.holding.data.LiveEvent
 import com.automaton.holding.data.SystemStatusResponse
 import com.automaton.holding.ui.theme.HoldingsColors
@@ -262,19 +263,19 @@ private fun StatusStrip(status: SystemStatusResponse?) {
     ) {
         MetricChip(
             label = "PATRIMÓNIO",
-            value = "$${"%.2f".format(status?.treasury?.totalAssetsUsd ?: 0.0)}",
+            value = Dinheiro.usdComSimbolo(status?.treasury?.totalAssetsUsd),
             color = HoldingsColors.Success,
             modifier = Modifier.weight(1f),
         )
         MetricChip(
             label = "RECEITA 30D",
-            value = "$${"%.2f".format(status?.treasury?.monthlyRevenueUsd ?: 0.0)}",
+            value = Dinheiro.usdComSimbolo(status?.treasury?.monthlyRevenueUsd),
             color = HoldingsColors.Accent,
             modifier = Modifier.weight(1f),
         )
         MetricChip(
             label = "PENDENTES",
-            value = (status?.approvals?.pending ?: 0).toString(),
+            value = Dinheiro.contagem(status?.approvals?.pending),
             color = if ((status?.approvals?.critical ?: 0) > 0) HoldingsColors.Danger
             else HoldingsColors.Warning,
             modifier = Modifier.weight(1f),

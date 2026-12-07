@@ -81,7 +81,22 @@ data class PhaseMeta(
 
 @Serializable
 data class FxInfo(
-    @SerialName("usd_mzn") val usdMzn: Double = 63.5,
+    /**
+     * Câmbio USD→MZN, ou `null` se o servidor não o publicou.
+     *
+     * ## Porque deixou de ter 63.5 por omissão
+     *
+     * O valor por omissão de um `data class` do kotlinx.serialization **não é
+     * usado só quando o campo falta no JSON** — é usado sempre que o servidor
+     * omite a chave. Com `= 63.5`, a app inventava um câmbio sem avisar, e a
+     * partir daí todos os montantes em meticais eram calculados com um número
+     * que ninguém mediu. Um ecrã de tesouro a dizer «≈ MZN 6.350» para 100 USD
+     * com um câmbio de há dois anos é uma ficção com duas casas decimais.
+     *
+     * `null` obriga quem consome a decidir o que mostrar — e a decisão certa,
+     * a que `Dinheiro.conversaoMzn` implementa, é «—».
+     */
+    @SerialName("usd_mzn") val usdMzn: Double? = null,
     val source: String = "",
     @SerialName("updated_at") val updatedAt: String = "",
 )

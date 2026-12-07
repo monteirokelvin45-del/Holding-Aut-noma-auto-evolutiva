@@ -74,7 +74,14 @@ class ApiContractTest {
             3 -> assertEquals(0.20, snap.split.reinvestment, 0.001)
             else -> error("fase inválida: ${snap.phase}")
         }
-        assertTrue(treasury.channels.fx.usdMzn > 0.0)
+        // `usdMzn` passou a `Double?`: uma taxa em falta é «não medida», não
+        // 63.5. O contrato continua a exigir que, **quando o servidor a
+        // manda**, ela seja positiva — e é isso que se afirma aqui. Se o
+        // fixture não a tiver, o teste diz isso em vez de usar um valor
+        // inventado.
+        val taxa = treasury.channels.fx.usdMzn
+        assertNotNull("o fixture do servidor tem de publicar a taxa", taxa)
+        assertTrue("a taxa publicada tem de ser positiva: $taxa", taxa!! > 0.0)
     }
 
     @Test

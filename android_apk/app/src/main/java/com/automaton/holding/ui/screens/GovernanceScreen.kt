@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.automaton.holding.ui.Dinheiro
 import androidx.compose.ui.unit.sp
 import com.automaton.holding.data.AiCatalog
 import com.automaton.holding.data.GovernanceResponse
@@ -111,12 +112,12 @@ fun GovernanceScreen(
             Row(modifier = Modifier.fillMaxWidth()) {
                 StatBlock(
                     label = "Agentes",
-                    value = (hr?.summary?.totalAgents ?: 0).toString(),
+                    value = Dinheiro.contagem(hr?.summary?.totalAgents),
                     modifier = Modifier.weight(1f),
                 )
                 StatBlock(
                     label = "A rever",
-                    value = (hr?.summary?.needingAttention ?: 0).toString(),
+                    value = Dinheiro.contagem(hr?.summary?.needingAttention),
                     accent = if ((hr?.summary?.needingAttention ?: 0) > 0)
                         HoldingsColors.Warning else HoldingsColors.Success,
                     modifier = Modifier.weight(1f),
@@ -172,12 +173,12 @@ fun GovernanceScreen(
             Row(modifier = Modifier.fillMaxWidth()) {
                 StatBlock(
                     label = "Receita 30d",
-                    value = "$${"%,.2f".format(accounting?.monthlyRevenueUsd ?: 0.0)}",
+                    value = Dinheiro.usdComSimbolo(accounting?.monthlyRevenueUsd),
                     modifier = Modifier.weight(1f),
                 )
                 StatBlock(
                     label = "Impostos",
-                    value = "$${"%.2f".format(accounting?.taxReserveUsd ?: 0.0)}",
+                    value = Dinheiro.usdComSimbolo(accounting?.taxReserveUsd),
                     accent = HoldingsColors.Tax,
                     modifier = Modifier.weight(1f),
                 )
@@ -205,18 +206,18 @@ fun GovernanceScreen(
             Row(modifier = Modifier.fillMaxWidth()) {
                 StatBlock(
                     label = "Avaliações",
-                    value = (judge?.totalEvaluations ?: 0).toString(),
+                    value = Dinheiro.contagem(judge?.totalEvaluations),
                     modifier = Modifier.weight(1f),
                 )
                 StatBlock(
                     label = "Aprovadas",
-                    value = (judge?.passed ?: 0).toString(),
+                    value = Dinheiro.contagem(judge?.passed),
                     accent = HoldingsColors.Success,
                     modifier = Modifier.weight(1f),
                 )
                 StatBlock(
                     label = "Reprovadas",
-                    value = (judge?.failed ?: 0).toString(),
+                    value = Dinheiro.contagem(judge?.failed),
                     accent = HoldingsColors.Danger,
                     modifier = Modifier.weight(1f),
                 )
@@ -234,8 +235,9 @@ fun GovernanceScreen(
                     .height(6.dp)
                     .clip(RoundedCornerShape(3.dp)),
                 color = when {
-                    (judge?.averageScore ?: 0.0) >= 85 -> HoldingsColors.Success
-                    (judge?.averageScore ?: 0.0) >= 70 -> HoldingsColors.Warning
+                      judge?.averageScore == null -> HoldingsColors.TextMuted
+                      judge.averageScore >= 85 -> HoldingsColors.Success
+                      judge.averageScore >= 70 -> HoldingsColors.Warning
                     else -> HoldingsColors.Danger
                 },
                 trackColor = HoldingsColors.SurfaceVariant,
@@ -482,18 +484,18 @@ fun GovernanceScreen(
             Row(modifier = Modifier.fillMaxWidth()) {
                 StatBlock(
                     label = "Em curso",
-                    value = (summary?.running ?: 0).toString(),
+                    value = Dinheiro.contagem(summary?.running),
                     modifier = Modifier.weight(1f),
                 )
                 StatBlock(
                     label = "Aprovados",
-                    value = (summary?.passed ?: 0).toString(),
+                    value = Dinheiro.contagem(summary?.passed),
                     accent = HoldingsColors.Success,
                     modifier = Modifier.weight(1f),
                 )
                 StatBlock(
                     label = "Reprovados",
-                    value = (summary?.failed ?: 0).toString(),
+                    value = Dinheiro.contagem(summary?.failed),
                     accent = HoldingsColors.Danger,
                     modifier = Modifier.weight(1f),
                 )

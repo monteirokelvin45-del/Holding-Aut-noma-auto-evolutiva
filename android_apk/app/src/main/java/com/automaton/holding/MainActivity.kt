@@ -439,7 +439,10 @@ fun HoldingApp(
                     approvals = approvals,
                     biometrics = biometrics,
                     activity = activity,
-                    currencyRate = treasury?.channels?.fx?.usdMzn ?: 63.5,
+                    // Sem `?: 63.5`: sem taxa publicada, os montantes em
+                    // meticais ficam «—» em vez de calculados com um câmbio
+                    // inventado.
+                    currencyRate = treasury?.channels?.fx?.usdMzn,
                     onDecide = { id, approve, bio ->
                         viewModel.decideApproval(id, approve, bio)
                     },
@@ -449,7 +452,7 @@ fun HoldingApp(
                 HoldingTab.TREASURY -> TreasuryScreen(
                     treasury = treasury,
                     ownerPocketUsd = treasury?.channels?.ownerPocketUsd
-                        ?: treasury?.snapshot?.distributableOwnerUsd ?: 0.0,
+                          ?: treasury?.snapshot?.distributableOwnerUsd,
                     onRequestPayout = { amount, channel, onCreated ->
                         viewModel.requestPayout(amount, channel, onCreated)
                     },

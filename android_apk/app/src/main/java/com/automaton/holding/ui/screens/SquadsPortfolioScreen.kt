@@ -42,6 +42,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.automaton.holding.ui.Dinheiro
 import androidx.fragment.app.FragmentActivity
 import com.automaton.holding.data.BiometricAuthManager
 import com.automaton.holding.data.PortfolioResponse
@@ -76,7 +77,7 @@ fun SquadsPortfolioScreen(
                 Modifier.weight(1f))
             SummaryPill("ABATIDOS", summary?.killed ?: 0, HoldingsColors.TextMuted,
                 Modifier.weight(1f))
-            SummaryPill("RECEITA", "$${"%.0f".format(summary?.revenueUsd ?: 0.0)}",
+            SummaryPill("RECEITA", Dinheiro.usdComSimbolo(summary?.revenueUsd),
                 HoldingsColors.Accent, Modifier.weight(1f))
         }
         Spacer(Modifier.height(12.dp))

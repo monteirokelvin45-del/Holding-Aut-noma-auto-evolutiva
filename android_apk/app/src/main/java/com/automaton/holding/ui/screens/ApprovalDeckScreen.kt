@@ -41,6 +41,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.automaton.holding.ui.Dinheiro
 import androidx.fragment.app.FragmentActivity
 import com.automaton.holding.data.ApprovalItem
 import com.automaton.holding.data.BiometricAuthManager
@@ -59,7 +60,7 @@ fun ApprovalDeckScreen(
     approvals: List<ApprovalItem>,
     biometrics: BiometricAuthManager,
     activity: FragmentActivity,
-    currencyRate: Double,
+    currencyRate: Double?,
     onDecide: (String, Boolean, Boolean) -> Unit,
     busyAction: String?,
 ) {
@@ -188,7 +189,7 @@ fun ApprovalDeckScreen(
 @Composable
 private fun ApprovalCard(
     item: ApprovalItem,
-    currencyRate: Double,
+    currencyRate: Double?,
     busy: Boolean,
     onApprove: () -> Unit,
     onReject: () -> Unit,
@@ -271,7 +272,7 @@ private fun ApprovalCard(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        "≈ MZN ${"%.2f".format(item.amountUsd * currencyRate)}",
+                          Dinheiro.conversaoMzn(item.amountUsd, currencyRate),
                         style = MaterialTheme.typography.labelSmall,
                         color = HoldingsColors.TextMuted,
                         modifier = Modifier.align(Alignment.Bottom).padding(bottom = 6.dp),

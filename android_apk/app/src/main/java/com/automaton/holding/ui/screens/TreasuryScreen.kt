@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.automaton.holding.ui.Dinheiro
 import com.automaton.holding.data.CobrancaResponse
 import com.automaton.holding.data.PayPalStatus
 import com.automaton.holding.data.TreasuryResponse
@@ -63,7 +64,7 @@ import com.automaton.holding.ui.theme.HoldingsColors
 @Composable
 fun TreasuryScreen(
     treasury: TreasuryResponse?,
-    ownerPocketUsd: Double,
+    ownerPocketUsd: Double?,
     onRequestPayout: (Double, String, (String) -> Unit) -> Unit,
     onOpenApprovals: () -> Unit,
     onRefreshQuote: () -> Unit,
@@ -75,7 +76,12 @@ fun TreasuryScreen(
 ) {
     val snapshot = treasury?.snapshot
     val channels = treasury?.channels
-    val rate = channels?.fx?.usdMzn ?: 63.5
+    // A taxa deixou de ter valor por omissão. `?: 63.5` inventava um câmbio
+    // quando o servidor não o mandava, e a partir daí TODOS os montantes em
+    // meticais ficavam calculados com um número que ninguém mediu: «Receberás
+    // ≈ MZN 6.350» para 100 USD, com uma taxa de há dois anos. Uma conversão
+    // errada é pior do que «—», porque parece calculada.
+    val rate: Double? = channels?.fx?.usdMzn
     val scroll = rememberScrollState()
 
     var amountText by remember { mutableStateOf("") }
@@ -143,12 +149,12 @@ fun TreasuryScreen(
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "$${"%,.2f".format(snapshot?.totalAssetsUsd ?: 0.0)}",
+                      Dinheiro.usdComSimbolo(snapshot?.totalAssetsUsd),
                     style = MaterialTheme.typography.headlineLarge,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    "≈ MZN ${"%,.2f".format((snapshot?.totalAssetsUsd ?: 0.0) * rate)}",
+                      Dinheiro.conversaoMzn(snapshot?.totalAssetsUsd, rate),
                     style = MaterialTheme.typography.labelSmall,
                     color = HoldingsColors.TextMuted,
                 )
@@ -159,7 +165,7 @@ fun TreasuryScreen(
                     color = HoldingsColors.TextMuted,
                 )
                 Spacer(Modifier.height(12.dp))
-                PhaseProgress(snapshot?.monthlyRevenueUsd ?: 0.0)
+                PhaseProgress(snapshot?.monthlyRevenueUsd)
             }
         }
 
@@ -174,26 +180,26 @@ fun TreasuryScreen(
         Spacer(Modifier.height(8.dp))
         VaultRow(
             label = "Bolso do Presidente",
-            usd = snapshot?.balancesUsd?.owner ?: 0.0,
-            mzn = snapshot?.balancesMzn?.owner ?: 0.0,
+            usd = snapshot?.balancesUsd?.owner,
+            mzn = snapshot?.balancesMzn?.owner,
             color = HoldingsColors.Success,
         )
         VaultRow(
             label = "Cofre de Poupança",
-            usd = snapshot?.balancesUsd?.savings ?: 0.0,
-            mzn = snapshot?.balancesMzn?.savings ?: 0.0,
+            usd = snapshot?.balancesUsd?.savings,
+            mzn = snapshot?.balancesMzn?.savings,
             color = HoldingsColors.Primary,
         )
         VaultRow(
             label = "Fundo de Reinvestimento",
-            usd = snapshot?.balancesUsd?.reinvestment ?: 0.0,
-            mzn = snapshot?.balancesMzn?.reinvestment ?: 0.0,
+            usd = snapshot?.balancesUsd?.reinvestment,
+            mzn = snapshot?.balancesMzn?.reinvestment,
             color = HoldingsColors.Accent,
         )
         VaultRow(
             label = "Reserva de Impostos (intocável)",
-            usd = snapshot?.balancesUsd?.tax ?: 0.0,
-            mzn = snapshot?.balancesMzn?.tax ?: 0.0,
+            usd = snapshot?.balancesUsd?.tax,
+            mzn = snapshot?.balancesMzn?.tax,
             color = HoldingsColors.Tax,
         )
 
@@ -225,7 +231,7 @@ fun TreasuryScreen(
                 Spacer(Modifier.height(4.dp))
                 Text(
                     "Disponível no bolso: ${"%.2f".format(ownerPocketUsd)} USD · " +
-                        "1 USD ≈ ${"%.2f".format(rate)} MZN",
+                        "1 USD ≈ ${Dinheiro.usd(rate)} MZN",
                     style = MaterialTheme.typography.labelSmall,
                     color = HoldingsColors.TextMuted,
                 )
@@ -244,7 +250,7 @@ fun TreasuryScreen(
                 Spacer(Modifier.height(8.dp))
                 if (amountText.toDoubleOrNull() != null && (amountText.toDoubleOrNull() ?: 0.0) > 0) {
                     Text(
-                        "Receberás ≈ MZN ${"%,.2f".format((amountText.toDouble() * rate))}",
+                        "Receberás ${Dinheiro.conversaoMzn(amountText.toDoubleOrNull(), rate)}",
                         style = MaterialTheme.typography.labelSmall,
                         color = HoldingsColors.Accent,
                     )
@@ -375,8 +381,8 @@ fun TreasuryScreen(
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Acumulado: $${"%.2f".format(snapshot?.balancesUsd?.tax ?: 0.0)} " +
-                        "(≈ MZN ${"%.2f".format(snapshot?.balancesMzn?.tax ?: 0.0)})",
+                    "Acumulado: ${Dinheiro.usdComSimbolo(snapshot?.balancesUsd?.tax)} " +
+                        "(${Dinheiro.mzn(snapshot?.balancesMzn?.tax)})",
                     style = MaterialTheme.typography.titleMedium,
                     color = HoldingsColors.Tax,
                     fontWeight = FontWeight.Bold,
@@ -388,7 +394,18 @@ fun TreasuryScreen(
 }
 
 @Composable
-private fun PhaseProgress(monthlyRevenue: Double) {
+private fun PhaseProgress(monthlyRevenue: Double?) {
+    // Receita desconhecida não é receita zero: com `?: 0.0` a barra mostrava
+    // «Fase 1 · Lançamento → Fase 2 em $1.500» a quem simplesmente estava
+    // sem rede. Sem valor, não há fase a anunciar.
+    if (monthlyRevenue == null || !monthlyRevenue.isFinite()) {
+        Text(
+            "Receita mensal: ${Dinheiro.DESCONHECIDO} (sem resposta do servidor)",
+            style = MaterialTheme.typography.labelSmall,
+            color = HoldingsColors.TextMuted,
+        )
+        return
+    }
     val phase2 = 1_500.0
     val phase3 = 15_000.0
     val (progress, label) = when {
@@ -424,7 +441,7 @@ private fun PhaseProgress(monthlyRevenue: Double) {
 }
 
 @Composable
-private fun VaultRow(label: String, usd: Double, mzn: Double, color: Color) {
+private fun VaultRow(label: String, usd: Double?, mzn: Double?, color: Color) {
     Card(
         colors = CardDefaults.cardColors(containerColor = HoldingsColors.Surface),
         shape = RoundedCornerShape(12.dp),
@@ -446,13 +463,13 @@ private fun VaultRow(label: String, usd: Double, mzn: Double, color: Color) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(label, style = MaterialTheme.typography.bodyMedium)
                 Text(
-                    "≈ MZN ${"%,.2f".format(mzn)}",
+                    Dinheiro.mzn(mzn),
                     style = MaterialTheme.typography.labelSmall,
                     color = HoldingsColors.TextMuted,
                 )
             }
             Text(
-                "$${"%,.2f".format(usd)}",
+                Dinheiro.usdComSimbolo(usd),
                 style = MaterialTheme.typography.titleMedium,
                 color = color,
                 fontWeight = FontWeight.Bold,
