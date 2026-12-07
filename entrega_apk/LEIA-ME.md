@@ -1,11 +1,12 @@
 # APK mais recente
 
-O ficheiro `automaton-holding-debug.apk` nesta pasta é o build de `e7cdfb6`, o mesmo que está publicado na release.
+O ficheiro `automaton-holding-debug.apk` nesta pasta é o build de `9d0d148`, o mesmo que está publicado na release.
 
 ```
-sha256  887a9b991434be302ff9221159b57ef574ed35b292ee34d32a143f44da0b0869
-bytes   21 198 448
-versionName v139a909-2-g0342f6c-2-gbf5be0c-5-ge7cdfb6 · versionCode 320
+sha256  19c2fb56e002a0026ef7f12aaaa27bba2e65987eaacd8ea8d4617cd15bbf63d6
+bytes   21 198 480
+versionName v139a909…-2-g9d0d148 · versionCode 329
+   servidor:   printer-considering-exactly-illustrations.trycloudflare.com (no APK)
 ```
 
 As instruções de instalação, o link que não muda e o porquê de a versão não ir
