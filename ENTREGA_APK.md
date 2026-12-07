@@ -1,124 +1,112 @@
-# APK de debug — como instalar
+# Instalar a holding no telefone
 
-`automaton-holding-debug.apk` · **21 182 012 bytes** (21 MB)
+## O link (não muda)
 
-```
-sha256: 54e5cfb64bba05f3d67689d02c6ec902cf9b2894e6050a043e8d7cea1a3a323e
-```
+**https://github.com/monteirokelvin45-del/Holding-Aut-noma-auto-evolutiva/releases/latest/download/automaton-holding.apk**
 
-Esta é a build do commit **`2a0038a`** (o merge do PR #10), saída do CI
-`47869175729` e publicada no ramo `apk-artifact`. Substitui a versão anterior,
-que estava a apontar para um commit de há várias horas.
+Este endereço é sempre a **versão mais recente**. Pode ficar nos favoritos ou no
+telefone: quando houver uma versão nova, é este mesmo link que a dá. O nome do
+ficheiro é fixo de propósito (`automaton-holding.apk`) — se mudasse a cada
+versão, o link guardado deixava de servir.
 
-> **Este ficheiro já mentiu, e é por isso que começa com os números.**
-> A versão anterior deste documento dizia `18 746 792 bytes` e sha256
-> `5818099f…`, de um build antigo, e continuou a dizê-lo depois de o ramo já
-> ter outro APK. Quem seguisse o link instalava código velho e achava que era
-> novo. O sha256 daqui foi conferido contra o ficheiro descarregado do ramo e
-> contra o `SHA256SUMS` que está ao lado dele — os três coincidem.
-
-## Link directo
+Para uma versão **exacta** (e não a última), o padrão é:
 
 ```
-https://github.com/monteirokelvin45-del/Holding-Aut-noma-auto-evolutiva/raw/apk-artifact/app-debug.apk
+https://github.com/monteirokelvin45-del/Holding-Aut-noma-auto-evolutiva/releases/download/<tag>/automaton-holding.apk
 ```
 
-O mesmo ficheiro, na página com histórico:
-
-```
-https://github.com/monteirokelvin45-del/Holding-Aut-noma-auto-evolutiva/blob/apk-artifact/app-debug.apk
-```
-
-O repositório é público, por isso o link abre sem login.
+Nota: a tag usa o **commit** (ex.: `v139a909-2-g0342f6c`), não um número
+`1.2.3`. Porquê, está mais abaixo. O link de `latest` acima não precisa de saber
+isto — é o que deve usar.
 
 ## Instalar
 
-1. Abrir o link no telemóvel (ou transferir o ficheiro).
-2. Instalar — o Android avisa sobre «fontes desconhecidas»; é normal para um
-   APK de debug fora da Play Store.
-3. **Não precisa desinstalar** a versão anterior: a chave de assinatura é a
-   mesma de sempre (`e0609ada…`), por isso o Android aceita como actualização.
-4. Abrir a app. Aparece o ecrã **«Ligar ao backend»**.
+1. Abrir o link no telefone e descarregar.
+2. Abrir o ficheiro descarregado (pasta «Downloads»).
+3. O Android avisa que «este tipo de ficheiro pode ser perigoso» e que a
+   aplicação «não vem da Play Store». É esperado: é uma app assinada com uma
+   chave de debug, não publicada na loja. Permitir a instalação.
+4. Fica com **duas** entradas no telefone: `Holding` (a app normal) e
+   `Holding (debug)`. São pacotes diferentes (`com.automaton.holding` e
+   `com.automaton.holding.debug`) e instalam-se ao lado um do outro.
 
-## O que mudou nesta versão
+Já tem uma instalada? Instale por cima. A chave é sempre a mesma, por isso o
+Android aceita a actualização sem desinstalar.
 
-- **O ecrã do tesouro mostra «—» quando não sabe o saldo**, nunca `0.00`. Um
-  saldo não medido aparecia como `$0.00` — uma afirmação falsa sobre o
-  património do dono — em oito sítios.
-- **Endereços da rede local passam a funcionar de verdade.** Até aqui escrever
-  `192.168.1.42:8000` dava «endereço válido» e depois «erro de rede»: a
-  validação da app aceitava toda a RFC 1918 mas a política de rede do Android
-  só autorizava `10.0.2.2`, `localhost`, `127.0.0.1` e `*.local`. A app
-  validava o que não podia cumprir. As duas concordam agora.
-- **O widget distingue «não sei» de «é zero»**: sem servidor mostra «—», com o
-  servidor a responder `0.00` mostra `US$ 0.00` — que é a verdade.
+## Saber que versão está instalada
 
-## Ligar ao backend
-
-No computador, na pasta do repositório:
-
-```bash
-python scripts/servir_para_apk.py
-```
-
-Imprime três coisas:
+O cabeçalho da app mostra, por baixo da fase, uma linha assim:
 
 ```
-Endereço (telemóvel na mesma Wi-Fi): http://192.168.1.42:8000
-Endereço (emulador Android):        http://10.0.2.2:8000
-Token:                              ...
+v139a909-2-g0342f6c debug
 ```
 
-Escreve no telemóvel o **primeiro** endereço e o token. A app guarda-os.
+- `139a909` — a última release / tag
+- `-2-g0342f6c` — 2 commits depois dessa tag, no commit `0342f6c`
+- `debug` — build de debug
 
-Se o telemóvel não estiver na mesma rede que o computador:
+O `versionCode` interno (o número que o Android usa para saber o que é mais
+recente) é a **contagem de commits** do repositório. Para o build publicado no
+run `47875728398`: **313**.
 
-```bash
-python scripts/servir_para_apk.py --tunel   # requer cloudflared
+## Versão no ficheiro, e porquê
+
+Já foi dito que era melhor pôr a versão no nome do ficheiro (`1.0`, `1.1.0`).
+A intenção é certa, o sítio não: um nome que muda a cada build parte o link —
+quem guardou `automaton-holding.apk` teria de descobrir o nome novo sempre que
+sai uma versão, e o documento que devia dizer qual é o ficheiro bom passaria a
+estar desactualizado no dia seguinte. Aconteceu exactamente isso com este
+documento na primeira entrega.
+
+A versão está em três sítios, nenhum deles o nome do ficheiro:
+
+| onde | o quê | serve para |
+|---|---|---|
+| `versionName` | `git describe` (ex.: `v139a909-2-g0342f6c`) | ver no ecrã que build está instalada |
+| `versionCode` | `git rev-list --count HEAD` = 313 | o Android distinguir o mais recente |
+| tag da release | a mesma do `versionName` | escolher uma versão exacta pelo link |
+
+Os dois primeiros são derivados do git no build, sem ninguém os escrever à mão:
+cada commit novo muda os dois, e o commit antigo mantém os seus para sempre.
+
+## Se a actualização não quiser instalar
+
+Uma versão que se instalou por cima nunca perde os dados. Se o Android recusar,
+é quase sempre porque a versão instalada é **mais recente ou igual** à que está
+a instalar — o link `latest` já traz a última, portanto isto só acontece se
+estiver a usar um link de versão exacta antigo.
+
+## Ficha técnica (verificada, não copiada de um log)
+
+```
+ficheiro      automaton-holding.apk
+bytes         21 182 044
+sha256        302a3dfdea05ab42e2d186a33bdce15324808a1411ca432351f82aadfe544318
+              (= SHA256SUMS publicado na release e no ramo apk-artifact)
+pacote        com.automaton.holding.debug
+versionName   v139a909-2-g0342f6c
+versionCode   313   (= commits no main no momento do build)
+minSdk 26 · targetSdk 35
 ```
 
-Isso dá um endereço `https://...trycloudflare.com` que funciona de qualquer
-rede. Para endereços públicos o `https://` é obrigatório: HTTP em claro fora da
-rede local continua proibido, e é o que impede o token de viajar em texto
-aberto.
+O APK vem de um run do GitHub Actions que passou `Build debug`, `Correr testes
+unitários`, `Verificar o APK gerado` e `Publicar release`. O
+`SHA256SUMS.txt` está na própria release, para quem quiser conferir o ficheiro
+que recebeu:
 
-## O que deves ver
+```
+sha256sum automaton-holding.apk
+```
 
-| Ecrã | Esperado |
-|---|---|
-| Ao Vivo | stream liga, eventos aparecem |
-| Tesouro | saldos, cartão PayPal, botão «Pedir saque» |
-| Aprovar | os pedidos pendentes |
-| Diretoria / Esquadrões | relatórios dos departamentos |
-| STOP vermelho | congela escritas, leituras continuam |
+## O que este APK ainda não faz
 
-## O que NÃO vai funcionar (e é desenho)
+A app compila, instala e mostra o estado real da holding, mas este build **não
+tem backend configurado**. Verificado, não suposto: o ramo `estado-servidor`
+(onde o workflow procura o endereço público) não existe, não há
+`AUTOMATON_BASE_URL` nos segredos, e o `.dex` do APK publicado não contém
+nenhum URL de backend — só as referências das bibliotecas (Google, JetBrains).
 
-`/system/config` mostra `github_models: true` e `github: true`. Tudo o resto
-está `false`:
-
-- **pagamentos** (`mpesa`, `paypal`, `wise`) — sem credenciais, tudo em
-  dry-run: o pedido é registado e nenhum dinheiro se move;
-- **vídeo** — sem modelo de vídeo neste hardware;
-- **busca** — Reddit e Gumroad devolvem «sem resultados».
-
-Sem o backend a responder, a app abre mas os ecrãs ficam a zeros. Não é avaria:
-é a app a não inventar dados que não recebeu. Desde esta versão, o tesouro
-mostra «—» nesse caso, e não `0.00`.
-
-## O que esta build NÃO foi verificada a fazer
-
-Não foi executada num telefone nem num emulador. O que **foi** verificado:
-
-- compilou, e os **115 testes unitários** passaram no CI;
-- **47 desses testes foram executados aqui**, fora do Gradle, com um Kotlin
-  2.5.0 e um JDK 17 reais (18 do widget, 7 do dinheiro, 7 dos endereços, mais
-  15 verificações independentes da regra do dinheiro);
-- o conteúdo do APK foi verificado classe a classe: as 11 classes essenciais
-  estão lá, o `Dinheiro.conversaoMzn` está referenciado 2 vezes, o zip tem
-  1508 ficheiros e não está corrompido;
-- a assinatura é a mesma da versão anterior, por isso instala por cima.
-
-«Compila e os testes passam» não é o mesmo que «abre no seu telefone». Se falhar
-ao abrir, diga o que aparece no ecrã — a mensagem de erro foi escrita para
-ensinar, não para decorar.
+Consequência: os ecrãs que dependem de rede mostram estado de erro, não dados.
+As tabelas de referência (taxas cambiais, portarias, regras de tokenização)
+funcionam offline. Isto resolve-se publicando o servidor, não com um número de
+versão bonito.
