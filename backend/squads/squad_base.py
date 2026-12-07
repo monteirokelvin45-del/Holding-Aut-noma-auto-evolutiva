@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import abc
 import hashlib
+import json
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
@@ -67,6 +68,24 @@ class SquadRunResult:
             "is_llm": self.is_llm,
             "created_at": self.created_at,
         }
+
+
+def _sem_carimbos(valor: Any) -> Any:
+    """Cópia de `valor` sem chaves de carimbo de tempo, em qualquer nível.
+
+    `discovered_at`, `scanned_at`, `created_at`, `updated_at`, `at` — todos.
+    A comparação é pelo fim do nome, não por uma lista fixa: quem acrescentar
+    `revisto_at` amanhã não tem de vir aqui.
+    """
+    if isinstance(valor, dict):
+        return {
+            chave: _sem_carimbos(item)
+            for chave, item in valor.items()
+            if not (chave.endswith("_at") or chave == "at")
+        }
+    if isinstance(valor, list):
+        return [_sem_carimbos(item) for item in valor]
+    return valor
 
 
 class BaseSquad(abc.ABC):
@@ -243,12 +262,100 @@ class BaseSquad(abc.ABC):
         except Exception as exc:
             log.debug("RH não registou execução: %s", exc)
 
+    # Tecto em BYTES, não em número de artefactos. Um `scout_report` pesa
+    # ~36 KB (14 oportunidades com `veredicto` e `signal` completos): o limite
+    # antigo de 300 artefactos dava 10,8 MB, e o cofre tem de caber em 15 MB
+    # com o resto lá dentro. Medido no `state/vault`: o ficheiro passou de
+    # 60 KB para 274 KB em cinco ciclos seguidos.
+    ARTEFACTOS_MAX_BYTES = 4 * 1024 * 1024
+
     def persist_artifact(self, record: Dict[str, Any]) -> None:
-        """Guarda o artefacto no cofre de métricas para auditoria."""
+        """Guarda o artefacto no cofre de métricas para auditoria.
+
+        Dois artefactos com o mesmo tipo e o mesmo conteúdo de `scan` são o
+        MESMO scan repetido: o ciclo corre de 6 em 6 horas, o GitHub Trending
+        muda pouco, e sem esta dedução o cofre acumulava catorze oportunidades
+        idênticas por ciclo. Nesse caso mantém-se o mais recente — não se perde
+        informação, porque `scanned_at` vai dentro do `scan`. Se o scan mudar,
+        o hash muda e entra como artefacto novo. Essa é a distinção entre
+        «o ciclo voltou a olhar» e «o ciclo viu outra coisa».
+        """
         with vault.transaction(SQUAD_METRICS) as data:
-            artifacts = data.setdefault("artifacts", [])
+            artifacts = list(data.get("artifacts") or [])
+            assinatura = self._assinatura_do_artefacto(record)
+            if assinatura is not None:
+                artifacts = [
+                    existente
+                    for existente in artifacts
+                    if self._assinatura_do_artefacto(existente) != assinatura
+                ]
             artifacts.append(record)
-            data["artifacts"] = artifacts[-300:]
+            data["artifacts"] = self._cortar_por_bytes(artifacts)
+
+    @staticmethod
+    def _assinatura_do_artefacto(record: Dict[str, Any]) -> Optional[str]:
+        """Identidade de conteúdo de um artefacto, ou None se não se aplica.
+
+        Só para os tipos que trazem `scan`. Um artefacto sem `scan` (um vídeo,
+        um relatório de texto) é único por natureza e nunca é deduplicado.
+
+        Duas tentativas anteriores falharam, e as duas estão registadas aqui
+        porque a terceira só se percebe por elas:
+
+          1. Hash do `scan` inteiro. Nunca dispara: `scanned_at` muda em cada
+             ciclo, por definição.
+          2. Hash do `scan` sem as chaves a acabar em `_at`, no topo. Também
+             nunca dispara: `discovered_at` está ANINHADO dentro de cada
+             oportunidade. Foi preciso correr a função sobre os cinco
+             artefactos reais do ramo `state/vault` para o ver — no teste com
+             dados inventados parecia certo.
+
+        A identidade de um scan é O QUE ELE VIU, não o que mediu sobre isso.
+        `stars`, `forks` e `open_issues` mudam a cada seis horas e não fazem
+        do mesmo conjunto de oportunidades um scan diferente. Por isso a
+        assinatura é o conjunto de (fonte, url) vistos — as duas coisas que
+        identificam uma oportunidade sem deriva.
+        """
+        scan = record.get("scan")
+        if not isinstance(scan, dict):
+            return None
+        tipo = str(record.get("type", ""))
+        oportunidades = scan.get("opportunities")
+        if isinstance(oportunidades, list):
+            vistos = sorted(
+                f"{o.get('source', '')}|{o.get('url', '')}"
+                for o in oportunidades
+                if isinstance(o, dict)
+            )
+            juntos = "\n".join(vistos)
+            material = f"{tipo}|{len(oportunidades)}|{juntos}"
+        else:
+            # Sem lista de oportunidades: hash do scan sem carimbos de tempo,
+            # em profundidade. Não há deriva conhecida, mas o filtro é barato.
+            material = f"{tipo}|{json.dumps(_sem_carimbos(scan), sort_keys=True, ensure_ascii=False)}"
+        return f"sig_{hashlib.sha1(material.encode()).hexdigest()}"
+
+    @classmethod
+    def _cortar_por_bytes(cls, artifacts: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """Mantém os artefactos mais recentes até ao tecto de bytes.
+
+        Corta pela cauda (os mais antigos saem primeiro) e nunca devolve uma
+        lista vazia se havia algo — perder o último ciclo por ser grande seria
+        pior do que o problema que isto resolve.
+        """
+        total = 0
+        mantidos: List[Dict[str, Any]] = []
+        for artefacto in reversed(artifacts):
+            try:
+                peso = len(json.dumps(artefacto, ensure_ascii=False))
+            except (TypeError, ValueError):
+                peso = 0
+            if mantidos and total + peso > cls.ARTEFACTOS_MAX_BYTES:
+                break
+            total += peso
+            mantidos.append(artefacto)
+        mantidos.reverse()
+        return mantidos
 
     @staticmethod
     def stable_id(prefix: str, *parts: Any) -> str:
