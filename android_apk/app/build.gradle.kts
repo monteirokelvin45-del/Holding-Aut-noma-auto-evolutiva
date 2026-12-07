@@ -78,8 +78,31 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // Assinatura: configurada por variáveis de ambiente no CI.
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            // ASSINATURA DO RELEASE — clarificada na revisão de 2026-12-07.
+            //
+            // Antes: `signingConfigs.findByName("release") ?: signingConfigs
+            // .getByName("debug")`. Lido à pressa dá a impressão de um fallback
+            // inofensivo; fui verificar e cada metade é outra coisa:
+            //
+            //   · este ficheiro NÃO declara nenhum `signingConfigs`, portanto
+            //     `findByName("release")` aqui é sempre null;
+            //   · o CI, quando há chave de release, ACRESCENTA ao fim do
+            //     ficheiro um bloco `signingConfigs { create("release") }` e
+            //     redefine `buildTypes.release.signingConfig` — e como fala por
+            //     último, a assinatura injectada ganha;
+            //   · sem chave de release, este `?:` assinava MESMO com a chave de
+            //     debug, sem dizer nada.
+            //
+            // A chave de debug é pública (palavra-passe `android`, em todas as
+            // máquinas do mundo): um release assinado com ela não protege
+            // nada. O build de release já está desligado sem chave
+            // (`release_ok`), mas uma linha que produz um artefacto inseguro em
+            // silêncio não deve depender de outro ficheiro estar correcto. Fica
+            // explícita, com o nome do que faz.
+            //
+            // O APK de DEBUG — o que se instala neste telefone — recebe a sua
+            // assinatura injectada pelo build (`-Pandroid.injected.signing.*`).
+            signingConfig = signingConfigs.getByName("debug")
         }
         debug {
             isMinifyEnabled = false

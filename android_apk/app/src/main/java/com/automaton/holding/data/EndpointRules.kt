@@ -86,6 +86,20 @@ object EndpointRules {
     /**
      * `10.0.2.2` (emulador), loopback, as três gamas privadas da RFC 1918,
      * link-local de hotspot e nomes `.local` (mDNS).
+     *
+     * ATENÇÃO — as duas barreiras:
+     *
+     * Esta função decide o que o UTILIZADOR pode escrever. Quem decide se o
+     * Android deixa passar o pacote é o `network_security_config.xml`, e ele
+     * é outra coisa: autoriza cleartext para os nomes `10.0.2.2`, `localhost`,
+     * `127.0.0.1` e `*.local`, e — no build de DEBUG — para IPs literais
+     * através do `<base-config cleartextTrafficPermitted="true">`. O build de
+     * RELEASE usa `src/release/res/xml/network_security_config.xml`, onde o
+     * cleartext é proibido sem excepções.
+     *
+     * Estiveram em desacordo até 2026-12-07: aqui aceitava-se 192.168/16 e no
+     * XML de debug não passava nada fora dos quatro nomes, portanto a app
+     * validava um endereço com que não sabia falar. Agora concordam.
      */
     fun ehRedePrivada(anfitriao: String): Boolean {
         val h = anfitriao.trim().lowercase()

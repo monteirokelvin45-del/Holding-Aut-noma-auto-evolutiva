@@ -90,6 +90,14 @@ class DinheiroTest {
         // taxa? Não: uma taxa de câmbio zero não existe, e a app não deve
         // aceitá-la como se fosse uma medição.
         assertEquals("—", Dinheiro.conversaoMzn(1000.0, 0.0))
+        // Coberto a mais na revisão de 2026-12-07: a verificação independente
+        // (Kotlin compilado fora do Gradle) testou estes dois e passaram, mas o
+        // teste do repositório só fixava o zero. Uma taxa NEGATIVA daria um
+        // resultado com sinal trocado — «devo» em vez de «tenho» — e NaN
+        // propagar-se-ia para a string sem aviso.
+        assertEquals("—", Dinheiro.conversaoMzn(1000.0, -5.0))
+        assertEquals("—", Dinheiro.conversaoMzn(1000.0, Double.NaN))
+        assertEquals("—", Dinheiro.conversaoMzn(1000.0, Double.POSITIVE_INFINITY))
     }
 
     @Test
