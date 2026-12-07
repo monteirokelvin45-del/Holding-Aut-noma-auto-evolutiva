@@ -279,12 +279,24 @@ jobs:
 
       - name: Testes de integridade do backend
         run: |
-          set -euo pipefail
+          set -uo pipefail
           pip install pytest-asyncio
-          python -m pytest backend/tests -q --maxfail=1 || {
-            echo "::warning::Testes falharam — verificar o relatório do ciclo.";
-            exit 1;
-          }
+          # `-rf --tb=short`: um job vermelho sem o nome do teste é um enigma.
+          # Os logs do Actions não são alcançáveis de fora deste ambiente (o
+          # blob de resultados recusa a ligação), por isso o diagnóstico tem
+          # de ficar NO próprio log e ser curto. `--maxfail=3` em vez de 1:
+          # uma falha isolada e três relacionadas pedem correcções diferentes.
+          python -m pytest backend/tests -q --maxfail=3 -rf --tb=short \
+            > pytest-ci.log 2>&1
+          CODIGO=$?
+          if [ $CODIGO -ne 0 ]; then
+            echo "::error::Testes falharam (código $CODIGO). Resumo:"
+            grep -E "^FAILED|^ERROR" pytest-ci.log | head -20 || true
+            echo "---- últimas 60 linhas ----"
+            tail -60 pytest-ci.log || true
+            exit 1
+          fi
+          tail -3 pytest-ci.log
 
       - name: Publicar artefactos do ciclo
         if: always()
