@@ -1,12 +1,11 @@
 # APK mais recente
 
-O ficheiro `automaton-holding-debug.apk` nesta pasta é o build de `0342f6c`
-(run `47875728398`), o mesmo que está publicado na release.
+O ficheiro `automaton-holding-debug.apk` nesta pasta é o build de `e7cdfb6`, o mesmo que está publicado na release.
 
 ```
-sha256  302a3dfdea05ab42e2d186a33bdce15324808a1411ca432351f82aadfe544318
-bytes   21 182 044
-versionName v139a909-2-g0342f6c · versionCode 313
+sha256  887a9b991434be302ff9221159b57ef574ed35b292ee34d32a143f44da0b0869
+bytes   21 198 448
+versionName v139a909-2-g0342f6c-2-gbf5be0c-5-ge7cdfb6 · versionCode 320
 ```
 
 As instruções de instalação, o link que não muda e o porquê de a versão não ir
