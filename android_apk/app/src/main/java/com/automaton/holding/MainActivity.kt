@@ -216,9 +216,26 @@ fun HoldingApp(
     // abria a app, tentava dez chamadas a um endereço vazio e fechava-se
     // sozinho — o utilizador nunca via este ecrã nem percebia o que faltava.
     val semServidor by viewModel.erroDeLigacao.collectAsState()
+    // Sem endereço não se abre um diálogo a pedir um URL a quem não tem como o
+    // saber — PROCURA-SE primeiro, que é o que o servidor já publica no ramo
+    // `estado-servidor`. O diálogo só aparece se a procura não encontrar nada.
+    //
+    // Antes isto abria o diálogo imediatamente e punha a procura a correr por
+    // trás. Resultado no telemóvel do utilizador (2026-12-07): uma caixa a
+    // pedir «indique o endereço do backend» sobre uma app que tinha um
+    // servidor publicado e a funcionar. Pedir trabalho ao utilizador quando a
+    // app o pode fazer sozinha é o defeito; o diálogo é só o sintoma.
+    val aDescobrirAgora by viewModel.aDescobrir.collectAsState()
     LaunchedEffect(semServidor) {
         if (semServidor && !abriuAutomaticamente) {
             abriuAutomaticamente = true
+            procurouSozinho = true
+            viewModel.descobrirBackend()
+        }
+    }
+    // Fim da procura: se continuar sem servidor, então sim, pergunta-se.
+    LaunchedEffect(aDescobrirAgora, semServidor) {
+        if (!aDescobrirAgora && semServidor) {
             mostrarLigacao = true
         }
     }

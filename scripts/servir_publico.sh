@@ -219,36 +219,8 @@ if [ -n "${GITHUB_REPOSITORY:-}" ] && [ -n "${GH_TOKEN:-}" ]; then
   (
     cd /tmp && rm -rf pub_estado && mkdir pub_estado && cd pub_estado
     git init -q -b estado-servidor
-    {
-      echo "# Ligação ao APK"
-      echo
-      echo "Endereço: $URL_PUBLICO"
-      echo
-      echo "Token: $TOKEN_ENTREGA"
-      echo
-      echo "Válido até: $(date -u -d "+$MINUTOS minutes" +%H:%MZ 2>/dev/null || echo "$MINUTOS min")"
-    } > README.md
-    # Ficheiro estável, com o mesmo nome em cada arranque.
-    #
-    # Porquê um JSON além do README: o README é para humanos, este é para a
-    # app. O nome do ficheiro nunca muda, portanto o endereço que o APK lê
-    # (`raw.githubusercontent.com/.../estado-servidor/ligacao.json`) é sempre
-    # o mesmo — é o *conteúdo* que muda quando o túnel renasce com outro nome.
-    # Sem isto a app tinha de saber ler texto em português para descobrir um
-    # URL, que é frágil e já obrigou a três regex.
-    python3 - "$URL_PUBLICO" "$TOKEN_ENTREGA" "$MINUTOS" <<'PYJSON' > ligacao.json
-import json, sys, datetime
-url, token, minutos = sys.argv[1], sys.argv[2], sys.argv[3]
-agora = datetime.datetime.now(datetime.timezone.utc)
-print(json.dumps({
-    "url": url,
-    "token_publico": token,
-    "valido_ate": (agora + datetime.timedelta(minutes=int(minutos)))
-        .strftime("%Y-%m-%dT%H:%M:%SZ"),
-    "publicado_em": agora.strftime("%Y-%m-%dT%H:%M:%SZ"),
-    "aviso": "morre quando o processo do tunel terminar",
-}, indent=2))
-PYJSON
+    python3 "$RAIZ/scripts/publicar_ligacao.py" \
+      "$URL_PUBLICO" "$TOKEN_ENTREGA" "$MINUTOS" >/dev/null
     git add -A
     git -c user.email=ci@automaton -c user.name=ci commit -q -m "ligacao $URL_PUBLICO" || true
     git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" estado-servidor >/dev/null 2>&1 \
@@ -283,14 +255,89 @@ while [ "$(date +%s)" -lt "$FIM" ]; do
     tail -20 /tmp/tunel.log
     break
   fi
+  # Guarda de sobreposição: dois runs a servir ao mesmo tempo ripam o ramo um
+  # do outro. Medido em 2026-12-07: um run de 8 min e um de 350 min correram
+  # juntos, o curto publicou, o curto morreu, e o `ligacao.json` do longo
+  # desapareceu — o APK ficou sem endereço com o servidor a responder.
+  #
+  # A cada 5 minutos, confirma-se que a publicação no ramo aponta para ESTE
+  # túnel. Se não apontar (outro run escreveu por cima, ou ninguém escreveu),
+  # republica-se. É barato: um GET e, no pior caso, um push.
+  if [ $(( $(date +%s) % 300 )) -lt 20 ] && [ -n "${GITHUB_REPOSITORY:-}" ] && [ -n "${GH_TOKEN:-}" ]; then
+    NO_RAMO=$(curl -sf --max-time 10 \
+      -H "Accept: application/vnd.github.raw+json" \
+      "https://api.github.com/repos/${GITHUB_REPOSITORY}/contents/ligacao.json?ref=estado-servidor" \
+      | python3 -c 'import json,sys;print(json.load(sys.stdin).get("url",""))' 2>/dev/null || true)
+    if [ "$NO_RAMO" != "$URL_PUBLICO" ]; then
+      echo "publicação no ramo aponta para '${NO_RAMO:-<nada>}' — a republicar este túnel"
+      (
+        cd /tmp && rm -rf pub_re && mkdir pub_re && cd pub_re
+        git init -q -b estado-servidor
+        python3 "$RAIZ/scripts/publicar_ligacao.py" "$URL_PUBLICO" "$TOKEN_ENTREGA" "$MINUTOS" >/dev/null
+        git add -A
+        git -c user.email=ci@automaton -c user.name=ci commit -q -m "republicar $URL_PUBLICO" || exit 0
+        git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+          estado-servidor 2>/dev/null && echo "republicado" || echo "AVISO: republicação falhou"
+      )
+    fi
+  fi
+
   sleep 15
 done
+
+# ------------------------------------------------- 7b. passar o testemunho
+#
+# O `cron` deste repositório NUNCA disparou: medi zero runs agendados em 50
+# (2026-12-07). O servidor só existia quando alguém o lançava à mão, e o APK no
+# telemóvel ficava sem endereço. Este bloco resolve isso sem depender do cron:
+# antes de morrer, um servidor agenda o seguinte.
+#
+# O que se perde com isto: se o repositório ficar sem nenhum run a correr
+# durante o tempo entre este e o próximo, há um buraco. Por isso o `schedule`
+# do workflow 04 continua a existir como rede — mas deixa de ser a única.
+echo "a pedir o próximo servidor (o cron não é de confiança)..."
+if [ -n "${GH_TOKEN:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ]; then
+  curl -sf -X POST \
+    -H "Authorization: Bearer ${GH_TOKEN}" \
+    -H "Accept: application/vnd.github+json" \
+    -H "X-GitHub-Api-Version: 2022-11-28" \
+    "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/04_manter_servidor.yml/dispatches" \
+    -d "{\"ref\":\"main\",\"inputs\":{\"minutos\":\"340\",\"forcar\":\"false\"}}" \
+    && echo "próximo servidor pedido" \
+    || echo "AVISO: não consegui pedir o próximo run (fica o schedule como rede)"
+else
+  echo "sem token: não peço o próximo run"
+fi
 
 # ---------------------------------------------------------------- 8. fechar
 echo "a encerrar..."
 kill "$TUNEL_PID" 2>/dev/null
 kill "$BACKEND_PID" 2>/dev/null
 sleep 2
+
+# APAGAR a publicação ao sair.
+#
+# Defeito medido: um run de 8 minutos e um de 350 minutos correram em paralelo
+# e ambos PUBLICAM. Quando o curto acabou, a ligação que ele publicou ficou no
+# ramo a apontar para um túnel morto — e o longo, que continuava vivo, tinha o
+# endereço dele substituído por um endereço que já não existia. O APK lia um
+# URL morto e o utilizador via «nenhum endereço respondeu».
+#
+# Um endereço que já não serve é pior do que nenhum: manda a pessoa bater numa
+# porta fechada. Quem publica é responsável por retirar o que publicou.
+if [ -n "${GITHUB_REPOSITORY:-}" ] && [ -n "${GH_TOKEN:-}" ]; then
+  (
+    cd /tmp && rm -rf pub_fim && mkdir pub_fim && cd pub_fim
+    git init -q -b estado-servidor
+    python3 "$RAIZ/scripts/publicar_expiracao.py" "$URL_PUBLICO" >/dev/null
+    git add expirada.json
+    git -c user.email=ci@automaton -c user.name=ci commit -q -m "servidor encerrado" || true
+    git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+      estado-servidor 2>/dev/null \
+      && echo "publicação retirada (expirada.json escrito)" \
+      || echo "AVISO: não consegui retirar a publicação"
+  ) || true
+fi
 
 if [ -n "$DESTINO_ESTADO" ]; then
   echo "a guardar o estado em $DESTINO_ESTADO"

@@ -1,0 +1,143 @@
+# =============================================================================
+# Mantém o servidor público no ar — e prova que está no ar.
+#
+# ## Porque existe
+#
+# O job `servir_publico` do workflow 02 está pensado para correr por `cron`. O
+# `cron` NUNCA disparou: medi zero runs agendados em 50. Consequência real: o
+# servidor só existia quando alguém o lançava à mão, e o APK no telemóvel ficava
+# a pedir um endereço.
+#
+# Este workflow não depende de `cron` para servir: é lançado pelo próprio job
+# `servir_publico` quando o tempo dele está a acabar (`workflow_dispatch` a
+# partir de um `GITHUB_TOKEN`), e também pode ser lançado à mão. O `schedule`
+# fica como rede, mas não é o mecanismo principal — é o que já se provou não
+# funcionar.
+#
+# ## O que ele faz
+#
+#   1. vê se o `ligacao.json` publicado responde de facto (não se existe);
+#   2. se responde, não faz nada — dois servidores a servir é desperdício;
+#   3. se não responde, arranca um e publica o endereço novo.
+# =============================================================================
+name: 04 · Manter o servidor no ar
+
+on:
+  workflow_dispatch:
+    inputs:
+      minutos:
+        description: "Minutos a servir (máx. 350)"
+        required: false
+        type: string
+        default: "340"
+      forcar:
+        description: "Arrancar mesmo que já haja um servidor a responder"
+        required: false
+        type: boolean
+        default: false
+  # Rede de segurança. Não é o mecanismo principal (ver o comentário acima).
+  schedule:
+    - cron: "10 */6 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: manter-servidor
+  cancel-in-progress: false
+
+jobs:
+  manter:
+    name: Verificar e, se preciso, arrancar
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Há um servidor vivo?
+        id: vivo
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          FORCAR: ${{ github.event.inputs.forcar }}
+        run: |
+          set -uo pipefail
+          if [ "$FORCAR" = "true" ]; then
+            echo "vivo=false" >> "$GITHUB_OUTPUT"
+            echo "forçado: arranca mesmo que já haja um"
+            exit 0
+          fi
+          LIG=$(curl -sf --max-time 20 \
+            -H "Accept: application/vnd.github.raw+json" \
+            "https://api.github.com/repos/${REPO}/contents/ligacao.json?ref=estado-servidor" || true)
+          URL=$(printf '%s' "$LIG" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("url",""))' 2>/dev/null || true)
+          TOKEN=$(printf '%s' "$LIG" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("token_publico",""))' 2>/dev/null || true)
+          if [ -z "$URL" ]; then
+            echo "vivo=false" >> "$GITHUB_OUTPUT"
+            echo "não há endereço publicado"
+            exit 0
+          fi
+          CODIGO=$(curl -s -o /dev/null -w '%{http_code}' --max-time 25 \
+            -H "X-Automaton-Token: ${TOKEN}" "$URL/health" 2>/dev/null || echo 000)
+          echo "endereço publicado: $URL -> HTTP $CODIGO"
+          if [ "$CODIGO" = "200" ]; then
+            echo "vivo=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "vivo=false" >> "$GITHUB_OUTPUT"
+            echo "o endereço publicado não responde: é preciso arrancar outro"
+          fi
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+
+      - name: Arrancar servidor e servir
+        if: steps.vivo.outputs.vivo != 'true'
+        env:
+          API_ACCESS_TOKEN: ${{ secrets.AUTOMATON_API_TOKEN || 'apk-token-publico' }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          MIN="${{ github.event.inputs.minutos }}"
+          MIN=$(printf '%s' "${MIN:-340}" | tr -cd '0-9')
+          [ -z "$MIN" ] && MIN=340
+          [ "$MIN" -gt 350 ] && MIN=350
+          [ "$MIN" -lt 5 ] && MIN=5
+          echo "minutos: $MIN"
+          bash scripts/servir_publico.sh "$MIN"
+
+      - name: Provar que serve (depois de arrancar)
+        if: steps.vivo.outputs.vivo != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -uo pipefail
+          # O `servir_publico.sh` já confirmou /health antes de publicar; esta
+          # sonda confirma as rotas que o APK realmente usa. Se alguma falhar,
+          # o trabalho fica vermelho — um servidor que só responde a /health
+          # não serve o APK.
+          URL=$(curl -sf --max-time 20 -H "Accept: application/vnd.github.raw+json" \
+            "https://api.github.com/repos/${REPO}/contents/ligacao.json?ref=estado-servidor" \
+            | python3 -c 'import json,sys;print(json.load(sys.stdin).get("url",""))' 2>/dev/null || true)
+          TOKEN=$(curl -sf --max-time 20 -H "Accept: application/vnd.github.raw+json" \
+            "https://api.github.com/repos/${REPO}/contents/ligacao.json?ref=estado-servidor" \
+            | python3 -c 'import json,sys;print(json.load(sys.stdin).get("token_publico",""))' 2>/dev/null || true)
+          bash scripts/sonda_servidor.sh "$URL" "${TOKEN:-}"
+
+      - name: Resumo
+        if: always()
+        run: |
+          {
+            echo "## Servidor público"
+            echo
+            echo "| Campo | Valor |"
+            echo "|---|---|"
+            echo "| Já havia servidor vivo | \`${{ steps.vivo.outputs.vivo }}\` |"
+            echo "| Endereço | \`${{ steps.vivo.outputs.url }}\` |"
+            echo
+            echo "O APK lê este endereço de \`estado-servidor/ligacao.json\` sozinho,"
+            echo "no arranque («Descobrir»). Não é preciso escrever nada no telefone."
+          } >> "$GITHUB_STEP_SUMMARY"
