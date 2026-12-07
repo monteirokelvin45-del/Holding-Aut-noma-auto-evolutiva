@@ -343,6 +343,7 @@ jobs:
         id: backend
         env:
           SECRET_URL: ${{ secrets.AUTOMATON_BASE_URL }}
+          EMULADOR: ${{ inputs.emulador }}
           INPUT_URL: ${{ github.event.inputs.base_url }}
           REPO: ${{ github.repository }}
         run: |
@@ -361,6 +362,19 @@ jobs:
           # Lê-se da API do GitHub e não do `raw.githubusercontent.com`: o raw
           # é um domínio à parte, e já se provou nesta sessão que nem toda a
           # rede que alcança github.com alcança o raw.
+          # Quando o build se destina ao emulador, o endereço é CONHECIDO e não
+          # deve ficar vazio: `10.0.2.2` é o alias do emulador para o anfitrião,
+          # onde o job do emulador sobe o backend na 8000.
+          #
+          # Sem isto, o run de 2026-12-07 compilou com `url=""`: a app abriu (já
+          # sem crash) mas não falava com ninguém — «sem endereço configurado»,
+          # abas vazias, WebSocket morto. Um teste que corre contra uma app sem
+          # servidor não prova nada sobre a app; prova que ela abre.
+          if [ -z "$BASE_URL" ] && [ "$EMULADOR" = "true" ]; then
+            BASE_URL="http://10.0.2.2:8000"
+            echo "endereço do emulador aplicado ao APK: $BASE_URL"
+          fi
+
           if [ -z "$BASE_URL" ]; then
             PUBLICADO=$(curl -sf --max-time 15 \
               -H "Accept: application/vnd.github.raw+json" \

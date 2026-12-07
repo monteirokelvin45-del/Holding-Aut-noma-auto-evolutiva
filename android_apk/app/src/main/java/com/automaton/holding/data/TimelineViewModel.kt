@@ -130,7 +130,12 @@ class TimelineViewModel(
                     _ligado.value = false
                 } catch (e: Exception) {
                     _ligado.value = false
-                    _erro.value = "Sem stream: ${e.message ?: "ligação perdida"}"
+                    // `ApiException` formata-se como «HTTP 0: …», que é ruído
+                    // para quem lê o ecrã. Aqui usa-se a mensagem humana.
+                    _erro.value = "Sem stream: " + when (e) {
+                        is ApiException -> e.payload.ifBlank { "sem endereço configurado" }
+                        else -> e.message ?: "ligação perdida"
+                    }
                     Log.w(TAG, "WS da timeline caiu: ${e.message}")
                 }
                 // Polling de recurso enquanto o WS não volta. Barato: a rota
