@@ -65,11 +65,6 @@ class HoldingViewModel(application: Application) : AndroidViewModel(application)
      * a dar uma mensagem no ecrã, não um fecho silencioso. Uma app que fecha
      * não diz nada a quem a usa; uma app com um erro no ecrã diz onde olhar.
      */
-    private val tratadorDeFalhas = CoroutineExceptionHandler { _, erro ->
-        android.util.Log.e("HoldingViewModel", "falha não tratada numa corrotina", erro)
-        _error.value = "Falha inesperada: ${describe(erro)}"
-        _loading.value = false
-    }
 
     // O ApiService arranca com o que estiver guardado no telefone (ou com a
     // sugestão do build, se nunca foi configurado).
@@ -163,6 +158,12 @@ class HoldingViewModel(application: Application) : AndroidViewModel(application)
      * lançamentos deste ViewModel usam este e não o `viewModelScope` cru —
      * é a diferença entre um erro visível e um processo morto.
      */
+    private val tratadorDeFalhas = CoroutineExceptionHandler { _, erro ->
+        android.util.Log.e("HoldingViewModel", "falha não tratada numa corrotina", erro)
+        _error.value = "Falha inesperada: ${describe(erro)}"
+        _loading.value = false
+    }
+
     private val scope = viewModelScope + SupervisorJob() + tratadorDeFalhas
 
     private var pollJob: Job? = null
@@ -255,11 +256,17 @@ class HoldingViewModel(application: Application) : AndroidViewModel(application)
     }
 
     /** Traduz erros técnicos em mensagens acçãoáveis para o Presidente. */
-    private fun describe(error: Throwable): String = when (error) {
+    private fun describe(error: Throwable): String = when {
         // Código 0 = não chegámos a fazer pedido nenhum (sem endereço). Sem
         // este ramo, o ecrã dizia «HTTP 0», que não significa nada.
-        is ApiException if error.code == 0 -> error.payload.ifBlank { "sem endereço configurado" }
-        is ApiException -> when (error.code) {
+        //
+        // Escrito como `when { }` com condições e não com «when guards»
+        // (`is ApiException if …`): os guards são experimentais no Kotlin
+        // deste projecto e o CI falhou com «The feature "when guards" is
+        // experimental». Custou um run; fica registado.
+        error is ApiException && error.code == 0 ->
+            error.payload.ifBlank { "sem endereço configurado" }
+        error is ApiException -> when (error.code) {
             401 -> "token do APK inválido (X-Automaton-Token)"
             404 -> "recurso não encontrado"
             428 -> "aprovação biométrica obrigatória"
@@ -268,11 +275,11 @@ class HoldingViewModel(application: Application) : AndroidViewModel(application)
         }
         // Um UnknownHostException/SocketTimeout diz só "Unable to resolve host":
         // quem instala o APK precisa de saber que a URL foi fixada no build.
-        is java.net.UnknownHostException,
-        is java.net.ConnectException ->
+        error is java.net.UnknownHostException ||
+            error is java.net.ConnectException ->
             "não consigo chegar a $baseUrl (toque no ícone de ligação " +
                 "no topo para mudar o endereço)"
-        is java.net.SocketTimeoutException -> "o backend não respondeu a tempo"
+        error is java.net.SocketTimeoutException -> "o backend não respondeu a tempo"
         else -> error.message ?: "erro de rede"
     }
 
