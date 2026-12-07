@@ -409,6 +409,7 @@ jobs:
         id: buildurl
         env:
           CONFIGURED: ${{ steps.backend.outputs.url }}
+          REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           if [ -n "$CONFIGURED" ]; then
@@ -428,8 +429,25 @@ jobs:
             #
             # O `build.gradle.kts` continua a ter o 10.0.2.2 por omissão para
             # quem construir à mão a partir do código; o CI não o usa.
-            echo "url=" >> "$GITHUB_OUTPUT"
-            echo "::warning::Sem endereço publicado — o APK abre a pedir «Descobrir»."
+            # Última tentativa: o endereço que o servidor publicou. Isto é o
+            # que devia ter sido sempre o primeiro recurso — a app e o build
+            # lêem a MESMA fonte, portanto não há duas verdades.
+            #
+            # Medido em 2026-12-07: o APK entregue ao utilizador saiu com
+            # `url=""` e abriu a pedir um endereço, enquanto o servidor estava
+            # publicado e a responder em 5 rotas. O build não olhava para a
+            # publicação porque o passo anterior só via o segredo e o input.
+            PUBLICADO_LIG=$(curl -sf --max-time 20 \
+              -H "Accept: application/vnd.github.raw+json" \
+              "https://api.github.com/repos/${REPO:-$GITHUB_REPOSITORY}/contents/ligacao.json?ref=estado-servidor" \
+              | python3 -c 'import json,sys;print(json.load(sys.stdin).get("url",""))' 2>/dev/null || true)
+            if [ -n "${PUBLICADO_LIG:-}" ]; then
+              echo "url=$PUBLICADO_LIG" >> "$GITHUB_OUTPUT"
+              echo "URL do build (lida de estado-servidor): $PUBLICADO_LIG"
+            else
+              echo "url=" >> "$GITHUB_OUTPUT"
+              echo "::warning::Sem endereço publicado — o APK descobre sozinho no arranque."
+            fi
           fi
 
       # Antes do Gradle: um import em falta no Compose custa dez minutos de
@@ -463,7 +481,22 @@ jobs:
           # e o mesmo que o passo «Subir o backend» exporta. Sem isto o APK
           # fica sem token, responde 401 a tudo o que escreve e o ecra
           # parece funcional — foi o que aconteceu ate 2026-11-28.
+          # Terceiro recurso: o token que o servidor publicou em ligacao.json.
+          #
+          # O servidor arranca com `apk-token-publico` quando não há segredo
+          # definido (ver servir_publico.sh). O build só via
+          # `secrets.AUTOMATON_API_TOKEN`, que NÃO existe neste repositório —
+          # portanto o APK saía sem token e todas as escritas davam 401,
+          # enquanto a leitura funcionava. Um APK sem token parece funcional e
+          # não é; medido no run que gerou o APK entregue em 2026-12-07.
           TOKEN="${AUTOMATON_API_TOKEN:-${TOKEN_EMULADOR:-}}"
+          if [ -z "$TOKEN" ]; then
+            TOKEN=$(curl -sf --max-time 20 \
+              -H "Accept: application/vnd.github.raw+json" \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/contents/ligacao.json?ref=estado-servidor" \
+              | python3 -c 'import json,sys;print(json.load(sys.stdin).get("token_publico",""))' 2>/dev/null || true)
+            [ -n "$TOKEN" ] && echo "token lido de estado-servidor/ligacao.json"
+          fi
           if [ -n "$TOKEN" ]; then
             echo "APK vai levar token (${#TOKEN} caracteres)"
           else
