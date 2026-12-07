@@ -313,6 +313,7 @@ jobs:
             cycle_report.json
             vault_data/*.json
             vault_data/artifacts/**
+            pytest-ci.log
           retention-days: 14
           if-no-files-found: warn
 
