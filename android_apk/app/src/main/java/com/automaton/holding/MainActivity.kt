@@ -293,6 +293,25 @@ fun HoldingApp(
                                 color = if (killEngaged) HoldingsColors.Danger
                                 else HoldingsColors.TextMuted,
                             )
+                            // A versão instalada, no ecrã, sempre visível.
+                            //
+                            // Porque: até 2026-12-07 o APK não dizia em lado
+                            // nenhum que versão era. O utilizador instalava um
+                            // ficheiro, o link no documento apontava para outro
+                            // build, e não havia forma de saber — no telefone —
+                            // se a actualização tinha entrado. «Já instalaste?»
+                            // era uma pergunta sem resposta possível.
+                            //
+                            // O sufixo «debug» não é decoração: o PACOTE desta
+                            // build termina em `.debug` e instala ao lado de um
+                            // release, não por cima. Quem vir «1.0.0 debug» sabe
+                            // exactamente o que tem na mão.
+                            Text(
+                                "v${BuildConfig.VERSION_NAME}" +
+                                    if (BuildConfig.DEBUG) " debug" else "",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = HoldingsColors.TextMuted,
+                            )
                         }
                     }
                 },
