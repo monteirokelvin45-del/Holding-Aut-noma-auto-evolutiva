@@ -713,6 +713,44 @@ jobs:
           strings /tmp/alldex.bin | grep -E 'X-Automaton-Token|biometric_verified|KILL_SWITCH|amount_usd' | sort -u | head -8 >> "$OUT"
           echo '```' >> "$OUT"
 
+          # --- Verificação de CONTEÚDO (acrescentada na revisão de 2026-12-07) ---
+          #
+          # Até aqui o passo imprimia «classes da app: N» e nunca comparava N
+          # com nada. Um build que perdesse o ecrã do tesouro, o widget ou o
+          # conversor de dinheiro passava na mesma: o relatório mostrava um
+          # número e ninguém sabia qual devia ser. Um APK que abre e não tem
+          # o ecrã que se quer ver é tão inútil como um que não compila — e
+          # mais difícil de detectar, porque instala.
+          #
+          # Só se verifica o que é estável no dex: classes de topo e nomes de
+          # métodos públicos. Não se fixa o número total de classes (muda a
+          # cada dependência) nem texto de interface (muda com o copy).
+          CLASSES_APP=$(strings /tmp/alldex.bin | grep -c 'Lcom/automaton/holding' || true)
+          echo "classes da app: $CLASSES_APP" >> "$OUT"
+          OBRIGATORIAS="MainActivity HoldingViewModel ApiService Dinheiro TreasuryScreen ApprovalDeckScreen GovernanceScreen LiveOpsScreen SquadsPortfolioScreen EndpointRules ResumoDoWidget"
+          FALTAM=""
+          for CLASSE in $OBRIGATORIAS; do
+            if ! strings /tmp/alldex.bin | grep -q "Lcom/automaton/holding/.*$CLASSE"; then
+              FALTAM="$FALTAM $CLASSE"
+            fi
+          done
+          if [ -n "$FALTAM" ]; then
+            echo "::error::APK sem classes obrigatórias:$FALTAM"
+            echo "classes em falta:$FALTAM" >> "$OUT"
+            exit 1
+          fi
+          echo "classes obrigatórias: presentes todas ($(echo $OBRIGATORIAS | wc -w))" >> "$OUT"
+
+          # A regra do dinheiro não pode voltar atrás: o conversor tem de
+          # existir no dex. Se alguém voltar a pôr `"%.2f".format(rate)` cru
+          # nos ecrãs, o `Dinheiro` deixa de ser referenciado e este teste diz
+          # que o APK não o tem.
+          if ! strings /tmp/alldex.bin | grep -q 'conversaoMzn'; then
+            echo "::error::O APK não referencia Dinheiro.conversaoMzn — a regra «—» em vez de 0,00 pode ter regredido."
+            exit 1
+          fi
+          echo "conversão de dinheiro: presente" >> "$OUT"
+
           TOTAL=$(grep -rho '<testcase' android_apk/app/build/test-results 2>/dev/null | wc -l)
           FALHAS=$(grep -rho '<failure' android_apk/app/build/test-results 2>/dev/null | wc -l)
           echo "" >> "$OUT"
@@ -756,44 +794,6 @@ jobs:
           set -euo pipefail
           APK=android_apk/app/build/outputs/apk/debug/app-debug.apk
           test -f "$APK" || { echo "::error::APK ausente"; exit 1; }
-
-            # --- Verificação de CONTEÚDO (acrescentada na revisão de 2026-12-07) ---
-            #
-            # Até aqui o passo imprimia «classes da app: N» e nunca comparava N
-            # com nada. Um build que perdesse o ecrã do tesouro, o widget ou o
-            # conversor de dinheiro passava na mesma: o relatório mostrava um
-            # número e ninguém sabia qual devia ser. Um APK que abre e não tem
-            # o ecrã que se quer ver é tão inútil como um que não compila — e
-            # mais difícil de detectar, porque instala.
-            #
-            # Só se verifica o que é estável no dex: classes de topo e nomes de
-            # métodos públicos. Não se fixa o número total de classes (muda a
-            # cada dependência) nem texto de interface (muda com o copy).
-            CLASSES_APP=$(strings /tmp/alldex.bin | grep -c 'Lcom/automaton/holding' || true)
-            echo "classes da app: $CLASSES_APP" >> "$OUT"
-            OBRIGATORIAS="MainActivity HoldingViewModel ApiService Dinheiro TreasuryScreen ApprovalDeckScreen GovernanceScreen LiveOpsScreen SquadsPortfolioScreen EndpointRules ResumoDoWidget"
-            FALTAM=""
-            for CLASSE in $OBRIGATORIAS; do
-              if ! strings /tmp/alldex.bin | grep -q "Lcom/automaton/holding/.*$CLASSE"; then
-                FALTAM="$FALTAM $CLASSE"
-              fi
-            done
-            if [ -n "$FALTAM" ]; then
-              echo "::error::APK sem classes obrigatórias:$FALTAM"
-              echo "classes em falta:$FALTAM" >> "$OUT"
-              exit 1
-            fi
-            echo "classes obrigatórias: presentes todas ($(echo $OBRIGATORIAS | wc -w))" >> "$OUT"
-
-            # A regra do dinheiro não pode voltar atrás: o conversor tem de
-            # existir no dex. Se alguém voltar a pôr `"%.2f".format(rate)` cru
-            # nos ecrãs, o `Dinheiro` deixa de ser referenciado e este teste diz
-            # que o APK não o tem.
-            if ! strings /tmp/alldex.bin | grep -q 'conversaoMzn'; then
-              echo "::error::O APK não referencia Dinheiro.conversaoMzn — a regra «—» em vez de 0,00 pode ter regredido."
-              exit 1
-            fi
-            echo "conversão de dinheiro: presente" >> "$OUT"
 
           PUB=/tmp/apk_publicado
           rm -rf "$PUB"; mkdir -p "$PUB"
