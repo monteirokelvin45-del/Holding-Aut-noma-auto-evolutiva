@@ -343,7 +343,12 @@ jobs:
         id: backend
         env:
           SECRET_URL: ${{ secrets.AUTOMATON_BASE_URL }}
-          EMULADOR: ${{ inputs.emulador }}
+          # `github.event.inputs` e não `inputs`: `inputs` só existe em
+          # workflow_dispatch/workflow_call, e a expressão dele num workflow
+          # disparado por pull_request invalida o workflow INTEIRO — o run
+          # nem arranca, fica «startup_failure» (medido no run 47900239097).
+          # `github.event.inputs.*` resolve para vazio nos outros eventos.
+          EMULADOR: ${{ github.event.inputs.emulador }}
           INPUT_URL: ${{ github.event.inputs.base_url }}
           REPO: ${{ github.repository }}
         run: |
