@@ -4,9 +4,18 @@
 
     <!--
       usesCleartextTraffic=true NÃO significa "HTTP em claro em qualquer lado":
-      quem decide o que é permitido é o @xml/network_security_config, que
-      proíbe cleartext por omissão e só o autoriza para loopback, 10.0.2.2
-      (emulador) e a rede local (.local).
+      quem decide o que é permitido é o @xml/network_security_config.
+
+      REVISÃO DE 2026-12-07 — o que este comentário dizia não correspondia ao
+      ficheiro. Dizia «proíbe cleartext por omissão e só o autoriza para
+      loopback, 10.0.2.2 e .local»; o XML de debug, depois da correcção, tem
+      `base-config cleartextTrafficPermitted="true"` (é um APK de debug que
+      fala com um servidor caseiro na mesma Wi-Fi — ver o XML para o porquê) e
+      o build de RELEASE usa outro ficheiro, onde o cleartext é proibido sem
+      excepções (`src/release/res/xml/network_security_config.xml`).
+
+      Um comentário que descreve uma política que o código não aplica é pior do
+      que comentário nenhum: dá a quem lê a certeza de ter percebido.
 
       Sem esta combinação, o ecrã de ligação do APK não servia de nada: o
       utilizador escrevia o IP do computador, o Android recusava a ligação e a

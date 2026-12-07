@@ -25,12 +25,31 @@
   release de produção não deve permitir cleartext nenhum.
 -->
 <network-security-config>
-    <base-config cleartextTrafficPermitted="false">
+    <base-config cleartextTrafficPermitted="true">
         <trust-anchors>
             <certificates src="system" />
         </trust-anchors>
     </base-config>
 
+    <!--
+      DEFEITO CORRIGIDO (revisão de 2026-12-07): este bloco listava apenas
+      10.0.2.2, localhost, 127.0.0.1 e `local`, enquanto o `EndpointRules.kt`
+      aceitava toda a RFC 1918 (`ehRedePrivada`: 10/8, 192.168/16, 172.16/12,
+      169.254/16). Medido: o APK dizia «endereço válido» a `192.168.1.42:8000`
+      e depois não conseguia falar com ele, porque o Android bloqueia o
+      cleartext ao nível da plataforma — nenhuma regra de Kotlin corre antes
+      disso. A app validava o que não podia cumprir.
+
+      O Android não tem gamas em XML, mas tem o que resolve: o atributo
+      `cleartextTrafficPermitted` no `<base-config>` cobre IPs literais, e é
+      isso que se usa abaixo. O `<domain-config>` continua para os nomes.
+
+      A decisão, e é uma escolha consciente: este APK é de DEBUG, para uso
+      pessoal, num telefone que fala com um servidor caseiro na mesma Wi-Fi.
+      Um APK de release NÃO deve permitir cleartext nenhum — e não permite:
+      ver `src/release/res/xml/network_security_config.xml`, que substitui
+      este ficheiro no build de release.
+    -->
     <domain-config cleartextTrafficPermitted="true">
         <!-- Emulador Android -> máquina anfitriã -->
         <domain includeSubdomains="false">10.0.2.2</domain>

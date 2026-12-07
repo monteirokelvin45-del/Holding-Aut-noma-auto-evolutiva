@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Política de rede do build de RELEASE.
+
+  Este ficheiro sobrepõe-se a `src/main/res/xml/network_security_config.xml`
+  no build de release (o Android usa o recurso da variante mais específica).
+
+  Porque existe: o ficheiro de `main` — que é o do APK de debug, o que se
+  instala neste telefone — permite cleartext porque fala com um servidor
+  caseiro na mesma Wi-Fi. Essa permissão não pode atravessar para um release:
+  um APK assinado e distribuído a apontar para HTTP em claro envia o
+  `X-Automaton-Token` em texto aberto pela rede.
+
+  Aqui: cleartext proibido, sem excepções, e só as CAs do sistema são aceites
+  (sem `user` — um certificado instalado pelo utilizador não serve para
+  interceptar o tráfego desta app).
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
