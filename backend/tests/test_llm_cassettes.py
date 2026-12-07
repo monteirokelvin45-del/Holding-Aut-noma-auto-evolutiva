@@ -16,25 +16,25 @@ import pytest
 from backend.core import llm_cassettes as cap
 
 
-def test_modo_por_omissao_e_auto(tmp_path, monkeypatch):
-    """Sem nada forçado, o modo vem do settings e é `auto`.
+def test_modo_por_omissao_e_desligado(tmp_path, monkeypatch):
+    """Sem nada forçado, o modo vem do settings e é `desligado`.
 
-    A versão anterior deste teste exigia `desligado`. Mudou por medição: a
-    pollinations dá 1 resposta a cada 45 segundos por IP, e sem cache a mesma
-    pergunta duas vezes paga o limite duas e a segunda cai no heurístico —
-    observado no servidor publicado (o mesmo pedido devolveu
-    provider=pollinations numa chamada e provider=local na seguinte).
-
-    NOTA: o `conftest.py` força `desligado` durante os testes (um cache
-    partilhado entre testes fá-los depender da ordem em que correm). Este
-    teste mede o default **fora** desse contexto — daí o `modo_forcado` a
-    `None`, que é como o `_estado` representa «ninguém forçou nada».
+    Este teste exigiu `auto` durante meses, e `auto` era o comportamento
+    correcto para o problema que existia então (o limite da pollinations a
+    fazer a mesma pergunta duas vezes pagar duas). Deixou de ser correcto
+    quando se descobriu que `auto`, somado ao directório por omissão
+    `backend/tests/cassettes`, punha a produção a ler fixtures de teste.
+    A asserção mudou porque a MEDIÇÃO mudou, não porque o teste incomodava.
     """
     monkeypatch.setattr(cap, "DIR_PADRAO", tmp_path)
     monkeypatch.delenv("LLM_CASSETTES_MODE", raising=False)
     monkeypatch.setitem(cap._estado, "modo", None)  # type: ignore[attr-defined]
-    assert cap.modo() == "auto"
-    assert cap.deve_gravar() is True
+    # Era `auto`. Passou a `desligado` depois de a auditoria encontrar a
+    # produção a servir-se das fixtures de `backend/tests/cassettes` — o ciclo
+    # criou um smoke test com a ideia de uma cassette. Um cache ligado por
+    # omissão tem de ser pedido, não herdado.
+    assert cap.modo() == "desligado"
+    assert cap.deve_gravar() is False
 
 
 def test_modo_desligado_nao_le(tmp_path, monkeypatch):
@@ -151,3 +151,42 @@ def test_router_usa_a_cassette_em_vez_do_provider(tmp_path, monkeypatch):
         resposta = llm_router.complete(pedido)
     assert resposta.text == "Maputo."
     assert resposta.provider == "cassette"
+
+
+# ---------------------------------------------------------------------------
+# Defeitos encontrados na auditoria de 2026-12-07
+# ---------------------------------------------------------------------------
+
+
+def test_sem_diretorio_configurado_nao_le_nem_grava(monkeypatch):
+    """Produção não pode servir-se de fixtures de teste nem escrever nelas.
+
+    O defeito medido: o ciclo criou um smoke test em produção com a ideia
+    «Proposta de Smoke Test para demanda com preço de $150» — uma resposta
+    gravada por um teste em `backend/tests/cassettes/`.
+    """
+    monkeypatch.setattr(cap, "DIR_PADRAO", None)
+    monkeypatch.setitem(cap._estado, "modo", "auto")  # type: ignore[attr-defined]
+
+    pedido = {"prompt": "olá", "system": "s", "temperature": 0.2, "max_tokens": 50}
+    assert cap._caminho(pedido) is None
+    assert cap.interceptar(pedido) is None
+    # `gravar` não rebenta e não escreve em lado nenhum.
+    assert cap.gravar(pedido, {"text": "resposta"}) is not None
+
+
+def test_o_diretorio_por_omissao_nunca_aponta_para_os_testes():
+    """A camada de produção não adivinha caminhos da camada de testes."""
+    import importlib
+    import os
+
+    if os.environ.get("LLM_CASSETTES_DIR"):
+        pytest.skip("LLM_CASSETTES_DIR definido no ambiente; nada a medir")
+    modulo = importlib.reload(importlib.import_module("backend.core.llm_cassettes"))
+    try:
+        assert modulo.DIR_PADRAO is None, (
+            f"DIR_PADRAO aponta para {modulo.DIR_PADRAO} sem configuração explícita; "
+            "produção não pode ler fixtures de teste"
+        )
+    finally:
+        importlib.reload(modulo)

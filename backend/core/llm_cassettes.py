@@ -24,6 +24,24 @@ Uso nos testes:
         ...
 
 O modo por omissão é `desligado`: nada muda para quem não pediu.
+
+DEFEITO CORRIGIDO (auditoria de 2026-12-07): o `DIR_PADRAO` era
+`backend/tests/cassettes` também em produção, e o default do `settings` era
+`auto` — que lê e grava. Resultado medido no ramo `state/vault`: o ciclo
+autónomo em produção criou um smoke test com a ideia
+«Proposta de Smoke Test para demanda com preço de $150», que é uma resposta
+gravada por um teste e guardada em `backend/tests/cassettes/`. Duas coisas
+erradas ao mesmo tempo:
+
+  · produção a ler fixtures de teste — camadas confundidas;
+  · produção a GRAVAR em `backend/tests/` — num runner isso é descartado e o
+    trabalho do modelo perde-se; pior, um teste posterior pode passar por
+    causa de uma gravação feita em produção, não por a lógica estar certa.
+
+Agora: ou há `LLM_CASSETTES_DIR` explícito, ou não há directório nenhum (e o
+modo `auto` degrada para «não lê nem grava») — nunca se adivinha o caminho de
+outra camada. E o default do modo passou a `desligado`; `auto` tem de ser
+pedido.
 """
 
 from __future__ import annotations
@@ -35,7 +53,12 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Dict, Iterator, Optional
 
-DIR_PADRAO = Path(os.environ.get("LLM_CASSETTES_DIR", "backend/tests/cassettes"))
+#: Directório das gravações. `None` = não configurado, e nesse caso o cache
+#: fica inerte (ver `_caminho`). Nunca aponta para `backend/tests/` por
+#: omissão: fixtures de teste não são dados de produção.
+DIR_PADRAO = (
+    Path(os.environ["LLM_CASSETTES_DIR"]) if os.environ.get("LLM_CASSETTES_DIR") else None
+)
 
 #: `None` = ninguém forçou um modo; ver `modo()`.
 #: Era `"desligado"` e isso tornava «desligado» indistinguível de «não
@@ -112,14 +135,21 @@ def _chave(pedido: Dict[str, Any]) -> str:
     return hashlib.sha256(bruto.encode("utf-8")).hexdigest()[:32]
 
 
-def _caminho(pedido: Dict[str, Any]) -> Path:
+def _caminho(pedido: Dict[str, Any]) -> Optional[Path]:
+    """Caminho da gravação, ou None se não há directório configurado.
+
+    Sem directório não se lê nem se grava: é o estado honesto. Antes assumia-se
+    `backend/tests/cassettes`, o que fazia a produção servir-se de fixtures.
+    """
+    if DIR_PADRAO is None:
+        return None
     return Path(DIR_PADRAO) / f"{_chave(pedido)}.json"
 
 
 def procurar(pedido: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     """Resposta gravada para este pedido, ou None."""
     ficha = _caminho(pedido)
-    if not ficha.is_file():
+    if ficha is None or not ficha.is_file():
         return None
     try:
         dados = json.loads(ficha.read_text(encoding="utf-8"))
@@ -132,6 +162,11 @@ def procurar(pedido: Dict[str, Any]) -> Optional[Dict[str, Any]]:
 def gravar(pedido: Dict[str, Any], resposta: Dict[str, Any]) -> Path:
     """Grava uma resposta. Nunca sobrescreve: a primeira é a verdadeira."""
     ficha = _caminho(pedido)
+    if ficha is None:
+        # Sem directório configurado não se grava. Devolver um caminho que não
+        # existe é mais honesto do que inventar um: quem chamar `gravar` e
+        # olhar para o resultado vê que não há ficha.
+        return Path(os.devnull)
     ficha.parent.mkdir(parents=True, exist_ok=True)
     if not ficha.is_file():
         ficha.write_text(

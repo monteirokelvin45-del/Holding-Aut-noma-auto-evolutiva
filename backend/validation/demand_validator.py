@@ -118,6 +118,96 @@ class DemandValidator:
                 return SmokeTest.from_dict(raw)
         raise NotFound(f"Smoke test {test_id} não encontrado.")
 
+    # -------------------------------------------------- higiene de cassettes
+    def arquivar_contaminados_por_cassette(self) -> List[Dict[str, Any]]:
+        """Arquiva smoke tests cuja ideia veio de uma resposta gravada por teste.
+
+        Porque existe: até 2026-12-07 o cache de cassettes lia e escrevia em
+        `backend/tests/cassettes/` também em produção. O ciclo autónomo criou
+        um smoke test com a ideia «Proposta de Smoke Test para demanda com
+        preço de $150» — texto de uma fixture. A causa está corrigida
+        (`llm_cassettes.DIR_PADRAO` deixou de adivinhar caminhos e o modo por
+        omissão passou a `desligado`), mas os testes já criados ficam.
+
+        Como se reconhece um contaminado, sem adivinhar: a ideia (primeiros 80
+        caracteres, normalizada) tem de coincidir com a ideia de uma resposta
+        gravada que exista nos ficheiros de cassette. É prova documental, não
+        heurística — e se a cassette for apagada, o teste deixa de ser
+        reconhecível, o que é o comportamento honesto: sem prova, não se mexe.
+
+        Estado final: `cancelled`, com motivo escrito. Não se apaga nada.
+        """
+        ideias_de_teste = self._ideias_gravadas_em_cassettes()
+        if not ideias_de_teste:
+            return []
+
+        arquivados: List[Dict[str, Any]] = []
+        with self._lock, vault.transaction(SQUAD_METRICS) as data:
+            for raw in data.get("smoke_tests") or []:
+                if raw.get("status") != "running":
+                    continue
+                chave = str(raw.get("idea") or "")[:80].lower().strip()
+                if not chave or chave not in ideias_de_teste:
+                    continue
+                raw["status"] = "cancelled"
+                raw["decided_at"] = utcnow_iso()
+                raw["decision_reason"] = (
+                    "Cancelado na origem: a ideia coincide com uma resposta "
+                    "gravada em backend/tests/cassettes/ — não é sinal de "
+                    "mercado, é uma fixture. Ver llm_cassettes.py."
+                )
+                raw.setdefault("metadata", {})["contaminado_por_cassette"] = True
+                arquivados.append(dict(raw))
+
+        for item in arquivados:
+            event_bus.publish(
+                "smoke_test_cancelled",
+                agent="demand_validator",
+                message=(
+                    f"Smoke test {item.get('id')} cancelado: ideia veio de uma "
+                    f"cassette de teste, não do mercado."
+                ),
+                level="warning",
+                payload={"test_id": item.get("id")},
+            )
+        if arquivados:
+            log.warning(
+                "%d smoke test(s) cancelado(s) por contaminação de cassette",
+                len(arquivados),
+            )
+        return arquivados
+
+    @staticmethod
+    def _ideias_gravadas_em_cassettes() -> set:
+        """Ideias que os ficheiros de cassette contêm, normalizadas.
+
+        Lê os JSON de `backend/tests/cassettes/` e extrai o campo `idea` das
+        respostas que o tenham. Tolerante a falhas: um ficheiro ilegível é
+        ignorado, não impede a limpeza dos outros.
+        """
+        import json as _json
+
+        pasta = Path(__file__).resolve().parents[1] / "tests" / "cassettes"
+        ideias = set()
+        if not pasta.is_dir():
+            return ideias
+        for ficha in pasta.glob("*.json"):
+            try:
+                dados = _json.loads(ficha.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            resposta = dados.get("resposta")
+            texto = resposta.get("text") if isinstance(resposta, dict) else None
+            if not isinstance(texto, str):
+                continue
+            try:
+                corpo = _json.loads(texto)
+            except ValueError:
+                continue
+            if isinstance(corpo, dict) and isinstance(corpo.get("idea"), str):
+                ideias.add(corpo["idea"][:80].lower().strip())
+        return ideias
+
     # ------------------------------------------------------------- criação
     def create_smoke_test(
         self,
