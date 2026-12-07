@@ -59,6 +59,12 @@ jobs:
             rm -rf /tmp/vault_state && mkdir -p /tmp/vault_state
             git archive origin/state/vault vault_state | tar -x -C /tmp/vault_state
             if compgen -G "/tmp/vault_state/vault_state/*.json" > /dev/null; then
+              # `vault_data/` NÃO está versionado (o estado viaja no ramo
+              # state/vault, de propósito). Num runner limpo a pasta não existe e
+              # este `cp` falhava com «No such file or directory» — foi esta a
+              # causa do job vermelho no passo 3. Uma linha, e o ciclo deixa de
+              # morrer antes de começar.
+              mkdir -p vault_data
               cp -f /tmp/vault_state/vault_state/*.json vault_data/
               echo "Estado restaurado:"
               ls -1 vault_data/*.json
