@@ -15,7 +15,7 @@ Para uma versão **exacta** (e não a última), o padrão é:
 https://github.com/monteirokelvin45-del/Holding-Aut-noma-auto-evolutiva/releases/download/<tag>/automaton-holding.apk
 ```
 
-Nota: a tag usa o **commit** (ex.: `v139a909-2-g0342f6c-2-gbf5be0c-5-ge7cdfb6`), não um número
+Nota: a tag usa o **commit** (ex.: `v139a909-2-g0342f6c-2-gbf5be0c-5-ge7cdfb6-2-g40e5388-4-ge8786e0-2-g9d0d148`), não um número
 `1.2.3`. Porquê, está mais abaixo. O link de `latest` acima não precisa de saber
 isto — é o que deve usar.
 
@@ -32,6 +32,47 @@ isto — é o que deve usar.
 
 Já tem uma instalada? Instale por cima. A chave é sempre a mesma, por isso o
 Android aceita a actualização sem desinstalar.
+
+## Esta versão já traz o servidor — não precisa escrever nada
+
+O APK é compilado **com o endereço e o token do servidor** dentro dele. Abre e
+liga-se sozinho. Não aparece o ecrã «Ligar ao backend» a pedir um URL.
+
+Confirmado no ficheiro entregue, não em logs:
+
+```
+URL no APK:    https://printer-considering-exactly-illustrations.trycloudflare.com
+Token no APK:  apk-token-publico   (2 ocorrências no DEX)
+```
+
+E o servidor respondeu, na sonda do CI (`estado-servidor/sonda.json`):
+
+```
+/health          -> 200  {"status":"ok","service":"automaton-holding-api"}
+/system/status   -> 200
+/treasury        -> 200
+/approvals       -> 200
+/agents          -> 200  (17 agentes)
+/governance      -> 200
+```
+
+### O que ainda tem prazo
+
+O servidor corre num runner do GitHub com um túnel Cloudflare. O endereço
+publicado vive enquanto esse run viver (algumas horas). Quando mudar, **a app
+descobre o novo sozinha** no arranque — é para isso que serve o botão
+«Descobrir», e agora ele corre antes de a app perguntar nada.
+
+Se em algum momento a app mostrar «sem servidor configurado», carregue na seta
+de «Descobrir» no ecrã de ligação: ela lê o endereço actual de
+`estado-servidor/ligacao.json`. Não é preciso reinstalar o APK.
+
+### Porque não há um domínio fixo
+
+Não existe alojamento gratuito permanente e sem intervenção — está verificado
+em `docs/servidor_dedicado.md`, com as opções e o que cada uma custa. O que dá
+para fazer sem pagar é o que está feito: o servidor publica onde está, e a app
+lê. O que não dá é prometer um endereço que não depende de ninguém.
 
 ## O que mudou nesta versão (a que fechava sozinha)
 
@@ -64,7 +105,7 @@ O ecrã mostra o stepper das 6 fases e o estado «em directo».
 O cabeçalho da app mostra, por baixo da fase, uma linha assim:
 
 ```
-v139a909-2-g0342f6c-2-gbf5be0c-5-ge7cdfb6 debug
+v139a909-2-g0342f6c-2-gbf5be0c-5-ge7cdfb6-2-g40e5388-4-ge8786e0-2-g9d0d148 debug
 ```
 
 - `139a909` — a última tag com nome
@@ -77,7 +118,7 @@ Tradução prática: o que interessa é o **último** pedaço (`ge7cdfb6` = comm
 
 O `versionCode` interno (o número que o Android usa para saber o que é mais
 recente) é a **contagem de commits** do repositório. Para o build publicado no
-run `47905766551`: **320**.
+run `47922681050`: **329**.
 
 ## Versão no ficheiro, e porquê
 
@@ -92,8 +133,8 @@ A versão está em três sítios, nenhum deles o nome do ficheiro:
 
 | onde | o quê | serve para |
 |---|---|---|
-| `versionName` | `git describe` (ex.: `v139a909-2-g0342f6c-2-gbf5be0c-5-ge7cdfb6`) | ver no ecrã que build está instalada |
-| `versionCode` | `git rev-list --count HEAD` = 320 | o Android distinguir o mais recente |
+| `versionName` | `git describe` (ex.: `v139a909-2-g0342f6c-2-gbf5be0c-5-ge7cdfb6-2-g40e5388-4-ge8786e0-2-g9d0d148`) | ver no ecrã que build está instalada |
+| `versionCode` | `git rev-list --count HEAD` = 329 | o Android distinguir o mais recente |
 | tag da release | a mesma do `versionName` | escolher uma versão exacta pelo link |
 
 Os dois primeiros são derivados do git no build, sem ninguém os escrever à mão:
@@ -110,11 +151,11 @@ estiver a usar um link de versão exacta antigo.
 
 ```
 ficheiro      automaton-holding.apk
-bytes         21 198 448
-sha256        887a9b991434be302ff9221159b57ef574ed35b292ee34d32a143f44da0b0869
+bytes         21 198 480
+sha256        19c2fb56e002a0026ef7f12aaaa27bba2e65987eaacd8ea8d4617cd15bbf63d6
               (= SHA256SUMS publicado na release e no ramo apk-artifact)
 pacote        com.automaton.holding.debug
-versionName   v139a909-2-g0342f6c-2-gbf5be0c-5-ge7cdfb6
+versionName   v139a909-2-g0342f6c-2-gbf5be0c-5-ge7cdfb6-2-g40e5388-4-ge8786e0-2-g9d0d148
 versionCode   320   (= commits no main no momento do build)
 minSdk 26 · targetSdk 35
 ```
