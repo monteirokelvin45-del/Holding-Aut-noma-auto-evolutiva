@@ -5,13 +5,16 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
 import kotlinx.serialization.json.Json
 import java.io.File
 
@@ -57,6 +60,22 @@ class TimelineViewModel(
     private var jobWs: Job? = null
     private var jobPoll: Job? = null
 
+    /**
+     * O `viewModelScope` com uma rede de segurança.
+     *
+     * Mesma razão que no [com.automaton.holding.ui.HoldingViewModel]: uma
+     * excepção não apanhada numa corrotina do `viewModelScope` mata o
+     * processo. Aqui o risco era maior, porque o stream reconecta em ciclo —
+     * uma falha que só acontece na 2.ª volta aparecia «de vez em quando» e
+     * ninguém a ligava ao arranque.
+     */
+    private val scope = viewModelScope + SupervisorJob() +
+        CoroutineExceptionHandler { _, erro ->
+            Log.e(TAG, "falha não tratada na timeline", erro)
+            _erro.value = "Timeline: ${erro.message ?: "falha inesperada"}"
+            _ligado.value = false
+        }
+
     init {
         carregarCache()
     }
@@ -99,7 +118,7 @@ class TimelineViewModel(
         jobWs?.cancel()
         jobPoll?.cancel()
 
-        jobWs = viewModelScope.launch {
+        jobWs = scope.launch {
             while (isActive) {
                 try {
                     api.timelineStream().collect { mensagem ->
@@ -139,7 +158,7 @@ class TimelineViewModel(
 
     /** Recarrega tudo por REST — para o botão Refresh e o pull-to-refresh. */
     fun refresh() {
-        viewModelScope.launch {
+        scope.launch {
             try {
                 val completa = api.timelineCurrent()
                 _missao.value = completa

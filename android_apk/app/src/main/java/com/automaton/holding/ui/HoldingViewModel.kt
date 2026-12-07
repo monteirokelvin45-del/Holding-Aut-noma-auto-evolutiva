@@ -20,12 +20,15 @@ import com.automaton.holding.data.PortfolioResponse
 import com.automaton.holding.data.SystemStatusResponse
 import com.automaton.holding.data.TreasuryResponse
 import com.automaton.holding.data.ValidationReport
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
@@ -47,6 +50,27 @@ class HoldingViewModel(application: Application) : AndroidViewModel(application)
 
     private val contexto: Context = application.applicationContext
 
+    /**
+     * Rede de segurança das corrotinas da UI.
+     *
+     * Sem isto, uma excepção não apanhada dentro de um `scope.launch`
+     * sobe até ao `CoroutineExceptionHandler` por omissão do Android, que
+     * **mata o processo**. Não é uma teoria: foi assim que o APK entregue
+     * abria e fechava sozinho, com o ecrã a aparecer ~1 segundo e a
+     * desaparecer sem mensagem nenhuma.
+     *
+     * A causa concreta (`IllegalArgumentException` do OkHttp por `baseUrl`
+     * vazio) está corrigida no `ApiService`. Isto é a segunda linha: uma
+     * falha de rede ou um campo novo na API que quebre a descodificação passa
+     * a dar uma mensagem no ecrã, não um fecho silencioso. Uma app que fecha
+     * não diz nada a quem a usa; uma app com um erro no ecrã diz onde olhar.
+     */
+    private val tratadorDeFalhas = CoroutineExceptionHandler { _, erro ->
+        android.util.Log.e("HoldingViewModel", "falha não tratada numa corrotina", erro)
+        _error.value = "Falha inesperada: ${describe(erro)}"
+        _loading.value = false
+    }
+
     // O ApiService arranca com o que estiver guardado no telefone (ou com a
     // sugestão do build, se nunca foi configurado).
     private val api = ApiService(
@@ -65,6 +89,17 @@ class HoldingViewModel(application: Application) : AndroidViewModel(application)
     /** Endereço actualmente em uso (mostrado no ecrã de ligação). */
     private val _endpoint = MutableStateFlow(api.endpointAtual())
     val endpoint: StateFlow<String> = _endpoint.asStateFlow()
+
+    /**
+     * Verdadeiro quando a app não tem para onde ligar.
+     *
+     * É diferente de `error`: um erro diz «tentei e falhou», isto diz «não há
+     * nada para tentar». A UI usa-o para abrir o ecrã de ligação **sem**
+     * esperar que a descoberta automática falhe — que era o caminho antigo e
+     * fazia a app parecer avariada durante os segundos da procura.
+     */
+    private val _erroDeLigacao = MutableStateFlow(false)
+    val erroDeLigacao: StateFlow<Boolean> = _erroDeLigacao.asStateFlow()
 
     /** Verdadeiro quando o backend respondeu ao último teste. */
     private val _ligado = MutableStateFlow<Boolean?>(null)
@@ -123,6 +158,13 @@ class HoldingViewModel(application: Application) : AndroidViewModel(application)
     private val _lastSignalAt = MutableStateFlow(0L)
     val lastSignalAt: StateFlow<Long> = _lastSignalAt.asStateFlow()
 
+    /**
+     * O mesmo `viewModelScope`, com o [tratadorDeFalhas] colado. Todos os
+     * lançamentos deste ViewModel usam este e não o `viewModelScope` cru —
+     * é a diferença entre um erro visível e um processo morto.
+     */
+    private val scope = viewModelScope + SupervisorJob() + tratadorDeFalhas
+
     private var pollJob: Job? = null
     private var streamJob: Job? = null
     private val maxEvents = 300
@@ -140,7 +182,7 @@ class HoldingViewModel(application: Application) : AndroidViewModel(application)
      * app mostra-o como aviso — nunca como sucesso silencioso.
      */
     fun criarCobranca(valorUsd: Double, descricao: String) {
-        viewModelScope.launch {
+        scope.launch {
             _busyAction.value = "cobranca_paypal"
             api.criarCobranca(valorUsd, descricao)
                 .onSuccess { _cobranca.value = it }
@@ -154,7 +196,18 @@ class HoldingViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun refreshAll() {
-        viewModelScope.launch {
+        scope.launch {
+            // Sem endereço não há o que pedir: cada chamada devolveria o mesmo
+            // erro e o utilizador veria uma lista de «Falha ao carregar…» a
+            // falar de coisas diferentes sobre a mesma causa. Um erro só, e
+            // accionável, é melhor do que dez. O ecrã «Ligar» abre por causa
+            // disto (ver HoldingApp).
+            if (!api.temEndereco) {
+                _loading.value = false
+                _erroDeLigacao.value = true
+                _error.value = "Sem servidor configurado. Toque em «Ligar» para escolher."
+                return@launch
+            }
             _loading.value = true
             _error.value = null
 
@@ -203,6 +256,9 @@ class HoldingViewModel(application: Application) : AndroidViewModel(application)
 
     /** Traduz erros técnicos em mensagens acçãoáveis para o Presidente. */
     private fun describe(error: Throwable): String = when (error) {
+        // Código 0 = não chegámos a fazer pedido nenhum (sem endereço). Sem
+        // este ramo, o ecrã dizia «HTTP 0», que não significa nada.
+        is ApiException if error.code == 0 -> error.payload.ifBlank { "sem endereço configurado" }
         is ApiException -> when (error.code) {
             401 -> "token do APK inválido (X-Automaton-Token)"
             404 -> "recurso não encontrado"
@@ -233,7 +289,7 @@ class HoldingViewModel(application: Application) : AndroidViewModel(application)
      * Não grava nada em caso de falha.
      */
     fun testarELigar(endereco: String, token: String) {
-        viewModelScope.launch {
+        scope.launch {
             _testando.value = true
             _diagnostico.value = null
             _ligado.value = null
@@ -317,7 +373,7 @@ class HoldingViewModel(application: Application) : AndroidViewModel(application)
      */
     fun descobrirBackend() {
         if (_aDescobrir.value) return
-        viewModelScope.launch {
+        scope.launch {
             _aDescobrir.value = true
             _origemDescoberta.value = null
             try {
@@ -442,7 +498,7 @@ class HoldingViewModel(application: Application) : AndroidViewModel(application)
 
     private fun startPolling() {
         pollJob?.cancel()
-        pollJob = viewModelScope.launch {
+        pollJob = scope.launch {
             while (true) {
                 delay(20_000)
                 api.getSystemStatus().onSuccess { _status.value = it }
@@ -467,7 +523,7 @@ class HoldingViewModel(application: Application) : AndroidViewModel(application)
 
     private fun startLiveStream() {
         streamJob?.cancel()
-        streamJob = viewModelScope.launch {
+        streamJob = scope.launch {
             var backoff = 1_000L
             while (true) {
                 try {
@@ -575,7 +631,7 @@ class HoldingViewModel(application: Application) : AndroidViewModel(application)
 
     // ---------------------------------------------------------------- acções
     fun engageKillSwitch(reason: String) {
-        viewModelScope.launch {
+        scope.launch {
             _busyAction.value = "kill"
             api.engageKillSwitch(reason)
                 .onSuccess {
@@ -601,7 +657,7 @@ class HoldingViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun releaseKillSwitch() {
-        viewModelScope.launch {
+        scope.launch {
             _busyAction.value = "release"
             api.releaseKillSwitch()
                 .onSuccess {
@@ -619,7 +675,7 @@ class HoldingViewModel(application: Application) : AndroidViewModel(application)
         biometricVerified: Boolean,
         onDone: (Boolean) -> Unit = {},
     ) {
-        viewModelScope.launch {
+        scope.launch {
             _busyAction.value = approvalId
             api.decideApproval(approvalId, approve, biometricVerified)
                 .onSuccess { response ->
@@ -658,7 +714,7 @@ class HoldingViewModel(application: Application) : AndroidViewModel(application)
         biometricVerified: Boolean,
         onDone: (Boolean) -> Unit = {},
     ) {
-        viewModelScope.launch {
+        scope.launch {
             _busyAction.value = squadId
             api.killSquad(squadId, cause, biometricVerified)
                 .onSuccess {
@@ -675,7 +731,7 @@ class HoldingViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun requestPayout(amountUsd: Double, channel: String, onCreated: (String) -> Unit) {
-        viewModelScope.launch {
+        scope.launch {
             _busyAction.value = "payout_$channel"
             api.reservePayout(amountUsd, channel)
                 .onSuccess {
@@ -691,7 +747,7 @@ class HoldingViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun runCycle(forceScan: Boolean = true) {
-        viewModelScope.launch {
+        scope.launch {
             _busyAction.value = "cycle"
             addEvent(
                 LiveEvent(
