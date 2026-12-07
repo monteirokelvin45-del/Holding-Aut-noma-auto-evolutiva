@@ -211,6 +211,17 @@ fun HoldingApp(
     var mostrarLigacao by remember { mutableStateOf(false) }
     var abriuAutomaticamente by remember { mutableStateOf(false) }
     var procurouSozinho by remember { mutableStateOf(false) }
+    // Sem servidor configurado o ecrã de ligação abre JÁ, sem esperar pela
+    // descoberta. Antes, o APK compilado pelo CI (que sai com `url=""`)
+    // abria a app, tentava dez chamadas a um endereço vazio e fechava-se
+    // sozinho — o utilizador nunca via este ecrã nem percebia o que faltava.
+    val semServidor by viewModel.erroDeLigacao.collectAsState()
+    LaunchedEffect(semServidor) {
+        if (semServidor && !abriuAutomaticamente) {
+            abriuAutomaticamente = true
+            mostrarLigacao = true
+        }
+    }
     LaunchedEffect(status, loading, ligado) {
         val semDados = status == null && !loading
         if (semDados && ligado != true && !abriuAutomaticamente) {

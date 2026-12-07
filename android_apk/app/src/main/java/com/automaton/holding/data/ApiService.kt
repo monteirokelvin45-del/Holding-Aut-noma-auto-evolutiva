@@ -644,7 +644,39 @@ class ApiService(
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
 
     // ------------------------------------------------------------------ REST
+    /**
+     * Há endereço configurado?
+     *
+     * Sem isto, `"$baseUrl$path"` com `baseUrl` vazio produz `/system/status`,
+     * e `Request.Builder().url()` **lança** `IllegalArgumentException: Expected
+     * URL scheme 'http' or 'https' but no scheme was found`. Como o
+     * `requestBuilder` é chamado fora do `try` de [execute], a excepção subia
+     * pela corrotina e o `CoroutineExceptionHandler` por omissão matava o
+     * processo: a app abria, o ViewModel fazia `refreshAll()`, e o ecrã fechava
+     * sozinho ~1 segundo depois.
+     *
+     * Foi exactamente o que o utilizador viu no telefone, e o que o emulador
+     * reproduziu (logcat do run 47893198264):
+     *
+     *   FATAL EXCEPTION: main
+     *   java.lang.IllegalArgumentException: Expected URL scheme 'http' or 'https'
+     *     at ApiService.requestBuilder(ApiService.kt:648)
+     *     at ApiService.getSystemStatus(ApiService.kt:720)
+     *     at HoldingViewModel$refreshAll$1.invokeSuspend(HoldingViewModel.kt:161)
+     *
+     * Acontecia com o APK entregue porque o CI compila com `url=""` (não há
+     * backend publicado) e o campo ficava vazio.
+     */
+    val temEndereco: Boolean
+        get() = baseUrl.isNotBlank() && (baseUrl.startsWith("http://") || baseUrl.startsWith("https://"))
+
     private fun requestBuilder(path: String): Request.Builder {
+        // Falha nomeada em vez de excepção de biblioteca. Quem chama trata-a
+        // como qualquer outro erro de rede; o `Result.failure` chega ao ecrã
+        // em vez de derrubar a app.
+        if (!temEndereco) {
+            throw ApiException(0, "sem endereço configurado — abra «Ligar» e escolha o servidor")
+        }
         val builder = Request.Builder().url("$baseUrl$path")
         if (token.isNotBlank()) builder.header("X-Automaton-Token", token)
         builder.header("Accept", "application/json")
@@ -739,6 +771,12 @@ class ApiService(
      * para outra rota e devolve [TimelineMessage].
      */
     fun timelineStream(): Flow<TimelineMessage> = callbackFlow {
+        if (!temEndereco) {
+            // O `close()` com a causa faz o `collect` terminar com excepção
+            // tratada no ViewModel, em vez de estourar aqui e matar o processo.
+            close(ApiException(0, "sem endereço configurado"))
+            return@callbackFlow
+        }
         val wsUrl = baseUrl
             .replaceFirst("https://", "wss://")
             .replaceFirst("http://", "ws://") + "/ws/timeline"
@@ -926,6 +964,10 @@ class ApiService(
      * (incluindo `snapshot` e `heartbeat`). O ViewModel decide o que mostrar.
      */
     fun liveEvents(): Flow<LiveEvent> = callbackFlow {
+        if (!temEndereco) {
+            close(ApiException(0, "sem endereço configurado"))
+            return@callbackFlow
+        }
         val wsUrl = baseUrl
             .replaceFirst("https://", "wss://")
             .replaceFirst("http://", "ws://") + "/ws/live"

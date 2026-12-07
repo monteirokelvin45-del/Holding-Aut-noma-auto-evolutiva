@@ -58,6 +58,37 @@ sleep 12
 PID="$(adb shell pidof "$PACOTE" | tr -d '\r')"
 if [ -n "$PID" ]; then ok "processo vivo (pid $PID)"; else nok "app não está a correr"; fi
 
+# ------------------------------------------------- 2b. sobrevive ao arranque?
+#
+# O `pidof` acima prova que estava vivo aos 12 s. Não prova que CONTINUA vivo.
+#
+# O APK entregue em 2026-12-07 abria e fechava-se sozinho ao fim de ~1 s: o
+# ViewModel fazia `refreshAll()`, o OkHttp rebentava com «Expected URL scheme
+# http or https» por o `baseUrl` vir vazio do CI, e a excepção não apanhada
+# matava o processo. O `pidof` aos 12 s ainda o apanhou vivo por sorte do
+# tempo de arranque nesse run — e em duas das passagens seguintes o emulador
+# já o encontrou morto. Um teste que olha uma vez não distingue «vivo» de
+# «a morrer».
+#
+# Aqui olha-se três vezes, com margem para o ecrã de ligação e para o ciclo de
+# polling de 20 s: se o processo desaparecer, é falha explícita.
+for espera in 8 15 20; do
+  sleep "$espera"
+  PID_AGORA="$(adb shell pidof "$PACOTE" | tr -d '\r')"
+  if [ -z "$PID_AGORA" ]; then
+    nok "app MORREU ${espera}s depois (arrancava e fechava sozinha)"
+    adb logcat -d | grep -A25 "FATAL EXCEPTION" | head -40 >> "$SAIDA/adb.log" 2>&1 || true
+    break
+  fi
+  # O PID tem de ser o MESMO: um PID diferente significa que o processo
+  # morreu e o Android o reiniciou — o sintoma contado de outra maneira.
+  if [ "$PID_AGORA" != "$PID" ]; then
+    nok "app reiniciou (pid $PID -> $PID_AGORA): morreu e voltou"
+    break
+  fi
+  ok "vivo após +${espera}s (pid $PID_AGORA)"
+done
+
 # -------------------------------------------------------- 3. ecrãs (prova)
 tirar_ecra() {  # $1 = nome
   adb exec-out screencap -p > "$SAIDA/$1.png"

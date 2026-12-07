@@ -138,18 +138,28 @@ fun ConnectionDialog(
             }
         },
         confirmButton = {
-            Button(
-                onClick = { onTestar(url, token) },
-                enabled = !testando,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = HoldingsColors.Accent,
-                    contentColor = HoldingsColors.Background,
-                ),
-            ) {
-                Text(
-                    if (ligado == true) "Ligado" else "Testar e ligar",
-                    fontWeight = FontWeight.SemiBold,
-                )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // Saída SEMPRE visível: sem ela, quem não tem servidor ficava
+                // preso no diálogo — o «Fechar» só aparecia depois de ligar com
+                // sucesso. Visto no emulador (run 47897472200): a app já não
+                // fechava, mas o ecrã de ligação não tinha como ser dispensado.
+                TextButton(onClick = onFechar) {
+                    Text("Agora não", color = HoldingsColors.TextMuted)
+                }
+                Spacer(Modifier.width(8.dp))
+                Button(
+                    onClick = { onTestar(url, token) },
+                    enabled = !testando,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = HoldingsColors.Accent,
+                        contentColor = HoldingsColors.Background,
+                    ),
+                ) {
+                    Text(
+                        if (ligado == true) "Ligado" else "Testar e ligar",
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
             }
         },
         dismissButton = {
