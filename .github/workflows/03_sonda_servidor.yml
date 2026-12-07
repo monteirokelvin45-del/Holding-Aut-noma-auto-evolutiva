@@ -1,0 +1,127 @@
+# =============================================================================
+# Sonda do servidor público — prova que o endereço que o APK vai usar serve.
+#
+# Porque existe: o ambiente onde este repositório é editado não fala TLS com
+# trycloudflare (SSL_ERROR_SYSCALL), portanto testar o endereço de lá não prova
+# nada. O runner do GitHub tem rede aberta e é o mesmo tipo de rede do telemóvel.
+#
+# O resultado NÃO fica só no log (os logs do runner não são alcançáveis por API
+# neste ambiente): é escrito no ramo `estado-servidor`, ao lado do
+# `ligacao.json`, num ficheiro com nome estável — `sonda.json`.
+# =============================================================================
+name: 03 · Sonda do servidor público
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "URL a sondar (vazio = lê ligacao.json de estado-servidor)"
+        required: false
+        type: string
+        default: ""
+  # A cada hora. Se o servidor cair, isto regista quando — e o registo fica no
+  # repositório, não num log que expira.
+  schedule:
+    - cron: "20 * * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sonda-servidor
+  cancel-in-progress: true
+
+jobs:
+  sondar:
+    name: Sondar /health e as rotas do APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Descobrir o endereço publicado
+        id: alvo
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PEDIDA: ${{ github.event.inputs.url }}
+        run: |
+          set -uo pipefail
+          URL="${PEDIDA:-}"
+          if [ -z "$URL" ]; then
+            URL=$(curl -sf --max-time 20 \
+              -H "Accept: application/vnd.github.raw+json" \
+              "https://api.github.com/repos/${REPO}/contents/ligacao.json?ref=estado-servidor" \
+              | python3 -c 'import json,sys;print(json.load(sys.stdin).get("url",""))' 2>/dev/null || true)
+          fi
+          TOKEN=$(curl -sf --max-time 20 \
+            -H "Accept: application/vnd.github.raw+json" \
+            "https://api.github.com/repos/${REPO}/contents/ligacao.json?ref=estado-servidor" \
+            | python3 -c 'import json,sys;print(json.load(sys.stdin).get("token_publico",""))' 2>/dev/null || true)
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          echo "token=$TOKEN" >> "$GITHUB_OUTPUT"
+          echo "endereço: ${URL:-<nenhum publicado>}"
+
+      - name: Sondar
+        id: sonda
+        env:
+          URL: ${{ steps.alvo.outputs.url }}
+          TOKEN: ${{ steps.alvo.outputs.token }}
+        run: |
+          set -uo pipefail
+          if [ -z "${URL:-}" ]; then
+            echo "resultado=sem_publicacao" >> "$GITHUB_OUTPUT"
+            echo "Ninguém publicou um endereço em estado-servidor/ligacao.json."
+            exit 0
+          fi
+          bash scripts/sonda_servidor.sh "$URL" "${TOKEN:-}" | tee /tmp/sonda.txt
+          rc=${PIPESTATUS[0]}
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          if [ "$rc" -eq 0 ]; then
+            echo "resultado=serve" >> "$GITHUB_OUTPUT"
+          else
+            echo "resultado=nao_serve" >> "$GITHUB_OUTPUT"
+          fi
+          exit 0   # o passo não falha: falhar aqui mataria o registo abaixo
+
+      - name: Registar o resultado no ramo estado-servidor
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          URL: ${{ steps.alvo.outputs.url }}
+          RESULTADO: ${{ steps.sonda.outputs.resultado }}
+        run: |
+          set -uo pipefail
+          (
+            cd /tmp && rm -rf sonda && mkdir sonda && cd sonda
+            git init -q -b estado-servidor
+            # O corpo das respostas não é guardado (pode ter dados do cofre);
+            # guarda-se o veredicto e o código de cada rota.
+            #
+            # O Python vive em scripts/sonda_publicar.py e não num heredoc
+            # aqui: linhas a começar na coluna 0 dentro de um `run: |` partem
+            # a indentação do bloco e o ficheiro YAML deixa de ser válido.
+            python3 "$GITHUB_WORKSPACE/scripts/sonda_publicar.py" "$URL" "$RESULTADO"
+            git add -A
+            git -c user.email=ci@automaton -c user.name=ci commit -q -m "sonda: $RESULTADO" || exit 0
+            git push -f "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" estado-servidor >/dev/null 2>&1 \
+              && echo "resultado publicado em estado-servidor/sonda.txt" \
+              || echo "AVISO: não consegui publicar a sonda"
+          )
+
+      - name: Resumo
+        if: always()
+        run: |
+          {
+            echo "## Sonda do servidor"
+            echo
+            echo "| Campo | Valor |"
+            echo "|---|---|"
+            echo "| Endereço | \`${{ steps.alvo.outputs.url }}\` |"
+            echo "| Resultado | **${{ steps.sonda.outputs.resultado }}** |"
+            echo
+            echo '```'
+            cat /tmp/sonda.txt 2>/dev/null || echo "(sem saída)"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
