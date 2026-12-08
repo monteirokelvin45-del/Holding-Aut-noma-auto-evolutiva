@@ -438,7 +438,30 @@ jobs:
             sleep 5
           done
           if [ -z "${URL:-}" ]; then
-            echo "::error::nenhum endereço publicado em 5 min — o APK sairia a apontar para o nada, por isso não se compila"
+            # Sem publicação viva, o último endereço conhecido serve de
+            # PONTO DE PARTIDA — não de destino.
+            #
+            # O `expirada.json` existe exactamente para isto: quando um
+            # servidor termina, deixa lá o endereço que morreu. A app, ao
+            # arrancar, procura a publicação actual e muda-se sozinha; o
+            # endereço do build é só a primeira porta onde bate. Um endereço
+            # antigo é uma pista, não uma promessa.
+            #
+            # Antes este passo falhava o build inteiro e o utilizador ficava
+            # SEM APK nenhum, por uma razão que se resolve sozinha em minutos.
+            # Medido em 2026-12-08: o run falhou aqui com o servidor entre
+            # arranques, e nada foi entregue.
+            URL=$(curl -sf --max-time 10 \
+              -H "Accept: application/vnd.github.raw+json" \
+              "https://api.github.com/repos/${REPO}/contents/expirada.json?ref=estado-servidor" \
+              | python3 -c 'import json,sys;print(json.load(sys.stdin).get("url_que_morreu",""))' 2>/dev/null || true)
+            if [ -n "${URL:-}" ]; then
+              echo "::warning::sem servidor publicado; a usar o último endereço conhecido como ponto de partida: $URL"
+              echo "           A app procura o actual sozinha ao arrancar."
+            fi
+          fi
+          if [ -z "${URL:-}" ]; then
+            echo "::error::nunca houve endereço nenhum publicado — o APK sairia sem ponto de partida"
             exit 1
           fi
           echo "url=$URL" >> "$GITHUB_OUTPUT"
