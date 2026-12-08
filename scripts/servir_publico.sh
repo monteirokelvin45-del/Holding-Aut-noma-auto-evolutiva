@@ -219,6 +219,26 @@ for _ in $(seq 1 5); do
     *) TOKEN_OK="sim"; echo "  token aceite para escrita (código $CODIGO_TOK)"; break ;;
   esac
 done
+# Prova complementar: a IMPRESSÃO que o backend anuncia no /health tem de ser
+# a do token que se vai publicar. A prova de escrita acima diz «este token
+# abre a porta»; esta diz «é a mesma porta que o telemóvel vai ver». Sem a
+# segunda, um proxy ou um backend diferente no mesmo túnel passariam a
+# primeira sem que o APK ficasse a funcionar.
+IMPRESSO_ENTREGA=$(python3 -c 'import hashlib,sys;print(hashlib.sha256(sys.argv[1].encode()).hexdigest()[:12])' "$TOKEN_ENTREGA" 2>/dev/null)
+IMPRESSO_SERVIDOR=$(curl -s --max-time 8 "http://127.0.0.1:$PORTA/health" 2>/dev/null \
+  | python3 -c 'import json,sys
+try: print(json.load(sys.stdin).get("token_exigido",""))
+except Exception: print("")' 2>/dev/null)
+if [ -n "$IMPRESSO_SERVIDOR" ] && [ "$IMPRESSO_SERVIDOR" != "$IMPRESSO_ENTREGA" ]; then
+  echo "ERRO: o backend exige um token com impressão $IMPRESSO_SERVIDOR,"
+  echo "      mas ia publicar-se um com impressão $IMPRESSO_ENTREGA."
+  publicar_falha "impressão do token publicado não coincide com a que o backend exige"
+  kill "$TUNEL_PID" "$BACKEND_PID" 2>/dev/null
+  exit 1
+fi
+echo "  impressão do token a publicar: ${IMPRESSO_ENTREGA:-?} (servidor: ${IMPRESSO_SERVIDOR:-não anuncia})"
+export IMPRESSO_ENTREGA
+
 if [ "$TOKEN_OK" != "sim" ]; then
   echo "ERRO: o token que ia ser publicado NÃO é aceite por este backend."
   echo "      Publicá-lo daria um APK que se liga e não trabalha."

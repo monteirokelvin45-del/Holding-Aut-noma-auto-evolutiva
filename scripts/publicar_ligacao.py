@@ -8,6 +8,7 @@ YAML. Extraído para poder ser chamado tanto na publicação inicial como na
 republicação que repõe o endereço quando dois runs se sobrepõem.
 """
 import datetime
+import hashlib
 import json
 import sys
 
@@ -26,11 +27,21 @@ def main() -> int:
         f.write(f"Token: {token}\n\n")
         f.write(f"Válido até: {valido_ate.strftime('%H:%MZ')}\n")
 
+    # Impressão do token publicado. Serve para PROVAR que o token que o
+    # telemóvel vai usar é o mesmo que o backend exige: o `/health` devolve
+    # `token_exigido` com a mesma impressão, e a app compara os dois antes de
+    # se dar por ligada. Sem isto, um token errado só se descobre num 401 —
+    # era o estado em 2026-12-08.
+    impressao = (
+        hashlib.sha256(token.encode("utf-8")).hexdigest()[:12] if token else ""
+    )
+
     with open("ligacao.json", "w", encoding="utf-8") as f:
         json.dump(
             {
                 "url": url,
                 "token_publico": token,
+                "token_impressao": impressao,
                 "valido_ate": valido_ate.strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "publicado_em": agora.strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "aviso": "morre quando o processo do tunel terminar",

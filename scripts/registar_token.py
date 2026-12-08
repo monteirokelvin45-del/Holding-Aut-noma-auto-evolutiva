@@ -1,5 +1,6 @@
 """Regista o veredicto do teste de token em `token.json`."""
 import datetime
+import hashlib
 import json
 import os
 import sys
@@ -8,6 +9,10 @@ import sys
 def main() -> int:
     url = sys.argv[1] if len(sys.argv) > 1 else ""
     resultado = sys.argv[2] if len(sys.argv) > 2 else "?"
+    # O token NÃO é escrito em `token.json`: esse ficheiro é público. Guarda-se
+    # a impressão, que é o que permite comparar com `token_exigido` do /health.
+    token = sys.argv[3] if len(sys.argv) > 3 else ""
+    impressao = hashlib.sha256(token.encode()).hexdigest()[:12] if token else ""
     saida = ""
     if os.path.exists("/tmp/token.txt"):
         with open("/tmp/token.txt", encoding="utf-8", errors="ignore") as f:
@@ -19,6 +24,7 @@ def main() -> int:
                 "ok": resultado == "escrita_ok",
                 "resultado": resultado,
                 "url": url,
+                "token_impressao": impressao,
                 "quando": agora.strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "run": os.environ.get("GITHUB_RUN_ID", ""),
                 "sonda": saida,
