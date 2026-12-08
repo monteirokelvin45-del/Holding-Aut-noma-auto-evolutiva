@@ -1,0 +1,126 @@
+# =============================================================================
+# Liberta o kill switch de um servidor publicado — com prova antes e depois.
+#
+# ## Porque existe
+#
+# Em 2026-12-08 a sonda de token (workflow 05, primeira versão) engatilhou o
+# kill switch do servidor público por engano: provava credenciais fazendo
+# `POST /kill-switch/engage`. Ninguém ficou a saber — o workflow reportou
+# `escrita_ok`, porque o token estava certo e o pedido devolveu 200.
+#
+# O resultado é o pior tipo de avaria: a holding parada e o ecrã do APK a
+# dizer «token do APK inválido» em cada acção, porque um 423 do kill switch e
+# um 401 do token chegam ao mesmo sítio do código.
+#
+# Este workflow faz três coisas, por esta ordem, e registra cada uma:
+#   1. LÊ o estado (GET /health) e diz se está engatilhado;
+#   2. se estiver, chama `POST /kill-switch/release` com o token publicado;
+#   3. volta a ler e CONFIRMA que ficou livre. Sem o passo 3 isto seria mais
+#      uma afirmação sem prova.
+#
+# Não corre se `confirmar` não vier a `true`: libertar uma paragem de
+# emergência não é uma acção para acontecer por engano.
+# =============================================================================
+name: 06 · Libertar o kill switch
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmar:
+        description: "Escreve true para confirmar que queres libertar a paragem de emergência"
+        required: true
+        type: string
+        default: "false"
+
+permissions:
+  contents: read
+
+jobs:
+  libertar:
+    name: Ler estado, libertar, confirmar
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Recusar sem confirmação escrita
+        if: github.event.inputs.confirmar != 'true'
+        run: |
+          echo "::error::este workflow liberta uma paragem de emergência; chamar com confirmar=true"
+          exit 1
+
+      - uses: actions/checkout@v4
+
+      - name: Ler a ligação publicada
+        id: lig
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          set -uo pipefail
+          LIG=$(curl -sf --max-time 20 -H "Accept: application/vnd.github.raw+json" \
+            "https://api.github.com/repos/${REPO}/contents/ligacao.json?ref=estado-servidor" || true)
+          URL=$(printf '%s' "$LIG" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("url",""))' 2>/dev/null || true)
+          TOKEN=$(printf '%s' "$LIG" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("token_publico",""))' 2>/dev/null || true)
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          echo "token=$TOKEN" >> "$GITHUB_OUTPUT"
+          echo "endereço publicado: ${URL:-<nenhum>}"
+          if [ -z "${URL:-}" ]; then
+            echo "::error::não há servidor publicado — não há onde libertar nada"
+            exit 1
+          fi
+
+      - name: Estado antes
+        id: antes
+        env:
+          URL: ${{ steps.lig.outputs.url }}
+        run: |
+          set -uo pipefail
+          curl -s --max-time 20 "$URL/health" > /tmp/h_antes.json
+          ESTADO=$(python3 -c 'import json;print(json.load(open("/tmp/h_antes.json")).get("kill_switch",{}).get("engaged"))')
+          MOTIVO=$(python3 -c 'import json;print(json.load(open("/tmp/h_antes.json")).get("kill_switch",{}).get("reason",""))' 2>/dev/null || true)
+          echo "engaged=$ESTADO" >> "$GITHUB_OUTPUT"
+          echo "engatilhado antes: $ESTADO ${MOTIVO:+(motivo: $MOTIVO)}"
+
+      - name: Libertar
+        if: steps.antes.outputs.engaged == 'True'
+        env:
+          URL: ${{ steps.lig.outputs.url }}
+          TOKEN: ${{ steps.lig.outputs.token }}
+        run: |
+          set -uo pipefail
+          CODIGO=$(curl -s -o /tmp/rel.json -w '%{http_code}' --max-time 25 \
+            -X POST -H "Content-Type: application/json" \
+            -H "X-Automaton-Token: ${TOKEN}" \
+            -d '{}' "$URL/kill-switch/release")
+          echo "release -> HTTP $CODIGO"
+          cat /tmp/rel.json
+          # 423 aqui significa que o kill switch também trava a própria
+          # libertação — aí este workflow não serve e é preciso intervir de
+          # outra forma. Não se finge que passou.
+          if [ "$CODIGO" != "200" ]; then
+            echo "::error::a libertação devolveu $CODIGO — o kill switch não saiu"
+            exit 1
+          fi
+
+      - name: Estado depois (a prova)
+        id: depois
+        env:
+          URL: ${{ steps.lig.outputs.url }}
+        run: |
+          set -uo pipefail
+          sleep 3
+          curl -s --max-time 20 "$URL/health" > /tmp/h_depois.json
+          ESTADO=$(python3 -c 'import json;print(json.load(open("/tmp/h_depois.json")).get("kill_switch",{}).get("engaged"))')
+          echo "engaged=$ESTADO"
+          {
+            echo "## Kill switch"
+            echo
+            echo "| Momento | Engatilhado |"
+            echo "|---|---|"
+            echo "| antes | \`${{ steps.antes.outputs.engaged }}\` |"
+            echo "| depois | \`$ESTADO\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$ESTADO" = "True" ]; then
+            echo "::error::continua engatilhado depois do release — não provado como livre"
+            exit 1
+          fi
+          echo "confirmado: kill switch livre"

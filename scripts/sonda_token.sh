@@ -93,6 +93,17 @@ PY
 )
 fi
 echo "  controlo  GET  /health                -> $leitura  (não usa token)"
+# Estado do kill switch, lido do /health. Sem isto, uma holding parada por
+# engano (por esta sonda accioná-la, por exemplo) parece «token recusado» em
+# todas as escritas: o 423 não se distingue de um 401 sem olhar.
+KILL=$(python3 -c '
+import json
+try:
+    with open("/tmp/h_tok.json", encoding="utf-8", errors="ignore") as f:
+        print(json.load(f).get("kill_switch", {}).get("engaged"))
+except Exception:
+    print("?")' 2>/dev/null)
+echo "  estado    kill switch                 -> ${KILL:-?}  (true = nada escreve, de propósito)"
 echo "  servidor  token_exigido               -> ${IMPRESSO_SERVIDOR:-<não anunciado>}"
 if [ -n "$IMPRESSO_TEMOS" ]; then
   echo "  temos     impressão do token enviado  -> $IMPRESSO_TEMOS"
