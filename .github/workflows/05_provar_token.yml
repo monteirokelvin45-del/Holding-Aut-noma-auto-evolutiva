@@ -132,13 +132,29 @@ jobs:
           TOKEN: ${{ steps.lig.outputs.token }}
         run: |
           set -uo pipefail
-          CODIGO=$(curl -s -o /tmp/ciclo.json -w '%{http_code}' --max-time 120 \
+          # O código AHORA vai para um ficheiro, não para uma variável.
+          #
+          # `set -o pipefail` + `$( … | tee )`: medido no run 48054580583, o
+          # `head -c 400` fecha o cano, o `tee`/`curl` morrem com SIGPIPE, o
+          # `pipefail` transforma isso no exit code do passo — e o passo ficou
+          # vermelho DEPOIS de o ciclo ter corrido com sucesso. O resultado
+          # verdadeiro perdeu-se por causa da forma como o imprimi.
+          #
+          # Escrever num ficheiro e ler com `cat` não tem este problema: nada
+          # fecha um cano. É a mesma correcção que já foi precisa na sonda.
+          curl -s -o /tmp/ciclo.json -w '%{http_code}' --max-time 120 \
             -X POST -H "Content-Type: application/json" \
             -H "X-Automaton-Token: ${TOKEN}" \
             -d '{"force_scan": false, "produce": false}' \
-            "$URL/cycle/run")
+            "$URL/cycle/run" > /tmp/ciclo.codigo 2>/dev/null
+          CODIGO=$(tr -d '[:space:]' < /tmp/ciclo.codigo)
+          case "$CODIGO" in
+            [0-9][0-9][0-9]) ;;
+            *) CODIGO="000" ;;
+          esac
           echo "POST /cycle/run -> HTTP $CODIGO"
-          head -c 400 /tmp/ciclo.json
+          cat /tmp/ciclo.json
+          echo
           echo "codigo=$CODIGO" >> "$GITHUB_OUTPUT"
           # `produce: false`: os agentes analisam mas não produzem. Menos
           # efeitos colaterais para a mesma prova de escrita.
