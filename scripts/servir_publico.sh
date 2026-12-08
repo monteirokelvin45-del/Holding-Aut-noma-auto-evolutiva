@@ -188,7 +188,44 @@ if [ "$CODIGO" != "200" ]; then
 fi
 
 # ---------------------------------------------------------------- 6. entregar
-TOKEN_ENTREGA="${TOKEN:-$(python3 -c 'import secrets;print(secrets.token_urlsafe(18))')}"
+# Um só token para toda a cadeia.
+#
+# Defeito medido em 2026-12-08 10:20: o APK ligava-se (leitura sem token, 200) e
+# falhava TODAS as escritas com «token do APK inválido». O servidor esperava o
+# valor de `API_ACCESS_TOKEN`; o `ligacao.json` publicava `apk-token-publico`.
+# Duas fontes para o mesmo segredo, e ninguém verificava se coincidiam.
+#
+# Regra: quem serve manda. O token que se publica é o MESMO que o backend foi
+# arrancado a usar (`API_ACCESS_TOKEN`, exportado no env deste processo), e é
+# PROVADO com um pedido de escrita antes de ser publicado. Se não coincidir,
+# falha-se aqui — não no telemóvel do utilizador.
+TOKEN_ENTREGA="${API_ACCESS_TOKEN:-${TOKEN:-apk-token-publico}}"
+
+# ---------------------------------------------------------------- 5b. provar o token
+# A sonda de /health não usa token; a de escrita usa. Foi essa a diferença que
+# deixou passar um APK que se ligava e não trabalhava.
+echo "a confirmar que o token publicado permite ESCREVER (até 20 s)..."
+TOKEN_OK="nao"
+for _ in $(seq 1 5); do
+  CODIGO_TOK=$(curl -s -o /dev/null -w "%{http_code}" --max-time 8 \
+    -X POST -H "Content-Type: application/json" \
+    -H "X-Automaton-Token: ${TOKEN_ENTREGA}" \
+    -d '{}' "http://127.0.0.1:$PORTA/cycle/run" 2>/dev/null || echo "000")
+  # 401/403 = token recusado. Qualquer outro código significa que a
+  # autenticação passou (o corpo vazio dá 422 e não corre ciclo nenhum).
+  case "$CODIGO_TOK" in
+    401|403) echo "  tentativa $_: token recusado pelo próprio backend ($CODIGO_TOK)"; sleep 2 ;;
+    000) echo "  tentativa $_: sem resposta"; sleep 3 ;;
+    *) TOKEN_OK="sim"; echo "  token aceite para escrita (código $CODIGO_TOK)"; break ;;
+  esac
+done
+if [ "$TOKEN_OK" != "sim" ]; then
+  echo "ERRO: o token que ia ser publicado NÃO é aceite por este backend."
+  echo "      Publicá-lo daria um APK que se liga e não trabalha."
+  publicar_falha "token publicado recusado pelo backend (X-Automaton-Token)"
+  kill "$TUNEL_PID" "$BACKEND_PID" 2>/dev/null
+  exit 1
+fi
 
 echo
 echo "==============================================================="
