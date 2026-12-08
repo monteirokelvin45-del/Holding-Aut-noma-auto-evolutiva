@@ -12,6 +12,12 @@ name: 05 · Provar o token de escrita
 
 on:
   workflow_dispatch:
+    inputs:
+      testar_escrita:
+        description: "Correr também um ciclo REAL pelo APK (POST /cycle/run). Só a pedido — consome trabalho e crédito."
+        type: boolean
+        required: false
+        default: false
   schedule:
     - cron: "40 * * * *"
 
@@ -24,7 +30,7 @@ concurrency:
 
 jobs:
   provar:
-    name: POST /cycle/run com o token publicado
+    name: Provar o token publicado
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -109,6 +115,65 @@ jobs:
           echo "publicado em estado-servidor/token.json"
           echo "verificação: $(git show --stat --oneline HEAD | tail -n +2 | tr '\n' ' ')"
 
+      # A prova que interessa ao utilizador, e a única que não pode ser
+      # automática: "o botão Ciclo do APK funciona?" é o mesmo pedido HTTP que
+      # esta sonda faz. Só que este corre um ciclo A SÉRIO — os agentes
+      # trabalham e podem gastar. Por isso fica atrás de um interruptor, com
+      # o resultado escrito em `estado-servidor/ciclo.json`.
+      #
+      # A sonda horária prova a credencial sem efeitos. Esta prova o efeito, e
+      # paga-se por isso: são coisas diferentes e não devem partilhar o mesmo
+      # botão.
+      - name: Correr um ciclo REAL com o token do APK
+        id: ciclo
+        if: github.event.inputs.testar_escrita == 'true'
+        env:
+          URL: ${{ steps.lig.outputs.url }}
+          TOKEN: ${{ steps.lig.outputs.token }}
+        run: |
+          set -uo pipefail
+          CODIGO=$(curl -s -o /tmp/ciclo.json -w '%{http_code}' --max-time 120 \
+            -X POST -H "Content-Type: application/json" \
+            -H "X-Automaton-Token: ${TOKEN}" \
+            -d '{"force_scan": false, "produce": false}' \
+            "$URL/cycle/run")
+          echo "POST /cycle/run -> HTTP $CODIGO"
+          head -c 400 /tmp/ciclo.json
+          echo "codigo=$CODIGO" >> "$GITHUB_OUTPUT"
+          # `produce: false`: os agentes analisam mas não produzem. Menos
+          # efeitos colaterais para a mesma prova de escrita.
+          if [ "$CODIGO" = "200" ]; then
+            echo "resultado=ciclo_ok" >> "$GITHUB_OUTPUT"
+          else
+            echo "resultado=ciclo_falhou_$CODIGO" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Registar o ciclo no ramo estado-servidor
+        if: github.event.inputs.testar_escrita == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          URL: ${{ steps.lig.outputs.url }}
+          RESULTADO: ${{ steps.ciclo.outputs.resultado }}
+        run: |
+          set -uo pipefail
+          cd /tmp && rm -rf pc
+          git clone -q --depth 1 --branch estado-servidor \
+            "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" pc
+          cd pc || exit 0
+          cp /tmp/ciclo.json .
+          # Script extraído, não heredoc: um corpo `<<'PY'` dentro de um
+          # `run: |` começa em coluna 0 e parte a indentação do YAML. Com o
+          # terminador indentado é ainda pior — o shell nunca o vê e o bloco
+          # segue até ao fim do ficheiro. Já aconteceu duas vezes neste
+          # repositório; a terceira não.
+          python3 "$GITHUB_WORKSPACE/scripts/registar_ciclo.py" \
+            "$URL" "$RESULTADO" ciclo.json
+          git add ciclo.json
+          git -c user.email=ci@automaton -c user.name=ci \
+            commit -q -m "ciclo pelo APK: $RESULTADO" || exit 0
+          git push -q origin estado-servidor
+
       - name: Resumo
         if: always()
         run: |
@@ -119,6 +184,9 @@ jobs:
             echo "|---|---|"
             echo "| Endereço | \`${{ steps.lig.outputs.url }}\` |"
             echo "| Resultado | **${{ steps.prova.outputs.resultado }}** |"
+            if [ -n "${{ steps.ciclo.outputs.resultado }}" ]; then
+              echo "| Ciclo real pelo APK | **${{ steps.ciclo.outputs.resultado }}** |"
+            fi
             echo
             echo '```'
             cat /tmp/token.txt 2>/dev/null || echo "(sem saída)"
