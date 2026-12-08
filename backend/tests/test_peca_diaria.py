@@ -214,6 +214,13 @@ def test_resumo_para_apk_sem_peca_diz_o_motivo():
 
 # ------------------------------------------------- o título tem de caber
 def _desenho():
+    """`ImageDraw`, ou skip: Pillow não está em requirements-deploy.txt.
+
+    O job de qualidade corre sem Pillow de propósito (500 MB para uma imagem
+    que quer ser leve). Sem isto o teste falhava lá por falta de um pacote —
+    e um vermelho por falta de pacote ensina a ignorar o vermelho.
+    """
+    pytest.importorskip("PIL", reason="Pillow só existe no workflow do ciclo/APK")
     from PIL import Image, ImageDraw
 
     return ImageDraw.Draw(Image.new("RGB", (1080, 1920)))
@@ -221,6 +228,7 @@ def _desenho():
 
 def test_titulo_cabe_sempre_na_largura():
     desenho = _desenho()
+    assert desenho is not None
     limite = int(1080 * 0.90)
     for texto in [
         "GUIA PRÁTICO DE TESOURARIA PARA PEQUENAS LOJAS DE MAPUTO E ARCHIVO",
