@@ -279,6 +279,30 @@ class Settings:
     #: passar ao seguinte, porque aí a espera bloqueia sem garantir nada.
     llm_espera_max_s: float = 70.0
 
+    # ------------------------------------------------- brain (Fase 1, V2)
+    # Cérebro resiliente: backend/brain/router.py. Todas as chaves via env,
+    # nunca commitadas. Sem chave, os provedores com chave ficam "down" e o
+    # router cai no motor local — nunca inventa que está online.
+    brain_enabled: bool = True
+    #: Penalização passiva após Timeout/RateLimit/5xx (e, por decisão
+    #: documentada, após qualquer falha do provedor): 10 minutos.
+    brain_degrade_seconds: int = 600
+    #: Sonda activa que pode reactivar um provedor degradado: a cada 5 min.
+    brain_probe_interval_seconds: int = 300
+    #: OVHcloud AI Endpoints — anónimo real (2 RPM/IP/modelo), sem chave.
+    #: Com chave (opcional) o limite sobe; a chave nunca é obrigatória.
+    brain_ovh_model: str = "Olala-v1.0-mini-7A1B"
+    brain_ovh_api_key: str = ""
+    #: Kilo Gateway — ATENÇÃO: não é keyless. Exige KILO_API_KEY + créditos
+    #: (sem saldo devolve 402). Fica na ordem keyless por pedido da missão,
+    #: mas marcado requires_key=True no router. Sem chave, fica "down".
+    brain_kilo_model: str = "kilo-auto/free"
+    kilo_api_key: str = ""
+    #: AI Horde (OpenAI-compatível) — anónimo com a chave pública 0000000000.
+    #: Lento (2-30 s, workers voluntários): o circuit-breaker é essencial.
+    brain_horde_model: str = "koboldcpp/Fimbulvetr-11B-v2"
+    brain_horde_api_key: str = ""
+
     # -------------------------------------------------------- observabilidade
     langfuse_enabled: bool = False
     langfuse_public_key: str = ""
@@ -584,6 +608,19 @@ def _build_settings() -> Settings:
         ),
         llm_failover_threshold=env_float("LLM_FAILOVER_THRESHOLD", 0.85),
         llm_espera_max_s=env_float("LLM_ESPERA_MAX_S", 70.0),
+        brain_enabled=env_bool("BRAIN_ENABLED", True),
+        brain_degrade_seconds=env_int("BRAIN_DEGRADE_SECONDS", 600, minimum=60),
+        brain_probe_interval_seconds=env_int(
+            "BRAIN_PROBE_INTERVAL_SECONDS", 300, minimum=30
+        ),
+        brain_ovh_model=env_str("BRAIN_OVH_MODEL", "Olala-v1.0-mini-7A1B"),
+        brain_ovh_api_key=env_str("BRAIN_OVH_API_KEY"),
+        brain_kilo_model=env_str("BRAIN_KILO_MODEL", "kilo-auto/free"),
+        kilo_api_key=env_str("KILO_API_KEY"),
+        brain_horde_model=env_str(
+            "BRAIN_HORDE_MODEL", "koboldcpp/Fimbulvetr-11B-v2"
+        ),
+        brain_horde_api_key=env_str("BRAIN_HORDE_API_KEY"),
         langfuse_enabled=env_bool("LANGFUSE_ENABLED", False),
         langfuse_public_key=env_str("LANGFUSE_PUBLIC_KEY"),
         langfuse_secret_key=env_str("LANGFUSE_SECRET_KEY"),
