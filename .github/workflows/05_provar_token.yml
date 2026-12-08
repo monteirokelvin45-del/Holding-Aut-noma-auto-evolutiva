@@ -40,13 +40,40 @@ jobs:
       - name: Ler a ligação publicada
         id: lig
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
         run: |
           set -uo pipefail
-          LIG=$(curl -sf --max-time 20 -H "Accept: application/vnd.github.raw+json" \
-            "https://api.github.com/repos/${REPO}/contents/ligacao.json?ref=estado-servidor" || true)
-          echo "url=$(printf '%s' "$LIG" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("url",""))' 2>/dev/null)" >> "$GITHUB_OUTPUT"
-          echo "token=$(printf '%s' "$LIG" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("token_publico",""))' 2>/dev/null)" >> "$GITHUB_OUTPUT"
+          # A publicação tem de estar FRESCA. Medido em 2026-12-08 11:53: o
+          # run leu o `ligacao.json` a meio de uma reescrita (o servidor
+          # republica a cada 5 min), provou o token contra um endereço já
+          # morto e reprovou — um alarme falso sobre um servidor que estava
+          # bom. Também pode ser o contrário: publicação com 2 segundos e o
+          # processo ainda a arrancar. Nos dois casos, esperar é a resposta.
+          for tentativa in $(seq 1 10); do
+            SAIDA=$(python3 scripts/ler_publicacao.py --json 2>/dev/null) || true
+            URL=$(printf '%s' "$SAIDA" | python3 scripts/campo_json.py url 2>/dev/null || true)
+            IDADE=$(printf '%s' "$SAIDA" | python3 scripts/idade_publicacao.py 2>/dev/null || echo -1)
+            if [ -z "${URL:-}" ]; then
+              echo "tentativa $tentativa: sem publicação"
+              sleep 15
+              continue
+            fi
+            # Menos de 45 s: o servidor pode ainda não aceitar pedidos.
+            # Mas não se espera para sempre — se a publicação tem 20 minutos,
+            # é ela que está morta, e esperar não muda nada.
+            if [ "${IDADE:-0}" -ge 0 ] && [ "${IDADE:-999}" -lt 45 ]; then
+              echo "publicação com ${IDADE}s — a dar tempo ao servidor"
+              sleep 45
+              SAIDA=$(python3 scripts/ler_publicacao.py --json 2>/dev/null) || true
+              URL=$(printf '%s' "$SAIDA" | python3 scripts/campo_json.py url 2>/dev/null || true)
+            fi
+            break
+          done
+          TOKEN=$(printf '%s' "$SAIDA" | python3 scripts/campo_json.py token_publico 2>/dev/null || true)
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          echo "token=$TOKEN" >> "$GITHUB_OUTPUT"
+          echo "endereço: ${URL:-<nenhum>} (publicado há ${IDADE:-?}s)"
 
       - name: Provar escrita
         id: prova

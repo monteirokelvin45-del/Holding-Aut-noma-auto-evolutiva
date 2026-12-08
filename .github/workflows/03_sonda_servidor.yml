@@ -48,20 +48,70 @@ jobs:
           PEDIDA: ${{ github.event.inputs.url }}
         run: |
           set -uo pipefail
+          # Uma leitura só era o defeito. Quando o servidor é substituído (o
+          # túnel morre, o `manter_servidor` arranca outro), há um instante em
+          # que o ramo já tem a publicação NOVA e o processo ainda não aceita
+          # pedidos. A sonda reprovava um servidor que estava bom.
+          #
+          # Agora insiste: até 4 minutos à espera de uma publicação, e se a
+          # que existe tem menos de 60 s, dá-lhe tempo antes de a julgar. O
+          # `publicado_em` é estável por servidor (não muda a cada
+          # re-escrita), por isso serve como «quando nasceu».
           URL="${PEDIDA:-}"
+          IDADE="-1"
           if [ -z "$URL" ]; then
-            URL=$(curl -sf --max-time 20 \
-              -H "Accept: application/vnd.github.raw+json" \
-              "https://api.github.com/repos/${REPO}/contents/ligacao.json?ref=estado-servidor" \
-              | python3 -c 'import json,sys;print(json.load(sys.stdin).get("url",""))' 2>/dev/null || true)
+            for tentativa in $(seq 1 24); do
+              SAIDA=$(python3 scripts/ler_publicacao.py --json 2>/dev/null)
+              CODIGO=$?
+              if [ "$CODIGO" = "2" ]; then
+                # Não consegui perguntar (rede/API). Insistir, nunca concluir.
+                echo "tentativa $tentativa: não consegui ler a publicação"
+                sleep 10
+                continue
+              fi
+              if [ "$CODIGO" = "1" ]; then
+                echo "tentativa $tentativa: ainda sem publicação"
+                sleep 10
+                continue
+              fi
+              URL=$(printf '%s' "$SAIDA" | python3 scripts/campo_json.py url 2>/dev/null || true)
+              if [ -n "${URL:-}" ]; then
+                # Idade calculada UMA vez e guardada: a primeira versão disto
+                # lia-a duas vezes e a segunda leitura recebia o JSON em vez
+                # de um campo (o `|| true` escondia o erro), pelo que a
+                # espera de 60 s nunca acontecia. Medido com uma publicação
+                # simulada de 20 s: não esperou nada.
+                IDADE=$(printf '%s' "$SAIDA" | python3 scripts/idade_publicacao.py 2>/dev/null || echo -1)
+                if [ "${IDADE:-0}" -ge 0 ] && [ "${IDADE:-999}" -lt 60 ]; then
+                  echo "publicação com ${IDADE}s — a dar tempo ao servidor"
+                  sleep 60
+                fi
+                break
+              fi
+              sleep 10
+            done
           fi
-          TOKEN=$(curl -sf --max-time 20 \
-            -H "Accept: application/vnd.github.raw+json" \
-            "https://api.github.com/repos/${REPO}/contents/ligacao.json?ref=estado-servidor" \
-            | python3 -c 'import json,sys;print(json.load(sys.stdin).get("token_publico",""))' 2>/dev/null || true)
+          if [ -z "${URL:-}" ]; then
+            # Duas coisas diferentes que antes davam a mesma mensagem:
+            # nunca houve publicação, ou houve e o túnel morreu.
+            MORTA=$(python3 scripts/ler_expirada.py 2>/dev/null || true)
+            echo "resultado=sem_publicacao" >> "$GITHUB_OUTPUT"
+            if [ -n "${MORTA:-}" ]; then
+              echo "o servidor publicado MORREU: $MORTA"
+              echo "::warning::sem servidor no ar (o último foi $MORTA) — o workflow 04 deve arrancar outro"
+            else
+              echo "Nunca houve endereço publicado em estado-servidor/ligacao.json."
+            fi
+            exit 0
+          fi
+          # O token vem da MESMA leitura. A versão anterior fazia uma segunda
+          # chamada à API do GitHub — a segunda leição podia apanhar outro
+          # servidor (o ramo é reescrito a cada 5 min) e misturar endereço de
+          # um com token de outro.
+          TOKEN=$(printf '%s' "$SAIDA" | python3 scripts/campo_json.py token_publico 2>/dev/null || true)
           echo "url=$URL" >> "$GITHUB_OUTPUT"
           echo "token=$TOKEN" >> "$GITHUB_OUTPUT"
-          echo "endereço: ${URL:-<nenhum publicado>}"
+          echo "endereço: $URL (publicado há ${IDADE:-?}s)"
 
       - name: Sondar
         id: sonda
@@ -93,22 +143,40 @@ jobs:
           RESULTADO: ${{ steps.sonda.outputs.resultado }}
         run: |
           set -uo pipefail
-          (
-            cd /tmp && rm -rf sonda && mkdir sonda && cd sonda
-            git init -q -b estado-servidor
-            # O corpo das respostas não é guardado (pode ter dados do cofre);
-            # guarda-se o veredicto e o código de cada rota.
-            #
-            # O Python vive em scripts/sonda_publicar.py e não num heredoc
-            # aqui: linhas a começar na coluna 0 dentro de um `run: |` partem
-            # a indentação do bloco e o ficheiro YAML deixa de ser válido.
-            python3 "$GITHUB_WORKSPACE/scripts/sonda_publicar.py" "$URL" "$RESULTADO"
-            git add -A
-            git -c user.email=ci@automaton -c user.name=ci commit -q -m "sonda: $RESULTADO" || exit 0
-            git push -f "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" estado-servidor >/dev/null 2>&1 \
-              && echo "resultado publicado em estado-servidor/sonda.txt" \
-              || echo "AVISO: não consegui publicar a sonda"
-          )
+          # CLONAR, não `git init` num directório vazio com `push -f`.
+          #
+          # O `push -f` de um repositório vazio substitui o ramo inteiro. Foi
+          # assim que este passo apagou `ligacao.json`, `token.json` e
+          # `ciclo.json` — deixando a app sem fonte de endereço e as sondas sem
+          # histórico. O mesmo defeito existiu no workflow 05 e no
+          # `servir_publico.sh`; corrigi-os e deixei este.
+          cd /tmp && rm -rf sonda
+          git clone -q --depth 1 --branch estado-servidor \
+            "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" sonda 2>/dev/null \
+            || git clone -q "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" sonda
+          cd sonda || exit 0
+          git checkout -q -B estado-servidor 2>/dev/null || true
+          # O corpo das respostas não é guardado (pode ter dados do cofre);
+          # guarda-se o veredicto e o código de cada rota. O Python vive em
+          # scripts/ e não num heredoc: linhas a começar na coluna 0 dentro de
+          # um `run: |` partem a indentação do bloco.
+          cp "$GITHUB_WORKSPACE/scripts/sonda_publicar.py" .
+          python3 sonda_publicar.py "$URL" "$RESULTADO"
+          rm -f sonda_publicar.py
+          # Guarda: o ficheiro que a app lê não pode desaparecer num commit.
+          if [ ! -f ligacao.json ]; then
+            echo "::error::ligacao.json não está no ramo — não envio nada"
+            exit 1
+          fi
+          git add -A
+          if git diff --cached --quiet; then
+            echo "sonda sem alterações"
+            exit 0
+          fi
+          git -c user.email=ci@automaton -c user.name=ci commit -q -m "sonda: $RESULTADO"
+          git push -q origin estado-servidor \
+            && echo "resultado publicado em estado-servidor/sonda.txt" \
+            || echo "AVISO: não consegui publicar a sonda"
 
       - name: Resumo
         if: always()
