@@ -8,6 +8,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.style.TextAlign
 import com.automaton.holding.data.Mission
+import com.automaton.holding.ui.components.Kicker
+import com.automaton.holding.ui.components.PhaseStepper
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -90,6 +92,28 @@ fun LiveOpsScreen(
     var vista by rememberSaveable { mutableStateOf("timeline") }
 
     Column(modifier = Modifier.fillMaxSize()) {
+        // ---- pipeline das 6 fases
+        //
+        // O blueprint (§3, Fase 3, ponto 4) pede o pipeline no Ao Vivo. Estava
+        // só na aba Timeline, a um toque de distância: quem abre a app no
+        // «Ao Vivo» — o destino por omissão — não via em que fase o ciclo ia.
+        // Aqui fica sempre no topo das duas vistas, porque é a pergunta que se
+        // faz primeiro («em que pé está?») e a resposta não deve depender da
+        // vista escolhida.
+        //
+        // Não se desenha nada quando não há fases: uma fila de seis bolinhas
+        // cinzentas a dizer «não sei» ocupa espaço e não informa.
+        if (timeline.fases.isNotEmpty()) {
+            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
+                Kicker("Pipeline")
+                Spacer(Modifier.height(6.dp))
+                PhaseStepper(
+                    fases = timeline.fases,
+                    progresso = timeline.progresso,
+                )
+            }
+        }
+
         // ---- segmented control
         Row(
             modifier = Modifier

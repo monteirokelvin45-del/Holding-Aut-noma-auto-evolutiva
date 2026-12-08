@@ -72,6 +72,8 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.automaton.holding.data.BiometricAuthManager
 import com.automaton.holding.ui.ConnectionDialog
+import com.automaton.holding.ui.SettingsScreen
+import com.automaton.holding.ui.versaoVisivel
 import com.automaton.holding.ui.HoldingViewModel
 import com.automaton.holding.ui.screens.ApprovalDeckScreen
 import com.automaton.holding.ui.screens.GovernanceScreen
@@ -199,6 +201,7 @@ fun HoldingApp(
     val ligado by viewModel.ligado.collectAsState()
     val testando by viewModel.testando.collectAsState()
     val diagnostico by viewModel.diagnostico.collectAsState()
+    val origemDescoberta by viewModel.origemDescoberta.collectAsState()
 
     // Abre sozinho quando o primeiro refresh falhou: um ecrã vazio sem
     // explicação é o pior resultado possível para quem instala o APK.
@@ -208,8 +211,10 @@ fun HoldingApp(
     // descoberta uma vez, sozinho; o ecrã só aparece se ela não encontrar
     // nada. Pedir ao utilizador para colar um URL que a app pode ler
     // sozinha é trabalho que não devia existir.
+    // O ecrã de ligação manual NUNCA abre sozinho: vive dentro das
+    // Configurações, atrás de «Avançado», para quem precisar mesmo.
+    var mostrarConfiguracoes by remember { mutableStateOf(false) }
     var mostrarLigacao by remember { mutableStateOf(false) }
-    var abriuAutomaticamente by remember { mutableStateOf(false) }
     var procurouSozinho by remember { mutableStateOf(false) }
     // Sem servidor configurado o ecrã de ligação abre JÁ, sem esperar pela
     // descoberta. Antes, o APK compilado pelo CI (que sai com `url=""`)
@@ -225,34 +230,25 @@ fun HoldingApp(
     // pedir «indique o endereço do backend» sobre uma app que tinha um
     // servidor publicado e a funcionar. Pedir trabalho ao utilizador quando a
     // app o pode fazer sozinha é o defeito; o diálogo é só o sintoma.
-    val aDescobrirAgora by viewModel.aDescobrir.collectAsState()
     LaunchedEffect(semServidor) {
-        if (semServidor && !abriuAutomaticamente) {
-            abriuAutomaticamente = true
+        if (semServidor && !procurouSozinho) {
             procurouSozinho = true
+            // Procura, não pergunta. Se não encontrar, a app diz que não
+            // encontrou — e o sítio para corrigir é Configurações → Avançado.
+            // Pedir um URL a quem não tem como o saber é o defeito que a
+            // Fase 3 existe para eliminar.
             viewModel.descobrirBackend()
-        }
-    }
-    // Fim da procura: se continuar sem servidor, então sim, pergunta-se.
-    LaunchedEffect(aDescobrirAgora, semServidor) {
-        if (!aDescobrirAgora && semServidor) {
-            mostrarLigacao = true
         }
     }
     LaunchedEffect(status, loading, ligado) {
         val semDados = status == null && !loading
-        if (semDados && ligado != true && !abriuAutomaticamente) {
-            abriuAutomaticamente = true
-            if (!procurouSozinho) {
-                procurouSozinho = true
-                // Sem `descobrir` a funcionar, o ecrã abre a seguir — o
-                // atraso é só o tempo da tentativa, e o utilizador vê
-                // «a procurar…» em vez de um vazio.
-                mostrarLigacao = true
-                viewModel.descobrirBackend()
-            } else {
-                mostrarLigacao = true
-            }
+        if (semDados && ligado != true && !procurouSozinho) {
+            procurouSozinho = true
+            // Sem dados e sem ligação: procura-se. O ecrã de ligação NÃO se
+            // abre — o critério 1 da Fase 3 é precisamente que ele não volte
+            // ao arranque. Se a procura falhar, o aviso fica na barra e o
+            // caminho para corrigir é Configurações → Avançado.
+            viewModel.descobrirBackend()
         }
     }
 
@@ -262,6 +258,14 @@ fun HoldingApp(
     LaunchedEffect(abaPedida.value) { tab = abaPedida.value }
     var showKillDialog by remember { mutableStateOf(false) }
     var killReason by remember { mutableStateOf("") }
+
+    // O botão «voltar» do Android fecha as Configurações em vez de sair da
+    // app. Sem isto, quem entrar nas Configurações e carregar em «voltar» sai
+    // da app inteira — um comportamento que ninguém espera num ecrã que se
+    // abriu por cima das abas.
+    androidx.activity.compose.BackHandler(enabled = mostrarConfiguracoes) {
+        if (mostrarLigacao) mostrarLigacao = false else mostrarConfiguracoes = false
+    }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val killEngaged = status?.killSwitch?.engaged == true
@@ -281,341 +285,364 @@ fun HoldingApp(
         }
     }
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        containerColor = HoldingsColors.Background,
-        topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = HoldingsColors.Surface,
-                    titleContentColor = HoldingsColors.TextPrimary,
-                ),
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = HoldingsColors.Accent.copy(alpha = 0.16f),
-                            modifier = Modifier.size(36.dp),
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Filled.PowerSettingsNew,
-                                    contentDescription = null,
-                                    tint = HoldingsColors.Accent,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        Column {
-                            Text(
-                                "Automaton Holding",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Text(
-                                if (killEngaged) "SISTEMA CONGELADO"
-                                else "Fase ${status?.treasury?.phase ?: 1} · " +
-                                    "$pendingCount pendentes",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (killEngaged) HoldingsColors.Danger
-                                else HoldingsColors.TextMuted,
-                            )
-                            // A versão instalada, no ecrã, sempre visível.
-                            //
-                            // Porque: até 2026-12-07 o APK não dizia em lado
-                            // nenhum que versão era. O utilizador instalava um
-                            // ficheiro, o link no documento apontava para outro
-                            // build, e não havia forma de saber — no telefone —
-                            // se a actualização tinha entrado. «Já instalaste?»
-                            // era uma pergunta sem resposta possível.
-                            //
-                            // O sufixo «debug» não é decoração: o PACOTE desta
-                            // build termina em `.debug` e instala ao lado de um
-                            // release, não por cima. Quem vir «1.0.0 debug» sabe
-                            // exactamente o que tem na mão.
-                            Text(
-                                "v${BuildConfig.VERSION_NAME}" +
-                                    if (BuildConfig.DEBUG) " debug" else "",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = HoldingsColors.TextMuted,
-                            )
-                        }
-                    }
-                },
-                actions = {
-                    // Indicador/troca de endpoint: verde quando o backend
-                    // respondeu, vermelho quando não, cinza quando por testar.
-                    IconButton(onClick = { mostrarLigacao = true }) {
-                        Icon(
-                            imageVector = if (ligado == false) Icons.Filled.WifiOff
-                            else Icons.Filled.Wifi,
-                            contentDescription = "Ligação ao backend: $endpoint",
-                            tint = when (ligado) {
-                                true -> HoldingsColors.Accent
-                                false -> HoldingsColors.Danger
-                                null -> HoldingsColors.TextMuted
-                            },
-                        )
-                    }
-                    IconButton(onClick = { viewModel.refreshAll() }) {
-                        if (loading) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                color = HoldingsColors.Accent,
-                                strokeWidth = 2.dp,
-                            )
-                        } else {
-                            Icon(
-                                Icons.Filled.Refresh,
-                                contentDescription = "Actualizar",
-                                tint = HoldingsColors.TextMuted,
-                            )
-                        }
-                    }
-                    // ====== BOTÃO VERMELHO: KILL SWITCH ======
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (killEngaged) HoldingsColors.Danger
-                        else HoldingsColors.DangerDark,
-                        border = BorderStroke(2.dp, HoldingsColors.Danger),
-                        modifier = Modifier
-                            .padding(end = 12.dp)
-                            .size(46.dp)
-                            .clickable {
-                                if (killEngaged) viewModel.releaseKillSwitch()
-                                else showKillDialog = true
-                            },
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(
-                                    Icons.Filled.PowerSettingsNew,
-                                    contentDescription = "Kill switch",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                                Text(
-                                    if (killEngaged) "LIVRE" else "STOP",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Color.White,
-                                    fontSize = MaterialTheme.typography.labelSmall.fontSize,
-                                )
-                            }
-                        }
-                    }
-                },
-            )
-        },
-        bottomBar = {
-            NavigationBar(
-                containerColor = HoldingsColors.Surface,
-                tonalElevation = 0.dp,
-            ) {
-                HoldingTab.entries.forEach { item ->
-                    val selected = tab == item
-                    NavigationBarItem(
-                        selected = selected,
-                        onClick = { tab = item },
-                        icon = {
-                            if (item == HoldingTab.APPROVALS && pendingCount > 0) {
-                                BadgedBox(badge = {
-                                    Badge(
-                                        containerColor = if (criticalCount > 0)
-                                            HoldingsColors.Danger else HoldingsColors.Accent
-                                    ) { Text(pendingCount.toString()) }
-                                }) {
-                                    Icon(item.icon, contentDescription = item.label)
-                                }
-                            } else {
-                                Icon(item.icon, contentDescription = item.label)
-                            }
-                        },
-                        // «Esquadrões» é a etiqueta mais longa e partia em
-                        // duas linhas na barra de 5 abas (visto num screenshot
-                        // do emulador: "Esquadrõe" / "s"), empurrando o ícone
-                        // para cima. Uma linha, corpo menor.
-                        label = {
-                            Text(
-                                item.label,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = TextAlign.Center,
-                                fontSize = 10.sp,
-                            )
-                        },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = HoldingsColors.Accent,
-                            selectedTextColor = HoldingsColors.Accent,
-                            unselectedIconColor = HoldingsColors.TextMuted,
-                            unselectedTextColor = HoldingsColors.TextMuted,
-                            indicatorColor = HoldingsColors.Accent.copy(alpha = 0.12f),
-                        ),
-                    )
-                }
-            }
-        },
-    ) { padding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .background(HoldingsColors.Background)
-        ) {
-            when (tab) {
-                HoldingTab.LIVE_OPS -> LiveOpsScreen(
-                    events = events,
-                    status = status,
-                    onClear = viewModel::clearEvents,
-                    onRunCycle = viewModel::runCycle,
-                    busy = busyAction == "cycle",
-                    timeline = missao,
-                    timelineLigada = timelineLigada,
-                    timelineErro = timelineErro,
-                    eventoExpandido = eventoExpandido,
-                    onExpandirEvento = timelineVm::alternarExpansao,
-                    onRefreshTimeline = timelineVm::refresh,
-                    // O URL que a app já usa para falar com o backend — o
-                    // mesmo que o EndpointDiscovery resolve. Não há um
-                    // segundo endereço para o utilizador copiar.
-                    baseUrl = endpoint,
-                )
-
-                HoldingTab.APPROVALS -> ApprovalDeckScreen(
-                    approvals = approvals,
-                    biometrics = biometrics,
-                    activity = activity,
-                    // Sem `?: 63.5`: sem taxa publicada, os montantes em
-                    // meticais ficam «—» em vez de calculados com um câmbio
-                    // inventado.
-                    currencyRate = treasury?.channels?.fx?.usdMzn,
-                    onDecide = { id, approve, bio ->
-                        viewModel.decideApproval(id, approve, bio)
-                    },
-                    busyAction = busyAction,
-                )
-
-                HoldingTab.TREASURY -> TreasuryScreen(
-                    treasury = treasury,
-                    ownerPocketUsd = treasury?.channels?.ownerPocketUsd
-                          ?: treasury?.snapshot?.distributableOwnerUsd,
-                    onRequestPayout = { amount, channel, onCreated ->
-                        viewModel.requestPayout(amount, channel, onCreated)
-                    },
-                    onOpenApprovals = { tab = HoldingTab.APPROVALS },
-                    onRefreshQuote = viewModel::refreshAll,
-                    busyAction = busyAction,
-                    paypal = paypal,
-                    cobranca = cobranca,
-                    onCriarCobranca = viewModel::criarCobranca,
-                    onLimparCobranca = viewModel::limparCobranca,
-                )
-
-                HoldingTab.GOVERNANCE -> GovernanceScreen(
-                    governance = governance,
-                    status = status,
-                    validation = validation,
-                    ai = ai,
-                    busy = loading,
-                    // O erro global (inclui «Falha ao carregar agentes de
-                    // IA»). Antes a Diretoria não o recebia e a falha
-                    // traduzia-se em cartões ausentes, sem explicação.
-                    erro = error,
-                )
-
-                HoldingTab.SQUADS -> SquadsPortfolioScreen(
-                    portfolio = portfolio,
-                    biometrics = biometrics,
-                    activity = activity,
-                    onKill = { id, cause, bio, onDone ->
-                        viewModel.killSquad(id, cause, bio, onDone)
-                    },
-                    busyAction = busyAction,
-                )
-            }
-        }
-    }
-
-    // ---------------- Diálogo de confirmação do kill switch ----------------
-    if (showKillDialog) {
-        AlertDialog(
-            onDismissRequest = { showKillDialog = false },
-            containerColor = HoldingsColors.Surface,
-            titleContentColor = HoldingsColors.TextPrimary,
-            textContentColor = HoldingsColors.TextMuted,
-            title = { Text("Accionar KILL SWITCH?") },
-            text = {
-                Column {
-                    Text(
-                        "Congela todos os agentes, ciclos e gastos em menos de " +
-                            "1 segundo. O sistema só retoma depois de libertares.",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = killReason,
-                        onValueChange = { killReason = it },
-                        label = { Text("Motivo (registado na auditoria)") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        viewModel.engageKillSwitch(
-                            killReason.ifBlank { "paragem de emergência (APK)" }
-                        )
-                        killReason = ""
-                        showKillDialog = false
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = HoldingsColors.Danger,
-                        contentColor = Color.White,
-                    ),
-                ) { Text("PARAR TUDO") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showKillDialog = false }) {
-                    Text("Cancelar", color = HoldingsColors.TextMuted)
-                }
-            },
-        )
-    }
-
-    // ---------------- Ecrã de ligação ao backend ----------------
-    if (mostrarLigacao) {
-        ConnectionDialog(
+    if (mostrarConfiguracoes) {
+        // As Configurações ocupam o ecrã inteiro, sem abas nem barra do topo:
+        // é um sítio onde se vai por vontade própria e de onde se sai com a
+        // seta, não uma sexta aba que compete com o trabalho do dia-a-dia.
+        SettingsScreen(
             endpointAtual = endpoint,
-            tokenAtual = tokenAtualDoModelo(viewModel),
             ligado = ligado,
-            testando = testando,
-            diagnostico = diagnostico,
-            onTestar = { url, tk -> viewModel.testarELigar(url, tk) },
-            onFechar = { mostrarLigacao = false },
+            origemDescoberta = origemDescoberta,
+            versao = versaoVisivel(),
+            tokenDoBuild = viewModel.tokenDoBuild(),
+            onVoltar = { mostrarConfiguracoes = false },
+            onAbrirLigacaoManual = { mostrarConfiguracoes = false; mostrarLigacao = true },
             onDescobrir = { viewModel.descobrirBackend() },
             aDescobrir = aDescobrir,
         )
-    }
+    } else {
 
-    // Aviso persistente quando o sistema está congelado.
-    AnimatedVisibility(visible = killEngaged) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            Surface(
-                color = HoldingsColors.Danger.copy(alpha = 0.92f),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 4.dp),
-            ) {
-                Text(
-                    "🔴 KILL SWITCH ACTIVO — ${status?.killSwitch?.reason ?: "paragem"}",
-                    modifier = Modifier.padding(8.dp),
-                    color = Color.White,
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.labelLarge,
+        Scaffold(
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+            containerColor = HoldingsColors.Background,
+            topBar = {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = HoldingsColors.Surface,
+                        titleContentColor = HoldingsColors.TextPrimary,
+                    ),
+                    title = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = HoldingsColors.Accent.copy(alpha = 0.16f),
+                                modifier = Modifier.size(36.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Filled.PowerSettingsNew,
+                                        contentDescription = null,
+                                        tint = HoldingsColors.Accent,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Column {
+                                Text(
+                                    "Automaton Holding",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    if (killEngaged) "SISTEMA CONGELADO"
+                                    else "Fase ${status?.treasury?.phase ?: 1} · " +
+                                        "$pendingCount pendentes",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (killEngaged) HoldingsColors.Danger
+                                    else HoldingsColors.TextMuted,
+                                )
+                                // A versão instalada, no ecrã, sempre visível.
+                                //
+                                // Porque: até 2026-12-07 o APK não dizia em lado
+                                // nenhum que versão era. O utilizador instalava um
+                                // ficheiro, o link no documento apontava para outro
+                                // build, e não havia forma de saber — no telefone —
+                                // se a actualização tinha entrado. «Já instalaste?»
+                                // era uma pergunta sem resposta possível.
+                                //
+                                // O sufixo «debug» não é decoração: o PACOTE desta
+                                // build termina em `.debug` e instala ao lado de um
+                                // release, não por cima. Quem vir «1.0.0 debug» sabe
+                                // exactamente o que tem na mão.
+                                Text(
+                                    "v${BuildConfig.VERSION_NAME}" +
+                                        if (BuildConfig.DEBUG) " debug" else "",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = HoldingsColors.TextMuted,
+                                )
+                            }
+                        }
+                    },
+                    actions = {
+                        // Indicador de ligação: verde quando o backend respondeu,
+                        // vermelho quando não, cinza quando por testar.
+                        //
+                        // JÁ NÃO ABRE O DIÁLOGO DE LIGAÇÃO. Um indicador de
+                        // estado que, ao ser tocado, pede um URL é o ecrã «Ligar
+                        // ao backend» a voltar pela porta do lado. O toque leva às
+                        // Configurações, onde a ligação manual vive em «Avançado».
+                        IconButton(onClick = { mostrarConfiguracoes = true }) {
+                            Icon(
+                                imageVector = if (ligado == false) Icons.Filled.WifiOff
+                                else Icons.Filled.Wifi,
+                                contentDescription = "Ligação ao backend: $endpoint",
+                                tint = when (ligado) {
+                                    true -> HoldingsColors.Accent
+                                    false -> HoldingsColors.Danger
+                                    null -> HoldingsColors.TextMuted
+                                },
+                            )
+                        }
+                        IconButton(onClick = { viewModel.refreshAll() }) {
+                            if (loading) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    color = HoldingsColors.Accent,
+                                    strokeWidth = 2.dp,
+                                )
+                            } else {
+                                Icon(
+                                    Icons.Filled.Refresh,
+                                    contentDescription = "Actualizar",
+                                    tint = HoldingsColors.TextMuted,
+                                )
+                            }
+                        }
+                        // ====== BOTÃO VERMELHO: KILL SWITCH ======
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (killEngaged) HoldingsColors.Danger
+                            else HoldingsColors.DangerDark,
+                            border = BorderStroke(2.dp, HoldingsColors.Danger),
+                            modifier = Modifier
+                                .padding(end = 12.dp)
+                                .size(46.dp)
+                                .clickable {
+                                    if (killEngaged) viewModel.releaseKillSwitch()
+                                    else showKillDialog = true
+                                },
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Icon(
+                                        Icons.Filled.PowerSettingsNew,
+                                        contentDescription = "Kill switch",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                    Text(
+                                        if (killEngaged) "LIVRE" else "STOP",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color.White,
+                                        fontSize = MaterialTheme.typography.labelSmall.fontSize,
+                                    )
+                                }
+                            }
+                        }
+                    },
                 )
+            },
+            bottomBar = {
+                NavigationBar(
+                    containerColor = HoldingsColors.Surface,
+                    tonalElevation = 0.dp,
+                ) {
+                    HoldingTab.entries.forEach { item ->
+                        val selected = tab == item
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = { tab = item },
+                            icon = {
+                                if (item == HoldingTab.APPROVALS && pendingCount > 0) {
+                                    BadgedBox(badge = {
+                                        Badge(
+                                            containerColor = if (criticalCount > 0)
+                                                HoldingsColors.Danger else HoldingsColors.Accent
+                                        ) { Text(pendingCount.toString()) }
+                                    }) {
+                                        Icon(item.icon, contentDescription = item.label)
+                                    }
+                                } else {
+                                    Icon(item.icon, contentDescription = item.label)
+                                }
+                            },
+                            // «Esquadrões» é a etiqueta mais longa e partia em
+                            // duas linhas na barra de 5 abas (visto num screenshot
+                            // do emulador: "Esquadrõe" / "s"), empurrando o ícone
+                            // para cima. Uma linha, corpo menor.
+                            label = {
+                                Text(
+                                    item.label,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center,
+                                    fontSize = 10.sp,
+                                )
+                            },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = HoldingsColors.Accent,
+                                selectedTextColor = HoldingsColors.Accent,
+                                unselectedIconColor = HoldingsColors.TextMuted,
+                                unselectedTextColor = HoldingsColors.TextMuted,
+                                indicatorColor = HoldingsColors.Accent.copy(alpha = 0.12f),
+                            ),
+                        )
+                    }
+                }
+            },
+        ) { padding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .background(HoldingsColors.Background)
+            ) {
+                when (tab) {
+                    HoldingTab.LIVE_OPS -> LiveOpsScreen(
+                        events = events,
+                        status = status,
+                        onClear = viewModel::clearEvents,
+                        onRunCycle = viewModel::runCycle,
+                        busy = busyAction == "cycle",
+                        timeline = missao,
+                        timelineLigada = timelineLigada,
+                        timelineErro = timelineErro,
+                        eventoExpandido = eventoExpandido,
+                        onExpandirEvento = timelineVm::alternarExpansao,
+                        onRefreshTimeline = timelineVm::refresh,
+                        // O URL que a app já usa para falar com o backend — o
+                        // mesmo que o EndpointDiscovery resolve. Não há um
+                        // segundo endereço para o utilizador copiar.
+                        baseUrl = endpoint,
+                    )
+
+                    HoldingTab.APPROVALS -> ApprovalDeckScreen(
+                        approvals = approvals,
+                        biometrics = biometrics,
+                        activity = activity,
+                        // Sem `?: 63.5`: sem taxa publicada, os montantes em
+                        // meticais ficam «—» em vez de calculados com um câmbio
+                        // inventado.
+                        currencyRate = treasury?.channels?.fx?.usdMzn,
+                        onDecide = { id, approve, bio ->
+                            viewModel.decideApproval(id, approve, bio)
+                        },
+                        busyAction = busyAction,
+                    )
+
+                    HoldingTab.TREASURY -> TreasuryScreen(
+                        treasury = treasury,
+                        ownerPocketUsd = treasury?.channels?.ownerPocketUsd
+                              ?: treasury?.snapshot?.distributableOwnerUsd,
+                        onRequestPayout = { amount, channel, onCreated ->
+                            viewModel.requestPayout(amount, channel, onCreated)
+                        },
+                        onOpenApprovals = { tab = HoldingTab.APPROVALS },
+                        onRefreshQuote = viewModel::refreshAll,
+                        busyAction = busyAction,
+                        paypal = paypal,
+                        cobranca = cobranca,
+                        onCriarCobranca = viewModel::criarCobranca,
+                        onLimparCobranca = viewModel::limparCobranca,
+                    )
+
+                    HoldingTab.GOVERNANCE -> GovernanceScreen(
+                        governance = governance,
+                        status = status,
+                        validation = validation,
+                        ai = ai,
+                        busy = loading,
+                        // O erro global (inclui «Falha ao carregar agentes de
+                        // IA»). Antes a Diretoria não o recebia e a falha
+                        // traduzia-se em cartões ausentes, sem explicação.
+                        erro = error,
+                    )
+
+                    HoldingTab.SQUADS -> SquadsPortfolioScreen(
+                        portfolio = portfolio,
+                        biometrics = biometrics,
+                        activity = activity,
+                        onKill = { id, cause, bio, onDone ->
+                            viewModel.killSquad(id, cause, bio, onDone)
+                        },
+                        busyAction = busyAction,
+                    )
+                }
+            }
+        }
+
+        // ---------------- Diálogo de confirmação do kill switch ----------------
+        if (showKillDialog) {
+            AlertDialog(
+                onDismissRequest = { showKillDialog = false },
+                containerColor = HoldingsColors.Surface,
+                titleContentColor = HoldingsColors.TextPrimary,
+                textContentColor = HoldingsColors.TextMuted,
+                title = { Text("Accionar KILL SWITCH?") },
+                text = {
+                    Column {
+                        Text(
+                            "Congela todos os agentes, ciclos e gastos em menos de " +
+                                "1 segundo. O sistema só retoma depois de libertares.",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        OutlinedTextField(
+                            value = killReason,
+                            onValueChange = { killReason = it },
+                            label = { Text("Motivo (registado na auditoria)") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                        )
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            viewModel.engageKillSwitch(
+                                killReason.ifBlank { "paragem de emergência (APK)" }
+                            )
+                            killReason = ""
+                            showKillDialog = false
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = HoldingsColors.Danger,
+                            contentColor = Color.White,
+                        ),
+                    ) { Text("PARAR TUDO") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showKillDialog = false }) {
+                        Text("Cancelar", color = HoldingsColors.TextMuted)
+                    }
+                },
+            )
+        }
+
+        // ---------------- Ecrã de ligação ao backend ----------------
+        if (mostrarLigacao) {
+            ConnectionDialog(
+                endpointAtual = endpoint,
+                tokenAtual = tokenAtualDoModelo(viewModel),
+                ligado = ligado,
+                testando = testando,
+                diagnostico = diagnostico,
+                onTestar = { url, tk -> viewModel.testarELigar(url, tk) },
+                onFechar = { mostrarLigacao = false },
+                onDescobrir = { viewModel.descobrirBackend() },
+                aDescobrir = aDescobrir,
+            )
+        }
+
+        // Aviso persistente quando o sistema está congelado.
+        AnimatedVisibility(visible = killEngaged) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                Surface(
+                    color = HoldingsColors.Danger.copy(alpha = 0.92f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                ) {
+                    Text(
+                        "🔴 KILL SWITCH ACTIVO — ${status?.killSwitch?.reason ?: "paragem"}",
+                        modifier = Modifier.padding(8.dp),
+                        color = Color.White,
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
             }
         }
     }

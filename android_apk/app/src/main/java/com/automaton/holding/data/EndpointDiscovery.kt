@@ -119,6 +119,17 @@ object EndpointDiscovery {
         ultimoUrl: String,
         sugestaoBuild: String,
         caminhoPublicacao: String = PublicacaoDeLigacao.CAMINHO_PADRAO,
+        /**
+         * Endereços que funcionaram antes, do mais recente para o mais antigo
+         * (ver [HistoricoDeEnderecos]).
+         *
+         * Existe porque havia **uma** posição para o «último bom»: uma leitura
+         * má da publicação — o ramo a meio de uma reescrita, um servidor que
+         * acabou de morrer — substituía o único endereço que servia por um
+         * morto, e a app ficava sem nada. Com o histórico, cair para o
+         * penúltimo é uma tentativa, não um desastre.
+         */
+        historico: List<String> = emptyList(),
     ): List<Candidato> {
         val lista = mutableListOf<Candidato>()
 
@@ -140,6 +151,15 @@ object EndpointDiscovery {
 
         if (ultimoUrl.isNotBlank() && ultimoUrl != doGist?.first) {
             lista += Candidato(ultimoUrl.trimEnd('/'), "ultimo_bom", 80)
+        }
+
+        // Histórico: os que já serviram, por ordem de recência. Confiança
+        // decrescente mas sempre acima das variantes — um endereço que
+        // respondeu ontem é melhor palpite do que um host com outra porta.
+        historico.forEachIndexed { indice, url ->
+            if (url.isNotBlank() && url != ultimoUrl) {
+                lista += Candidato(url.trimEnd('/'), "historico", 70 - indice)
+            }
         }
 
         // Variantes: o mesmo host noutro esquema/porta. Serve para o caso em
