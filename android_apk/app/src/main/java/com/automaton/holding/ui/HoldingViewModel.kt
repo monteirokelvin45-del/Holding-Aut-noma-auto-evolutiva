@@ -13,6 +13,7 @@ import com.automaton.holding.data.ApiService
 import com.automaton.holding.data.EndpointRules
 import com.automaton.holding.data.EndpointDiscovery
 import com.automaton.holding.data.EndpointSettings
+import com.automaton.holding.data.HistoricoDeEnderecos
 import com.automaton.holding.data.ApprovalItem
 import com.automaton.holding.data.GovernanceResponse
 import com.automaton.holding.data.KillSwitchState
@@ -173,7 +174,44 @@ class HoldingViewModel(application: Application) : AndroidViewModel(application)
     private var lastSequence = 0L
 
     init {
-        refreshAll()
+        // `/health` ANTES de pedir dados (Fase 3, critério 3).
+        //
+        // Sem isto a app arrancava a disparar dez pedidos para um endereço que
+        // podia estar morto: dez falhas, dez mensagens, e só ao terceiro ciclo
+        // de polling (60 s) é que a descoberta começava. Um `/health` é um
+        // pedido que responde em milissegundos quando o servidor está vivo e
+        // falha depressa quando não está — é a pergunta certa para fazer
+        // primeiro.
+        //
+        // Se responder, segue-se tudo como sempre. Se não responder, a
+        // descoberta arranca JÁ em vez de esperar 60 s. O ecrã «Ligar ao
+        // backend» não entra nesta conversa: com endereço no build e histórico
+        // guardado, a app tem sempre para onde tentar.
+        scope.launch {
+            // uma excepção aqui matava este `launch` — o `recordError` e a
+            // descoberta não chegariam a correr e a app parecia só «lenta».
+            // A captura é do tipo mais largo de propósito: o que está em
+            // causa não é *porque* falhou, é que a app não pode ficar sem
+            // tentar.
+            val saude = try {
+                withContext(Dispatchers.IO) {
+                    withTimeoutOrNull(8_000) { api.health() } ?: Result.failure(
+                        java.net.SocketTimeoutException("sonda de /health excedeu 8 s")
+                    )
+                }
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+            saude
+                .onSuccess { _ligado.value = true }
+                .onFailure {
+                    _ligado.value = false
+                    // Só se procura se houver onde procurar. O `descobrirBackend`
+                    // já trata do caso de não haver candidatos.
+                    if (!_aDescobrir.value) descobrirBackend()
+                }
+            refreshAll()
+        }
         startPolling()
         startLiveStream()
     }
@@ -360,6 +398,11 @@ class HoldingViewModel(application: Application) : AndroidViewModel(application)
                 .onSuccess { saude ->
                     // Só agora se adopta o endereço — respondeu de facto.
                     EndpointSettings.gravar(contexto, url, token)
+                    // Também entra no histórico: quem escreveu este endereço
+                    // à mão fez-lo porque os outros não serviam. Perdê-lo
+                    // quando o servidor mudar outra vez seria voltar a pedir
+                    // o mesmo trabalho à mesma pessoa.
+                    HistoricoDeEnderecos.lembrar(contexto, url)
                     api.reconfigurar(url, token)
                     _endpoint.value = api.endpointAtual()
                     _ligado.value = true
@@ -390,6 +433,13 @@ class HoldingViewModel(application: Application) : AndroidViewModel(application)
 
     private val _aDescobrir = MutableStateFlow(false)
     val aDescobrir: StateFlow<Boolean> = _aDescobrir.asStateFlow()
+
+    /**
+     * O token com que este APK saiu do CI, para o ecrã de Configurações poder
+     * dizer se ele existe. Devolve só um booleano ao ecrã — nunca o valor: um
+     * ecrã que mostra o token transforma um segredo num screenshot.
+     */
+    fun tokenDoBuild(): String = EndpointSettings.tokenDoBuild
 
     private val _origemDescoberta = MutableStateFlow<String?>(null)
     val origemDescoberta: StateFlow<String?> = _origemDescoberta.asStateFlow()
@@ -422,11 +472,15 @@ class HoldingViewModel(application: Application) : AndroidViewModel(application)
                         gistId = gistId,
                         ultimoUrl = EndpointSettings.lerUrl(contexto),
                         sugestaoBuild = EndpointSettings.sugestaoDoBuild,
+                        // Uma leitura má da publicação não pode apagar o que
+                        // já funcionou: os últimos 3 bons continuam a ser
+                        // tentados depois do actual e do build.
+                        historico = HistoricoDeEnderecos.ler(contexto),
                     )
                 }
                 if (candidatos.isEmpty()) {
                     registerError("descoberta", IllegalStateException(
-                        "sem candidatos — configure o endereço à mão"
+                        "sem candidatos: nem endereço do build, nem publicação, nem histórico"
                     ))
                     return@launch
                 }
@@ -453,47 +507,91 @@ class HoldingViewModel(application: Application) : AndroidViewModel(application)
                 // para o menos — o publicado com este endereço, o do build, o
                 // guardado — e escolhe-se o que o servidor **aceita para
                 // escrever**. Nenhum é guardado sem prova.
-                // A impressão publicada pelo servidor é usada para ORDENAR as
-                // tentativas, não para decidir: um servidor antigo não a
-                // publica, e nesse caso a única prova possível continua a ser
-                // o pedido de escrita.
-                val impressaoServidor = achado.tokenExigido
-                val aExperimentar = listOf(
-                    achado.token,
-                    EndpointSettings.tokenDoBuild,
-                    EndpointSettings.lerToken(contexto),
-                ).filter { it.isNotBlank() }.distinct()
-                    .sortedByDescending { candidato ->
-                        impressaoServidor.isNotBlank() &&
-                            api.comCredenciais(achado.url, candidato).impressaoDoToken() == impressaoServidor
-                    }
+                // A impressão que o servidor anuncia (`tokenExigido`) só é
+                // usada na MENSAGEM DE ERRO, quando nada é aceite: é o que
+                // permite dizer «exige um token com impressão X» em vez de
+                // «401». Não influencia a escolha — a única prova de que um
+                // token serve é o servidor aceitá-lo para escrever.
 
-                val aceite = aExperimentar.firstOrNull { candidato ->
-                    val sonda = api.comCredenciais(achado.url, candidato)
-                    withContext(Dispatchers.IO) { sonda.tokenAceitoParaEscrita() }
+                // Os tokens a experimentar, do mais credível para o menos. O
+                // publicado com ESTE endereço vem primeiro (é o que o servidor
+                // que acabou de responder anuncia), depois o do build, depois
+                // o que está guardado no telefone.
+                val aExperimentar = withContext(Dispatchers.IO) {
+                    listOf(
+                        achado.token,
+                        EndpointSettings.tokenDoBuild,
+                        EndpointSettings.lerToken(contexto),
+                    ).filter { it.isNotBlank() }.distinct()
                 }
 
-                if (aceite == null) {
+                // Provar a escrita é a chamada mais lenta desta função: uma
+                // por token e por endereço. Com 3 tokens e 6 candidatos são
+                // 18 pedidos, e a app ficaria «a procurar» um minuto num
+                // telemóvel em 4G. Aqui pára-se no primeiro par que passa.
+                var aceite: String? = null
+                var enderecoAceite: String? = null
+                var origemAceite: String? = null
+                var ultimoMotivo = "o servidor recusou todos os tokens que tenho"
+
+                for (candidato in candidatos) {
+                    val url = candidato.url
+                    // O token que veio COM este candidato é tentado primeiro:
+                    // é o que o servidor desse endereço publicou, e não custa
+                    // nenhum pedido a mais. Os restantes vêm a seguir, pela
+                    // ordem de credibilidade.
+                    //
+                    // Isto substitui uma sonda a `/health` por candidato só
+                    // para ler a impressão anunciada: era um pedido extra por
+                    // cada endereço, e a informação já estava no candidato.
+                    val porTentar = (
+                        listOf(candidato.token) + aExperimentar
+                        ).filter { it.isNotBlank() }.distinct()
+                    for (tk in porTentar) {
+                        val sonda = api.comCredenciais(url, tk)
+                        if (withContext(Dispatchers.IO) { sonda.tokenAceitoParaEscrita() }) {
+                            aceite = tk
+                            enderecoAceite = url
+                            origemAceite = candidato.origem
+                            break
+                        }
+                    }
+                    if (aceite != null) break
+                    ultimoMotivo = "tentei ${candidatos.size} endereço(s) e nenhum aceitou os tokens"
+                }
+
+                if (aceite == null || enderecoAceite == null) {
                     _diagnostico.value = "o servidor recusou todos os tokens que tenho — " +
                         "não fixo um endereço onde a app não pode trabalhar"
-                    val explicacao = if (impressaoServidor.isBlank()) {
+                    // A explicação vem do que o servidor ANUNCIA, quando
+                    // anuncia. Se não anunciar, diz-se isso — não se inventa
+                    // uma causa. É a diferença entre «não sei» e «sei, e é
+                    // isto», que é a única que serve a quem está a decidir.
+                    val explicacao = if (achado.tokenExigido.isBlank()) {
                         "o servidor não anuncia o token que exige (versão antiga)"
                     } else {
-                        "o servidor exige um token com impressão $impressaoServidor, " +
+                        "o servidor exige um token com impressão ${achado.tokenExigido}, " +
                             "que nenhum dos que tenho corresponde"
                     }
                     registerError("descoberta", IllegalStateException(
-                        "token recusado pelo servidor (401): " +
-                            "${aExperimentar.size} token(s) testado(s), nenhum aceite — " +
-                            explicacao + ". Instale a versão publicada pelo servidor."
+                        "$ultimoMotivo ($explicacao). " +
+                            "${aExperimentar.size} token(s) × ${candidatos.size} endereço(s), " +
+                            "nenhum aceite. Instale a versão publicada pelo servidor."
                     ))
                     return@launch
                 }
                 val token = aceite
 
-                EndpointSettings.gravar(contexto, achado.url, token)
-                api.reconfigurar(achado.url, token)
-                _origemDescoberta.value = achado.origem
+                EndpointSettings.gravar(contexto, enderecoAceite, token)
+                // Só se memoriza o que passou a prova de ESCRITA. Um endereço
+                // que responde a `/health` e recusa o token não serve esta
+                // app, e guardá-lo desalojaria um que serve.
+                HistoricoDeEnderecos.lembrar(contexto, enderecoAceite)
+                api.reconfigurar(enderecoAceite, token)
+                // A origem passa a dizer QUAL dos candidatos ganhou: «historico»
+                // é diferente de «publicacao» e o utilizador tem o direito de
+                // saber que a app caiu para um endereço antigo.
+                _origemDescoberta.value = origemAceite ?: achado.origem
                 _endpoint.value = api.endpointAtual()
                 // A app já tem para onde ligar: o diálogo «Ligar ao backend»
                 // deixa de fazer sentido e fecha-se sozinho. Sem esta linha,

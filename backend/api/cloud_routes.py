@@ -15,15 +15,21 @@ from __future__ import annotations
 
 from typing import Any, Dict, Literal, Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 
+from backend.cloud.agenda import (
+    agenda_de_aprovacoes,
+    agenda_do_ciclo,
+    montar_ics,
+)
 from backend.config.settings import settings
 from backend.core.governance import (
     BiometricGateClosedError,
     GovernanceState,
     KillSwitchActiveError,
 )
+
 
 def require_token(x_automaton_token: Optional[str] = Header(default=None)) -> None:
     """Token do APK, quando configurado.
@@ -50,8 +56,53 @@ def require_token(x_automaton_token: Optional[str] = Header(default=None)) -> No
         )
 
 
+def require_token_ou_na_query(
+    x_automaton_token: Optional[str] = Header(default=None),
+    token: Optional[str] = Query(default=None),
+) -> None:
+    """Como [require_token], mas aceita o token no URL.
+
+    ## Porque é preciso uma segunda forma
+
+    Um **URL de subscrição de calendário** é aberto pelo Google Calendar, pelo
+    Apple Calendar ou pelo Outlook — e esses clientes não enviam cabeçalhos
+    nossos. Não há forma de lhes dizer «manda o `X-Automaton-Token`». Se a rota
+    exigir cabeçalho, a subscrição simplesmente não funciona.
+
+    ## O que se perde, e porque é aceitável aqui
+
+    Segredos em URLs ficam em históricos, em logs de proxy e no registo do
+    próprio fornecedor. É por isso que o caminho **normal** continua a ser o
+    cabeçalho. Nesta rota aceita-se o token na query por uma razão específica:
+    o recurso servido é a agenda (títulos de aprovações e a hora do próximo
+    ciclo), não dinheiro nem chaves. O pior que acontece a quem obtém o URL é
+    saber que há uma aprovação pendente — informação que já é visível na
+    página de estado.
+
+    A comparação continua a ser `compare_digest`, para não abrir uma fenda de
+    temporização a quem tente adivinhar o token letra a letra.
+    """
+    esperado = settings.api_access_token
+    if not esperado:
+        return
+    import secrets as _secrets
+
+    fornecido = x_automaton_token or token
+    if not fornecido or not _secrets.compare_digest(str(fornecido), str(esperado)):
+        raise HTTPException(
+            status_code=401,
+            detail=(
+                "Token ausente ou inválido. Envie X-Automaton-Token, "
+                "ou ?token=… no URL de subscrição do calendário."
+            ),
+        )
+
+
 #: Aplicada rota a rota em todas as escritas deste router.
 AUTENTICADO = [Depends(require_token)]
+
+#: Para a rota de calendário, que é consumida por clientes de calendário.
+AUTENTICADO_POR_URL = [Depends(require_token_ou_na_query)]
 
 cloud_router = APIRouter(prefix="/api/v1/cloud", tags=["automaton-cloud"])
 
@@ -184,6 +235,62 @@ def list_jobs(request: Request) -> Dict[str, Any]:
     """Lista os jobs (MissionTimelineView do APK Android)."""
     runtime = _runtime(request)
     return runtime.grid.mission_timeline()
+
+
+# ----------------------------------------------------------------------
+# GET /api/v1/cloud/agenda.ics — a agenda, sem Google Calendar nem Notion
+# ----------------------------------------------------------------------
+@cloud_router.get("/agenda.ics", dependencies=AUTENTICADO_POR_URL)
+def agenda_ics(request: Request) -> Response:
+    """Agenda da holding em iCalendar (RFC 5545), para subscrever no telefone.
+
+    ## Porque esta rota existe
+
+    O Google Calendar e o Notion não se ligaram, e o pedido foi explícito:
+    resolver **sem** eles. Isto é a substituição, não um consolo: um feed
+    `.ics` é lido nativamente pelo Google Calendar, pelo Apple Calendar e pelo
+    Outlook. Quem subscrever o URL vê as aprovações pendentes e a hora do
+    próximo ciclo no calendário que já abre todos os dias.
+
+    Não há OAuth, não há conta de serviço, não há ecrã de consentimento e nada
+    pode «ficar por ligar»: é um ficheiro de texto que qualquer cliente de
+    calendário sabe ler.
+
+    ## Leitura só
+
+    Não escreve em calendário nenhum nem lê os do utilizador. Publica o que a
+    holding tem por decidir e quando corre o próximo ciclo. Um feed de escrita
+    exigiria OAuth e não está aqui — está dito, não escondido.
+    """
+    runtime = _runtime(request)
+    eventos: list = []
+
+    # 1. Aprovações pendentes: o que estava no Notion passa a estar no dia.
+    try:
+        estado = runtime.governance.to_dict()
+        pendentes = list(estado.get("pending_approvals") or estado.get("approvals") or [])
+    except Exception:  # pragma: no cover - governança em formato antigo
+        pendentes = []
+    if pendentes:
+        eventos.extend(agenda_de_aprovacoes(pendentes))
+
+    # 2. O próximo ciclo, para que «a holding está parada» se veja antes de
+    #    ser um problema de três dias.
+    eventos.append(agenda_do_ciclo())
+
+    corpo = montar_ics(eventos, nome_calendario="Holding Autónoma")
+    return Response(
+        content=corpo,
+        media_type="text/calendar; charset=utf-8",
+        headers={
+            # `inline`: alguns clientes recusam descarregar, outros recusam
+            # abrir. Inline deixa o cliente decidir.
+            "Content-Disposition": 'inline; filename="agenda.ics"',
+            # Sem cache: uma aprovação decidida não pode continuar a aparecer
+            # durante uma hora no telefone.
+            "Cache-Control": "no-store, max-age=0",
+        },
+    )
 
 
 # ----------------------------------------------------------------------

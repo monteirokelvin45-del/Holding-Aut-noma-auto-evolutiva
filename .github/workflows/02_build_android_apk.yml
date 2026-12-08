@@ -343,6 +343,12 @@ jobs:
         id: backend
         env:
           SECRET_URL: ${{ secrets.AUTOMATON_BASE_URL }}
+          # Variável de repositório (Settings → Variables), não segredo.
+          # O endereço de um servidor público não é um segredo: quem o souber
+          # não fica com nada — escrever exige token. Guardá-lo como variável
+          # permite vê-lo e corrigi-lo sem revelar valor nenhum, e evita a
+          # confusão de um repositório com «segredos» que não são segredos.
+          VAR_URL: ${{ vars.AUTOMATON_BASE_URL }}
           # `github.event.inputs` e não `inputs`: `inputs` só existe em
           # workflow_dispatch/workflow_call, e a expressão dele num workflow
           # disparado por pull_request invalida o workflow INTEIRO — o run
@@ -353,10 +359,10 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          # Prioridade: input manual > segredo do repositório.
+          # Prioridade: input manual > segredo > variável de repositório.
           # Não há valor por omissão: um APK a apontar para um domínio que não
           # existe falha em runtime com "erro de rede" e ninguém descobre porquê.
-          BASE_URL="${INPUT_URL:-${SECRET_URL:-}}"
+          BASE_URL="${INPUT_URL:-${SECRET_URL:-${VAR_URL:-}}}"
 
           # Se ninguém configurou um endereço, usa o que o servidor publicou
           # no ramo `estado-servidor`. É a diferença entre um APK que abre a
@@ -541,6 +547,11 @@ jobs:
         working-directory: android_apk
         env:
           AUTOMATON_API_TOKEN: ${{ secrets.AUTOMATON_API_TOKEN }}
+          # Variável de repositório (Settings → Variables). Existe para o
+          # caso em que ninguém quer criar um segredo para um token que o
+          # próprio servidor já publica: a cadeia abaixo já o lê de
+          # `ligacao.json`; a variável só encurta o caminho.
+          AUTOMATON_API_TOKEN_VAR: ${{ vars.AUTOMATON_API_TOKEN }}
           TOKEN_EMULADOR: ${{ github.event_name == 'workflow_dispatch' && inputs.emulador && 'token-do-emulador' || '' }}
         run: |
           set -euo pipefail
@@ -556,7 +567,7 @@ jobs:
           # portanto o APK saía sem token e todas as escritas davam 401,
           # enquanto a leitura funcionava. Um APK sem token parece funcional e
           # não é; medido no run que gerou o APK entregue em 2026-12-07.
-          TOKEN="${AUTOMATON_API_TOKEN:-${TOKEN_EMULADOR:-}}"
+          TOKEN="${AUTOMATON_API_TOKEN:-${AUTOMATON_API_TOKEN_VAR:-${TOKEN_EMULADOR:-}}}"
           if [ -z "$TOKEN" ]; then
             TOKEN=$(curl -sf --max-time 20 \
               -H "Accept: application/vnd.github.raw+json" \
