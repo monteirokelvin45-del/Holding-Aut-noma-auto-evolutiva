@@ -755,22 +755,23 @@ class ApiService(
      * 2026-12-08: Wi-Fi verde, timeline a rolar, e «token do APK inválido» ao
      * carregar em «Ciclo».
      *
-     * O teste NÃO tem efeito: `/cycle/run` com corpo vazio devolve 422 (corpo
-     * inválido) quando o token é aceite e 401 quando é recusado. Um ciclo
-     * nunca chega a correr. Qualquer resposta que não seja 401/403 conta como
-     * «o token passou a autenticação» — 422, 400, 200, o que for: o que se está
-     * a medir é a autenticação, não a rota.
+     * A versão anterior disto fazia `POST /cycle/run` com corpo vazio, a
+     * acreditar que os campos eram obrigatórios e que o servidor responderia
+     * 422. São opcionais: `{}` é válido e **corre um ciclo a sério**. Provou-se
+     * caro — a sonda equivalente criou o ciclo `cyc_20261208T101159` em
+     * produção.
      *
-     * Devolve `true` também quando o servidor não exige token (rotas abertas
-     * sem `API_ACCESS_TOKEN` definido): aí não há nada a provar.
+     * Agora usa `GET /auth/verificar`, que exige o token e não tem efeitos por
+     * construção. Uma verificação de credencial não pode executar a acção.
+     *
+     * 404 = servidor anterior a esta rota: não dá para provar. Devolve `true`
+     * (não se bloqueia a ligação por falta de uma rota nova) e a escrita
+     * seguinte, se falhar, acciona a re-autenticação.
      */
     suspend fun tokenAceitoParaEscrita(): Boolean = withContext(Dispatchers.IO) {
         if (!temEndereco) return@withContext false
         try {
-            val corpo = """{}""".toRequestBody(
-                "application/json; charset=utf-8".toMediaType()
-            )
-            val pedido = requestBuilder("/cycle/run").post(corpo).build()
+            val pedido = requestBuilder("/auth/verificar").get().build()
             client.newCall(pedido).execute().use { resposta ->
                 when (resposta.code) {
                     401, 403 -> false

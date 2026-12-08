@@ -427,10 +427,15 @@ jobs:
           set -uo pipefail
           URL=""
           for tentativa in $(seq 1 60); do
+            # Os argumentos do curl têm de estar DENTRO do `$( … )`. Numa
+            # versão anterior o `-H "Accept: …"` ficou fora, e o curl via um
+            # caminho relativo, falhava, e o passo dizia «nunca houve endereço
+            # nenhum publicado» com o `ligacao.json` a existir e a responder
+            # 200 — medido no run 48037752334, que falhou o APK por causa disto.
             URL=$(curl -sf --max-time 10 \
               -H "Accept: application/vnd.github.raw+json" \
               "https://api.github.com/repos/${REPO}/contents/ligacao.json?ref=estado-servidor" \
-              | python3 -c 'import json,sys;print(json.load(sys.stdin).get("url",""))' 2>/dev/null || true)
+              | python3 -c 'import json,sys;print(json.load(sys.stdin).get("url",""))')
             if [ -n "${URL:-}" ]; then
               echo "endereço publicado à tentativa $tentativa: $URL"
               break

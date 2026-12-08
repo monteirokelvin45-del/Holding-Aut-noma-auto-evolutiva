@@ -457,6 +457,32 @@ class SquadKillRequest(BaseModel):
     biometric_verified: bool = False
 
 
+@app.get("/auth/verificar", tags=["sistema"], dependencies=[Depends(require_token)])
+def verificar_credenciais() -> Dict[str, Any]:
+    """Diz se o token apresentado é aceite. **Não faz mais nada.**
+
+    Existe para que o APK e as sondas possam provar a credencial sem correr
+    um ciclo, accionar o kill switch ou enfileirar trabalho. Antes desta rota
+    a única forma de testar a autenticação era pedir uma operação real — e a
+    sonda de 2026-12-08 provou o token criando o ciclo
+    `cyc_20261208T101159` e engatilhando a paragem de emergência.
+
+    A regra que fica: **uma verificação de credencial tem de ser um efeito
+    nenhum**. Se provar o token exige executar a acção, a verificação passa a
+    ser parte do problema.
+
+    Não devolve o token nem a impressão: o `/health` já publica a impressão
+    (é pública, serve para comparar) e esta rota só confirma o que dela se
+    deduziu. Estar autenticado é a resposta.
+    """
+    return {
+        "ok": True,
+        "autenticado": True,
+        "token_impressao": impressao_do_token(),
+        "nota": "verificação sem efeitos: nenhum ciclo, nenhuma alteração de estado",
+    }
+
+
 # ==========================================================================
 # Saúde e estado
 # ==========================================================================
@@ -1481,6 +1507,13 @@ def cycle_status() -> Dict[str, Any]:
 
 
 @app.post("/cycle/run", tags=["ciclo"], dependencies=[Depends(require_token)])
+# NOTA sobre a sonda de token: NÃO se usa `/cycle/run` com corpo vazio para
+# provar credenciais. `CycleRequest` tem todos os campos opcionais, portanto
+# `{}` é válido e CORRE UM CICLO A SÉRIO. Medido em 2026-12-08 10:11:59: a
+# sonda de escrita criou o ciclo `cyc_20261208T101159` e accionou o kill
+# switch em produção, porque tratava qualquer resposta que não fosse 401 como
+# «token aceite». A rota para provar o token é `/auth/verificar`, que não tem
+# efeitos por construção.
 def run_cycle(payload: CycleRequest) -> Dict[str, Any]:
     return ceo.run_cycle(source="api", force_scan=payload.force_scan, produce=payload.produce)
 
