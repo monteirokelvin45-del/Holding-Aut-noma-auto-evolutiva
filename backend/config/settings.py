@@ -303,6 +303,17 @@ class Settings:
     brain_horde_model: str = "koboldcpp/Fimbulvetr-11B-v2"
     brain_horde_api_key: str = ""
 
+    # ------------------------------------------------- persistência (Fase 2)
+    # Postgres do Supabase via PostgREST. Sem URL/chave o cofre fica local
+    # (comportamento antigo, 740 testes intactos). A chave é de serviço: só
+    # existe no backend e no GitHub Secrets, nunca no APK.
+    supabase_url: str = ""
+    supabase_service_key: str = ""
+    supabase_cofre_ativo: bool = True
+    #: URL pública do backend no host fixo (ex.: https://automaton.onrender.com).
+    #: Vazia = ainda não há host; o APK e as sondas usam o endereço que tiverem.
+    host_base_url: str = ""
+
     # -------------------------------------------------------- observabilidade
     langfuse_enabled: bool = False
     langfuse_public_key: str = ""
@@ -621,6 +632,10 @@ def _build_settings() -> Settings:
             "BRAIN_HORDE_MODEL", "koboldcpp/Fimbulvetr-11B-v2"
         ),
         brain_horde_api_key=env_str("BRAIN_HORDE_API_KEY"),
+        supabase_url=env_str("SUPABASE_URL"),
+        supabase_service_key=env_str("SUPABASE_SERVICE_KEY"),
+        supabase_cofre_ativo=env_bool("SUPABASE_COFRE_ATIVO", True),
+        host_base_url=env_str("AUTOMATON_BASE_URL"),
         langfuse_enabled=env_bool("LANGFUSE_ENABLED", False),
         langfuse_public_key=env_str("LANGFUSE_PUBLIC_KEY"),
         langfuse_secret_key=env_str("LANGFUSE_SECRET_KEY"),

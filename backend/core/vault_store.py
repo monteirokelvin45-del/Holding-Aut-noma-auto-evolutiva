@@ -23,7 +23,7 @@ import tempfile
 import threading
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterator, List, Optional
+from typing import Any, Callable, Dict, Iterator, List, Optional, Protocol
 
 from ..config.settings import settings
 from .clock import utcnow_iso
@@ -67,9 +67,7 @@ def default_ledger() -> Dict[str, Any]:
         "revenue_events": [],
         "ledger_entries": [],
         "payouts": [],
-        "phase_history": [
-            {"phase": 1, "entered_at": now, "monthly_revenue_usd": 0.0}
-        ],
+        "phase_history": [{"phase": 1, "entered_at": now, "monthly_revenue_usd": 0.0}],
         "fx": {
             "usd_mzn": settings.usd_mzn_rate,
             "source": "static_config",
@@ -119,11 +117,32 @@ DEFAULTS: Dict[str, Callable[[], Dict[str, Any]]] = {
 }
 
 
+class CofreCloudLike(Protocol):
+    """O que ``VaultStore`` precisa de um espelho durável (ver persistence)."""
+
+    ativo: bool
+
+    def espelhar(self, nome: str, dados: Dict[str, Any]) -> bool: ...
+
+    def restaurar(self, nome: str) -> Optional[Dict[str, Any]]: ...
+
+    def estado(self) -> Dict[str, Any]: ...
+
+
 class VaultStore:
     """Acesso concorrente-seguro aos ficheiros JSON do cofre."""
 
-    def __init__(self, root: Optional[Path] = None) -> None:
+    def __init__(
+        self,
+        root: Optional[Path] = None,
+        *,
+        cloud: Optional["CofreCloudLike"] = None,
+    ) -> None:
         self.root = Path(root) if root is not None else Path(settings.vault_path)
+        # Espelho durável (Fase 2). ``None`` = construir sob demanda a partir
+        # das settings; sem SUPABASE_URL/CHAVE fica inactivo e o comportamento
+        # é exactamente o de antes.
+        self._cloud = cloud
         self._thread_locks: Dict[str, threading.RLock] = {}
         self._locks_guard = threading.Lock()
         try:
@@ -168,6 +187,12 @@ class VaultStore:
         """
         path = self.path_for(name)
         if not path.is_file():
+            # Host gratuito: disco efémero limpo a cada reinício. Antes de
+            # assumir "cofre vazio" (o que apagaria a contabilidade aos olhos
+            # do ciclo), tentar o Postgres.
+            restaurado = self._restaurar_do_cloud(name)
+            if restaurado is not None:
+                return restaurado
             data = self._default_for(name)
             self._try_repair(name, data)
             return data
@@ -245,14 +270,13 @@ class VaultStore:
             except OSError as exc:
                 log.error("Falha de I/O ao gravar %s: %s", path, exc)
                 raise
+        self._espelhar_no_cloud(name, payload)
         return payload
 
     def _atomic_write(self, path: Path, payload: Dict[str, Any]) -> None:
         directory = path.parent
         directory.mkdir(parents=True, exist_ok=True)
-        fd, tmp_name = tempfile.mkstemp(
-            dir=str(directory), prefix=f".{path.name}.", suffix=".tmp"
-        )
+        fd, tmp_name = tempfile.mkstemp(dir=str(directory), prefix=f".{path.name}.", suffix=".tmp")
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as handle:
                 json.dump(payload, handle, ensure_ascii=False, indent=2)
@@ -334,12 +358,47 @@ class VaultStore:
     def list_files(self) -> List[str]:
         try:
             return sorted(
-                p.name
-                for p in self.root.iterdir()
-                if p.is_file() and p.suffix == ".json"
+                p.name for p in self.root.iterdir() if p.is_file() and p.suffix == ".json"
             )
         except OSError:
             return []
+
+    # ------------------------------------------------------------------ cloud
+    def _cofre_cloud(self) -> Optional["CofreCloudLike"]:
+        """Espelho cloud, ou ``None`` se não estiver configurado."""
+        if self._cloud is None:
+            from ..persistence.cofre_cloud import cofre_cloud
+
+            self._cloud = cofre_cloud
+        return self._cloud
+
+    def _espelhar_no_cloud(self, name: str, payload: Dict[str, Any]) -> None:
+        """Espelha sem partir o ciclo. Falhas ficam visíveis no ``/health``."""
+        try:
+            cloud = self._cofre_cloud()
+            if cloud is not None and cloud.ativo:
+                cloud.espelhar(name, payload)
+        except Exception as exc:  # noqa: BLE001 - backup nunca derruba o ciclo
+            log.warning("Espelho cloud de %s falhou: %s", name, exc)
+
+    def _restaurar_do_cloud(self, name: str) -> Optional[Dict[str, Any]]:
+        """Recupera do Postgres e repõe a cache local. ``None`` = não existe."""
+        try:
+            cloud = self._cofre_cloud()
+            if cloud is None or not cloud.ativo:
+                return None
+            dados = cloud.restaurar(name)
+        except Exception as exc:  # noqa: BLE001 - idem
+            log.warning("Restauro cloud de %s falhou: %s", name, exc)
+            return None
+        if dados is None:
+            return None
+        try:
+            self._atomic_write(self.path_for(name), dados)
+        except OSError as exc:  # pragma: no cover - disco read-only
+            log.warning("Não consegui cachear %s restaurado: %s", name, exc)
+        log.info("Cofre %s restaurado do Postgres.", name)
+        return self._repair(name, dados)
 
     def health(self) -> Dict[str, Any]:
         """Estado do cofre para o endpoint ``/health`` e para o APK."""
@@ -357,6 +416,11 @@ class VaultStore:
                     entry["valid_json"] = False
                     entry["error"] = str(exc)
             report["files"][name] = entry
+        try:
+            cloud = self._cofre_cloud()
+            report["cloud"] = cloud.estado() if cloud is not None else {"ativo": False}
+        except Exception as exc:  # noqa: BLE001 - diagnóstico não pode falhar
+            report["cloud"] = {"ativo": False, "erro": str(exc)[:200]}
         return report
 
 

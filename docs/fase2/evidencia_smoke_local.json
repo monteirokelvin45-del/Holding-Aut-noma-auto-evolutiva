@@ -1,0 +1,63 @@
+{
+  "url": "http://127.0.0.1:8000",
+  "ok": true,
+  "checks": [
+    {
+      "check": "GET /health",
+      "ok": true,
+      "detalhe": {
+        "http": 200,
+        "ms": 22,
+        "status": "ok",
+        "version": "1.0.0",
+        "env": "production",
+        "websocket": true,
+        "vault_cloud": {
+          "ativo": false,
+          "configurado": false,
+          "tabela": "cofre_documentos",
+          "espelhados": 0,
+          "restaurados": 0,
+          "falhas": 0,
+          "ultimo_erro": null,
+          "ultimo_erro_em": null
+        }
+      }
+    },
+    {
+      "check": "token do APK coincide com o servidor",
+      "ok": true,
+      "detalhe": {
+        "servidor": "5761f7e0b713",
+        "apk": "5761f7e0b713"
+      }
+    },
+    {
+      "check": "GET /api/brain/status",
+      "ok": true,
+      "detalhe": {
+        "http": 200,
+        "providers": 9,
+        "healthy": 5,
+        "degraded": 0,
+        "down": 4,
+        "verificados": []
+      }
+    },
+    {
+      "check": "GET /auth/verificar sem token",
+      "ok": true,
+      "detalhe": {
+        "http": 401,
+        "esperado": 401
+      }
+    },
+    {
+      "check": "GET /auth/verificar com token",
+      "ok": true,
+      "detalhe": {
+        "http": 200
+      }
+    }
+  ]
+}

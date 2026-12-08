@@ -8,8 +8,9 @@ Se não está nesta lista, não foi copiado.
 
 **Nenhum, até à data (2026-12-08).**
 
-O cérebro resiliente (`backend/brain/router.py`), os testes e o endpoint
-`/api/brain/status` são código original desta holding. As ideias de desenho
+O cérebro resiliente (`backend/brain/router.py`), a persistência durável
+(`backend/persistence/`), os testes e o endpoint `/api/brain/status` são código
+original desta holding. As ideias de desenho
 (circuit-breaker, failover, sonda activa) são padrões públicos, não código
 copiado. O router legado (`backend/core/llm_router.py`) também é original.
 
@@ -42,8 +43,10 @@ Verificado com `pip-licenses --format=json` no venv desta sessão
 | certifi | MPL-2.0 | CA bundle (permissiva, ficheiro-level copyleft) |
 | idna / click / packaging / typing_extensions / annotated-types / iniconfig / pluggy / uvloop / watchfiles / httptools / ruff | MIT / BSD / Apache-2.0 / PSF-2.0 | ferramentas e utilitários |
 
-**Nenhuma dependência nova foi adicionada na Fase 1.** O brain usa `httpx`, já
-pinado em `requirements-deploy.txt`.
+**Nenhuma dependência nova foi adicionada na Fase 1 nem na Fase 2.** O brain e
+a persistência usam `httpx`, já pinado em `requirements-deploy.txt`. O SDK
+`supabase-py` foi deliberadamente **não** usado: três verbos HTTP resolvem o que
+precisamos sem trazer dezenas de pacotes a um deploy de 6 dependências.
 
 ## 3. Serviços de terceiros (não é código, é infraestrutura)
 
@@ -55,7 +58,10 @@ Uso sujeito aos termos de cada serviço; todos em plano gratuito sem cartão, at
 - AI Horde (voluntário, anónimo)
 - Kilo Gateway (requer chave + créditos — **não** é keyless)
 - Groq, Google Gemini (free tier com chave)
-- Supabase / Vercel (fases seguintes), edge-tts (TTS MIT), MoviePy
+- Supabase (Postgres free, sem cartão; pausa após 7 dias de inactividade —
+  mitigada pelo keep-alive de 12 min), Render (host free, sem cartão; adormece
+  após 15 min e tem disco efémero — mitigado pelo mesmo cron e pelo espelho no
+  Postgres), edge-tts (TTS MIT), MoviePy
 
 ## 4. O que este ficheiro não é
 

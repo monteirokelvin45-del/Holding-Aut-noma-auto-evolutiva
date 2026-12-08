@@ -1,0 +1,52 @@
+# Blueprint do Render para a Automaton Holding (backend FastAPI).
+#
+# Como usar, no telemóvel:
+#   1. render.com → New → Blueprint → escolher este repositório → Apply.
+#   2. O Render lê este ficheiro e cria o serviço com build/start já certos.
+#   3. Preencher os segredos (marcados `sync: false`) no dashboard.
+#
+# Limites do plano free, ditos com verdade:
+#   * adormece após 15 min sem tráfego → acorda em ~1 min (o workflow
+#     07_manter_host.yml bate a cada 12 min para evitar isso);
+#   * sistema de ficheiros efémero → é por isso que o cofre tem espelho no
+#     Supabase (backend/persistence/cofre_cloud.py);
+#   * 750 horas/mês por workspace → um serviço ligado todo o mês gasta ~744 h.
+#     Não criar um segundo serviço free no mesmo workspace.
+
+services:
+  - type: web
+    name: automaton-holding
+    runtime: python
+    plan: free
+    region: frankfurt
+    branch: main
+    healthCheckPath: /health
+    buildCommand: |
+      python -m pip install --upgrade pip
+      python -m pip install -r requirements-deploy.txt
+    startCommand: |
+      uvicorn backend.main:app --host 0.0.0.0 --port $PORT --proxy-headers
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.9"
+      - key: APP_ENV
+        value: production
+      - key: LOG_LEVEL
+        value: INFO
+      # Disco efémero: qualquer caminho serve; o durável está no Supabase.
+      - key: VAULT_DIR
+        value: /tmp/vault_data
+      # Segredos: preencher no dashboard (sync: false = não vem do repo).
+      - key: API_ACCESS_TOKEN
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_KEY
+        sync: false
+      - key: AUTOMATON_BASE_URL
+        sync: false
+      # Opcionais (free tier com chave). Sem chave, o cérebro usa os keyless.
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false

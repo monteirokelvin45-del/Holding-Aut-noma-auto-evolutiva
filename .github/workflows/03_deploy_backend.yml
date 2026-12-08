@@ -1,0 +1,124 @@
+# Deploy do backend para o host fixo (Render free) a cada push no main.
+#
+# Porquê Render e não Vercel: o plano Hobby da Vercel é para uso não comercial e
+# o projecto é uma empresa; o Render free não exige cartão nem proíbe uso
+# comercial, e corre um processo real (o `/ws/live` do APK precisa de WebSocket
+# persistente, que em serverless não existe).
+#
+# O deploy é disparado por **deploy hook** (um URL secreto do Render), não por
+# credenciais de conta: se o segredo vazar, revoga-se o hook sem tocar na conta.
+#
+# Segredos necessários (Settings → Secrets and variables → Actions):
+#   RENDER_DEPLOY_HOOK   URL do hook (Render → serviço → Settings → Deploy Hook)
+#   AUTOMATON_BASE_URL   URL pública, ex.: https://automaton-holding.onrender.com
+#   AUTOMATON_API_TOKEN  token do APK (o mesmo que o APK usa)
+#   SUPABASE_URL         https://<project-ref>.supabase.co
+#   SUPABASE_SERVICE_KEY chave service_role (nunca sai do backend)
+#
+# Sem os segredos o job falha com mensagem explícita em vez de fingir sucesso.
+
+name: Deploy backend (host fixo)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "requirements-deploy.txt"
+      - "render.yaml"
+      - "scripts/smoke_host.py"
+      - ".github/workflows/03_deploy_backend.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-backend
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Render + smoke real
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Instalar cliente HTTP
+        run: python -m pip install --quiet "httpx==0.28.1"
+
+      - name: Confirmar que os segredos existem
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+          URL: ${{ secrets.AUTOMATON_BASE_URL }}
+        run: |
+          set -euo pipefail
+          falta=0
+          [ -n "${HOOK:-}" ] || { echo "::error::Falta o secret RENDER_DEPLOY_HOOK (Render → Settings → Deploy Hook)."; falta=1; }
+          [ -n "${URL:-}" ]  || { echo "::error::Falta o secret AUTOMATON_BASE_URL (URL pública do serviço)."; falta=1; }
+          exit "$falta"
+
+      - name: Disparar o deploy
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          set -euo pipefail
+          # O hook aceita POST sem corpo e devolve 200/202. Não imprimimos o URL.
+          codigo=$(curl -sS -o /tmp/hook.out -w "%{http_code}" -X POST "$HOOK")
+          echo "deploy hook -> HTTP $codigo"
+          head -c 400 /tmp/hook.out || true
+          test "$codigo" -ge 200 -a "$codigo" -lt 300
+
+      - name: Esperar o host acordar (até 8 min)
+        env:
+          URL: ${{ secrets.AUTOMATON_BASE_URL }}
+        run: |
+          set -uo pipefail
+          for i in $(seq 1 32); do
+            if curl -fsS --max-time 90 "$URL/health" -o /tmp/health.json; then
+              echo "host respondeu na tentativa $i"
+              cat /tmp/health.json
+              exit 0
+            fi
+            echo "tentativa $i: ainda não responde (deploy/cold start)…"
+            sleep 15
+          done
+          echo "::error::O host não respondeu a /health em 8 minutos."
+          exit 1
+
+      - name: Smoke real (health, cérebro, auth, Supabase)
+        env:
+          AUTOMATON_BASE_URL: ${{ secrets.AUTOMATON_BASE_URL }}
+          AUTOMATON_API_TOKEN: ${{ secrets.AUTOMATON_API_TOKEN }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          python scripts/smoke_host.py --json smoke.json
+
+      - name: Guardar a prova
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-host
+          path: smoke.json
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Resumo no Actions
+        if: always()
+        run: |
+          {
+            echo "### Deploy + smoke do host fixo"
+            if [ -f smoke.json ]; then
+              echo '```json'
+              cat smoke.json
+              echo '```'
+            else
+              echo "Sem relatório: o passo de smoke não chegou a correr."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
