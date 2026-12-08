@@ -1,0 +1,8 @@
+{
+  "ok": false,
+  "motivo": "túnel sem URL em 60 s: quick tunnel provisioning failed with status 429: [10000] Tunnelstore request failed",
+  "quando": "2026-12-08T23:29:42Z",
+  "run": "48187011899",
+  "python": "3.12.16",
+  "cloudflared": "/tmp/cloudflared"
+}
