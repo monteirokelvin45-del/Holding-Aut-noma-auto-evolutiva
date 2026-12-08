@@ -119,3 +119,87 @@ def test_impressao_do_token_e_hexadecimal_de_12_caracteres(definir_token):
     # Valor fixo: se este teste começar a falhar sem o token mudar, o algoritmo
     # mudou — e o APK também tem de mudar, no mesmo dia e com o mesmo valor.
     assert valor == "f9dc3f3b29f8"
+
+
+# ---------------------------------------------------------------------------
+# /auth/verificar — a prova de credencial que NÃO tem efeitos
+# ---------------------------------------------------------------------------
+# O que aconteceu sem esta rota (2026-12-08 10:11:59, produção): a sonda de
+# token provava a credencial com `POST /cycle/run` de corpo vazio e com
+# `POST /kill-switch/engage`. O primeiro criou o ciclo `cyc_20261208T101159`;
+# o segundo engatilhou a paragem de emergência da holding. Ambos devolveram
+# 200, e a sonda leu «token aceite» — que era verdade, e irrelevante: o custo
+# da verificação era maior do que o problema que ela media.
+
+
+def test_auth_verificar_aceita_o_token_certo(cliente, definir_token):
+    definir_token("apk-token-publico")
+
+    resposta = cliente.get(
+        "/auth/verificar", headers={"X-Automaton-Token": "apk-token-publico"}
+    )
+
+    assert resposta.status_code == 200
+    assert resposta.json()["autenticado"] is True
+
+
+def test_auth_verificar_recusa_sem_token(cliente, definir_token):
+    definir_token("apk-token-publico")
+
+    assert cliente.get("/auth/verificar").status_code == 401
+
+
+def test_auth_verificar_recusa_token_errado(cliente, definir_token):
+    definir_token("apk-token-publico")
+
+    resposta = cliente.get(
+        "/auth/verificar", headers={"X-Automaton-Token": "outro"}
+    )
+
+    assert resposta.status_code == 401
+
+
+def test_auth_verificar_nao_altera_estado(cliente, definir_token, monkeypatch):
+    """A prova não pode correr ciclos nem mexer no kill switch.
+
+    Este teste é o que impede o regresso: se alguém «simplificar» esta rota
+    para reutilizar o caminho do ciclo, o teste falha antes de o efeito
+    chegar a produção.
+    """
+    from backend.core.security_guard import kill_switch
+
+    definir_token("apk-token-publico")
+    antes = kill_switch.status()["engaged"]
+
+    def nao_pode_ser_chamado(*args, **kwargs):
+        raise AssertionError(
+            "a verificação de credencial correu um ciclo ou mexeu no kill switch"
+        )
+
+    monkeypatch.setattr("backend.main.ceo.run_cycle", nao_pode_ser_chamado)
+    monkeypatch.setattr(kill_switch, "engage", nao_pode_ser_chamado)
+
+    resposta = cliente.get(
+        "/auth/verificar", headers={"X-Automaton-Token": "apk-token-publico"}
+    )
+
+    assert resposta.status_code == 200
+    assert kill_switch.status()["engaged"] == antes
+
+
+def test_cycle_run_com_corpo_vazio_e_aceite_nao_rejeitado(cliente, definir_token):
+    """A premissa errada que causou o estrago, fixada como teste.
+
+    A sonda assumia que `{}` em `/cycle/run` dava 422 porque os campos seriam
+    obrigatórios. Não são: `force_scan` e `produce` têm valores por omissão.
+    Um pedido vazio é válido e corre um ciclo. Se este teste começar a falhar
+    com 422, alguém tornou os campos obrigatórios — e aí a documentação toda
+    sobre «como provar um token» tem de ser revista, não só o teste.
+    """
+    definir_token("")
+    from backend.main import CycleRequest
+
+    pedido = CycleRequest.model_validate({})
+
+    assert pedido.force_scan is False
+    assert pedido.produce is True

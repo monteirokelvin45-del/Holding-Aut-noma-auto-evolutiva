@@ -8,14 +8,29 @@
 # portanto dizia «serve» com a app meio avariada. A leitura não usa o token; a
 # escrita sim. «Serve para ler» e «serve para trabalhar» são coisas diferentes.
 #
+# NÃO ESCREVE NADA. Repito, porque esta é a parte que me correu mal:
+# a primeira versão desta sonda usava `POST /cycle/run` com corpo vazio,
+# assumindo que os campos eram obrigatórios e que o servidor responderia 422.
+# São OPCIONAIS (`CycleRequest.force_scan = False`, `produce = True`), portanto
+# `{}` é um pedido válido: em 2026-12-08 10:11:59 a sonda criou o ciclo
+# `cyc_20261208T101159` em produção e, logo a seguir, ENGATILHOU O KILL SWITCH
+# por ter testado `/kill-switch/engage` — porque o `case` tratava qualquer
+# código diferente de 401 como «token aceite».
+#
+# O erro de raciocínio não foi o corpo vazio: foi usar uma operação com efeitos
+# para testar uma credencial. Uma verificação tem de ter efeito nenhum por
+# construção, não por o corpo estar mal formado.
+#
+# A rota usada agora é `GET /auth/verificar`: exige o token e devolve 200 sem
+# tocar em nada.
+#
 # Duas provas independentes, porque uma delas pode estar a mentir:
 #   1. IMPRESSÃO — o `/health` devolve `token_exigido` (sha256 truncado do
 #      token que o servidor exige). Se a impressão do token publicado não
 #      coincidir, não é preciso fazer mais nenhum pedido para saber que está
 #      errado. E se coincidir, sabe-se PORQUE é que o próximo pedido corre bem.
-#   2. ESCRITA — `POST /cycle/run` com o corpo vazio: 422/400 = autenticação
-#      passou e o corpo é que foi recusado; 401/403 = token recusado. Nunca
-#      corre um ciclo a sério.
+#   2. AUTENTICAÇÃO — `GET /auth/verificar`: 200 = aceite, 401/403 = recusado.
+#      Zero efeitos: não corre ciclo, não mexe em estado.
 #
 # Uso: bash scripts/sonda_token.sh <url> <token>
 # Saída: 0 = aceite · 1 = recusado · 2 = inconclusivo (sem resposta)
@@ -83,31 +98,23 @@ if [ -n "$IMPRESSO_TEMOS" ]; then
   echo "  temos     impressão do token enviado  -> $IMPRESSO_TEMOS"
 fi
 
-# A prova: escrita com o token. 422 = token aceite e corpo recusado; 401 =
-# token recusado. Qualquer outro código é inesperado e é reportado.
+# A prova: `GET /auth/verificar` — exige o token e não tem efeitos.
 curl -s -o /tmp/resp_tok.json -w '%{http_code}' --max-time 25 \
-  -X POST -H "Content-Type: application/json" \
   -H "X-Automaton-Token: ${T}" \
-  -d '{}' "$U/cycle/run" > /tmp/t_cycle.c 2>/dev/null
-escrita=$(codigo_de /tmp/t_cycle.c)
-echo "  ESCRITA   POST /cycle/run            -> $escrita  $(head -c 120 /tmp/resp_tok.json 2>/dev/null)"
+  "$U/auth/verificar" > /tmp/t_auth.c 2>/dev/null
+escrita=$(codigo_de /tmp/t_auth.c)
+echo "  ESCRITA   GET  /auth/verificar        -> $escrita  $(head -c 120 /tmp/resp_tok.json 2>/dev/null)"
 
-# Segunda rota de escrita, com outro nome de dependência — se as duas derem o
-# mesmo código, o problema é do token e não da rota.
-curl -s -o /dev/null -w '%{http_code}' --max-time 25 \
-  -X POST -H "Content-Type: application/json" \
-  -H "X-Automaton-Token: ${T}" \
-  -d '{"reason":"sonda","authorized":false}' "$U/kill-switch/engage" > /tmp/t_kill.c 2>/dev/null
-outra=$(codigo_de /tmp/t_kill.c)
-echo "  ESCRITA   POST /kill-switch/engage   -> $outra"
-
+# Um servidor antigo (sem a rota) devolve 404. Isso NÃO é token aceite nem
+# recusado: é «não consigo provar por aqui». Distingui-lo evita repetir o erro
+# de tratar «resposta inesperada» como aprovação.
 echo
 # `000` é o curl a não conseguir ligar (DNS, TLS, timeout) — NUNCA é sucesso.
 # A primeira versão deste script tratava `000` como «token aceite», porque o
 # `case` só conhecia 401/403 e o resto caía no ramo positivo. Um teste que
 # aprova quando não houve resposta é pior do que não ter teste: foi assim que
 # "serve" e "liga-se mas não trabalha" conviveram no mesmo dia.
-for codigo in "$leitura" "$escrita" "$outra"; do
+for codigo in "$leitura" "$escrita"; do
   if [ "$codigo" = "000" ] || [ -z "$codigo" ]; then
     echo "RESULTADO: INCONCLUSIVO — sem resposta do servidor (código 000)."
     echo "           Isto NÃO prova nada sobre o token."
@@ -119,16 +126,19 @@ case "$escrita" in
   401|403)
     echo "RESULTADO: token RECUSADO — o APK não consegue fazer nada que escreva"
     exit 1 ;;
+  404)
+    echo "RESULTADO: INCONCLUSIVO — este servidor não tem /auth/verificar"
+    echo "           (versão anterior). Não prova nada sobre o token."
+    exit 2 ;;
+  200)
+    : ;;
+  *)
+    # Qualquer outro código é inesperado. Recusar aqui e não «assumir aceite»
+    # é a diferença entre uma sonda e um carimbo.
+    echo "RESULTADO: INCONCLUSIVO — /auth/verificar devolveu $escrita (esperado 200)."
+    exit 2 ;;
 esac
 
-if [ "$outra" = "401" ] || [ "$outra" = "403" ]; then
-  echo "RESULTADO: token aceite em /cycle/run mas recusado em /kill-switch — incoerência"
-  exit 1
-fi
-
-# A escrita passou. Agora a pergunta que interessa para o telemóvel: é este o
-# token que o servidor diz exigir? Um 401 de outra camada (proxy, kill switch)
-# não chega para afirmar que os dois valores coincidem.
 if [ -n "$IMPRESSO_SERVIDOR" ] && [ "$IMPRESSO_SERVIDOR" != "$IMPRESSO_TEMOS" ]; then
   echo "RESULTADO: INCOERENTE — a escrita passou mas a impressão não coincide."
   echo "           Servidor: $IMPRESSO_SERVIDOR · publicado: $IMPRESSO_TEMOS"
@@ -137,5 +147,5 @@ if [ -n "$IMPRESSO_SERVIDOR" ] && [ "$IMPRESSO_SERVIDOR" != "$IMPRESSO_TEMOS" ];
   exit 1
 fi
 
-echo "RESULTADO: token ACEITE (escrita autorizada, corpo validado${IMPRESSO_SERVIDOR:+, impressão confirmada $IMPRESSO_SERVIDOR})"
+echo "RESULTADO: token ACEITE (verificado sem efeitos${IMPRESSO_SERVIDOR:+, impressão confirmada $IMPRESSO_SERVIDOR})"
 exit 0

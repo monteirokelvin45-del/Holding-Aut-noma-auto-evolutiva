@@ -204,26 +204,33 @@ TOKEN_ENTREGA="${API_ACCESS_TOKEN:-${TOKEN:-apk-token-publico}}"
 # ---------------------------------------------------------------- 5b. provar o token
 # A sonda de /health não usa token; a de escrita usa. Foi essa a diferença que
 # deixou passar um APK que se ligava e não trabalhava.
+#
+# A prova é `/auth/verificar`: exige o token e NÃO TEM EFEITOS.
+#
+# A primeira versão disto usava `POST /cycle/run` com corpo vazio, assumindo
+# que daria 422. Os campos são opcionais, portanto `{}` corre um ciclo a sério
+# — e `POST /kill-switch/engage` (a segunda prova) engatilhou a paragem de
+# emergência. Foi assim que a minha própria sonda mexeu em produção em
+# 2026-12-08 10:11. A lição não é «o corpo devia ser inválido»: é que uma
+# verificação de credencial não pode usar uma operação que faz coisas.
 echo "a confirmar que o token publicado permite ESCREVER (até 20 s)..."
 TOKEN_OK="nao"
 for _ in $(seq 1 5); do
-  CODIGO_TOK=$(curl -s -o /dev/null -w "%{http_code}" --max-time 8 \
-    -X POST -H "Content-Type: application/json" \
+  curl -s -o /dev/null -w '%{http_code}' --max-time 8 \
     -H "X-Automaton-Token: ${TOKEN_ENTREGA}" \
-    -d '{}' "http://127.0.0.1:$PORTA/cycle/run" 2>/dev/null || echo "000")
-  # 401/403 = token recusado. Qualquer outro código significa que a
-  # autenticação passou (o corpo vazio dá 422 e não corre ciclo nenhum).
+    "http://127.0.0.1:$PORTA/auth/verificar" > /tmp/tok_ok.c 2>/dev/null
+  CODIGO_TOK=$(cat /tmp/tok_ok.c 2>/dev/null | tr -d '[:space:]')
   case "$CODIGO_TOK" in
+    200) TOKEN_OK="sim"; echo "  token aceite (200 sem efeitos)"; break ;;
     401|403) echo "  tentativa $_: token recusado pelo próprio backend ($CODIGO_TOK)"; sleep 2 ;;
-    000) echo "  tentativa $_: sem resposta"; sleep 3 ;;
-    *) TOKEN_OK="sim"; echo "  token aceite para escrita (código $CODIGO_TOK)"; break ;;
+    404) echo "ERRO: este backend não tem /auth/verificar — o código em execução não é o deste repositório"; break ;;
+    *) echo "  tentativa $_: resposta inesperada ($CODIGO_TOK)"; sleep 3 ;;
   esac
 done
+
 # Prova complementar: a IMPRESSÃO que o backend anuncia no /health tem de ser
-# a do token que se vai publicar. A prova de escrita acima diz «este token
-# abre a porta»; esta diz «é a mesma porta que o telemóvel vai ver». Sem a
-# segunda, um proxy ou um backend diferente no mesmo túnel passariam a
-# primeira sem que o APK ficasse a funcionar.
+# a do token que se vai publicar. A prova acima diz «este token abre a porta»;
+# esta diz «é a mesma porta que o telemóvel vai ver».
 IMPRESSO_ENTREGA=$(python3 -c 'import hashlib,sys;print(hashlib.sha256(sys.argv[1].encode()).hexdigest()[:12])' "$TOKEN_ENTREGA" 2>/dev/null)
 IMPRESSO_SERVIDOR=$(curl -s --max-time 8 "http://127.0.0.1:$PORTA/health" 2>/dev/null \
   | python3 -c 'import json,sys
@@ -237,7 +244,6 @@ if [ -n "$IMPRESSO_SERVIDOR" ] && [ "$IMPRESSO_SERVIDOR" != "$IMPRESSO_ENTREGA" 
   exit 1
 fi
 echo "  impressão do token a publicar: ${IMPRESSO_ENTREGA:-?} (servidor: ${IMPRESSO_SERVIDOR:-não anuncia})"
-export IMPRESSO_ENTREGA
 
 if [ "$TOKEN_OK" != "sim" ]; then
   echo "ERRO: o token que ia ser publicado NÃO é aceite por este backend."

@@ -92,14 +92,18 @@ jobs:
           # verificar uma e concluir a outra é como trancar a porta e deixar a
           # janela aberta.
           #
-          # Agora: pedido de escrita sem efeito (`POST /cycle/run` com corpo
-          # vazio). 401 = token do ficheiro não serve = servidor inútil para o
-          # APK, mesmo que o /health esteja a 200.
+          # Agora: `GET /auth/verificar`, que exige o token e não tem efeitos
+          # por construção. 401 = token do ficheiro não serve = servidor
+          # inútil para o APK, mesmo que o /health esteja a 200.
+          #
+          # (A primeira versão desta verificação usava `POST /cycle/run` com
+          # corpo vazio. Os campos são opcionais e `{}` corre um ciclo a
+          # sério — um «está vivo?» que faz a holding trabalhar e gasta
+          # dinheiro.)
           CODIGO=$(curl -s -o /tmp/vivo.json -w '%{http_code}' --max-time 25 \
-            -X POST -H "Content-Type: application/json" \
             -H "X-Automaton-Token: ${TOKEN}" \
-            -d '{}' "$URL/cycle/run" 2>/dev/null || echo 000)
-          echo "endereço publicado: $URL -> escrita HTTP $CODIGO"
+            "$URL/auth/verificar" 2>/dev/null || echo 000)
+          echo "endereço publicado: $URL -> autenticação HTTP $CODIGO"
           if [ "$CODIGO" = "401" ] || [ "$CODIGO" = "403" ]; then
             echo "vivo=false" >> "$GITHUB_OUTPUT"
             echo "::warning::O servidor responde mas RECUSA o token publicado ($CODIGO)."
