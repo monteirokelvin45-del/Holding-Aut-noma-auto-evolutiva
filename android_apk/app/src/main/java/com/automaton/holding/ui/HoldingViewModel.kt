@@ -9,6 +9,7 @@ import com.automaton.holding.data.ApiException
 import com.automaton.holding.data.CobrancaResponse
 import com.automaton.holding.data.PayPalStatus
 import com.automaton.holding.data.AiCatalog
+import com.automaton.holding.data.BrainStatus
 import com.automaton.holding.data.ApiService
 import com.automaton.holding.data.EndpointRules
 import com.automaton.holding.data.EndpointDiscovery
@@ -135,6 +136,16 @@ class HoldingViewModel(application: Application) : AndroidViewModel(application)
 
     private val _ai = MutableStateFlow<AiCatalog?>(null)
     val ai: StateFlow<AiCatalog?> = _ai.asStateFlow()
+
+    /**
+     * Estado do cérebro resiliente (Fase 4). `null` = ainda não perguntado.
+     *
+     * Separado de `_ai` (catálogo de agentes) de propósito: são dois motores
+     * diferentes e misturá-los foi o que produziu o cartão «MOTOR DE IA ·
+     * ONLINE» com uma resposta heurística por trás.
+     */
+    private val _brain = MutableStateFlow<BrainStatus?>(null)
+    val brain: StateFlow<BrainStatus?> = _brain.asStateFlow()
 
     private val _events = MutableStateFlow<List<LiveEvent>>(emptyList())
     val events: StateFlow<List<LiveEvent>> = _events.asStateFlow()
@@ -285,6 +296,12 @@ class HoldingViewModel(application: Application) : AndroidViewModel(application)
             api.getAgents()
                 .onSuccess { _ai.value = it }
                 .onFailure { registerError("agentes de IA", it) }
+            // O cérebro é informação, não pré-requisito: se falhar, o resto do
+            // ecrã carrega na mesma. Uma rota pública em baixo não pode
+            // impedir de ver as aprovações.
+            api.getBrainStatus()
+                .onSuccess { _brain.value = it }
+                .onFailure { /* silencioso: o cartão mostra «sem resposta» */ }
 
             _loading.value = false
         }

@@ -122,6 +122,28 @@ def _srt_tempo(segundos: float) -> str:
     return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
 
 
+def _ajustar_titulo(desenho: Any, texto: str, largura_max: int, altura: int) -> Any:
+    """Devolve (fonte, texto) de um título que cabe na largura dada.
+
+    Duas alavancas, por esta ordem: encolher a fonte até ~60% do tamanho
+    original e, se ainda não couber, cortar por palavras inteiras com
+    reticências. Cortar por palavras é o que evita o «PEQUENA» pendurado.
+    """
+    tamanho = int(altura * 0.026)
+    minimo = max(12, int(tamanho * 0.6))
+    while tamanho >= minimo:
+        fonte = _font(tamanho)
+        if desenho.textlength(texto, font=fonte) <= largura_max:
+            return fonte, texto
+        tamanho -= 1
+
+    fonte = _font(minimo)
+    palavras = texto.split()
+    while palavras and desenho.textlength(" ".join(palavras) + "…", font=fonte) > largura_max:
+        palavras.pop()
+    return fonte, (" ".join(palavras) + "…") if palavras else "…"
+
+
 class OfflineVideoPipeline:
     """Guião → voz → legendas → MP4, sem rede e sem chaves."""
 
@@ -247,10 +269,18 @@ class OfflineVideoPipeline:
         sobrepor = ImageDraw.Draw(base, "RGBA")
 
         # Título fixo em cima, pequeno: dá contexto sem competir com a fala.
+        #
+        # Encolhe até caber em vez de cortar a caracteres. A versão anterior
+        # fazia `titulo.upper()[:46]` com `anchor="mm"`: um título de 58
+        # caracteres saía truncado a meio de uma palavra e, por estar centrado,
+        # transbordava dos dois lados. Só se via olhando para um frame — o
+        # ficheiro existia, tinha o tamanho certo e estava errado.
         if titulo:
-            fonte_titulo = _font(int(height * 0.026))
+            fonte_titulo, texto_titulo = _ajustar_titulo(
+                sobrepor, titulo.upper(), int(width * 0.90), height
+            )
             sobrepor.text(
-                (width / 2, height * 0.075), titulo.upper()[:46],
+                (width / 2, height * 0.075), texto_titulo,
                 font=fonte_titulo, fill=(255, 255, 255, 150), anchor="mm",
             )
 

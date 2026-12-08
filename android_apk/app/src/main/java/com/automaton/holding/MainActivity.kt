@@ -191,6 +191,7 @@ fun HoldingApp(
     val governance by viewModel.governance.collectAsState()
     val validation by viewModel.validation.collectAsState()
     val ai by viewModel.ai.collectAsState()
+    val brain by viewModel.brain.collectAsState()
     val events by viewModel.events.collectAsState()
     val loading by viewModel.loading.collectAsState()
     val error by viewModel.error.collectAsState()
@@ -543,6 +544,7 @@ fun HoldingApp(
                         status = status,
                         validation = validation,
                         ai = ai,
+                        brain = brain,
                         busy = loading,
                         // O erro global (inclui «Falha ao carregar agentes de
                         // IA»). Antes a Diretoria não o recebia e a falha

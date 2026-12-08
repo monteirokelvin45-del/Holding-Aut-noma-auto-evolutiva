@@ -1303,6 +1303,24 @@ class LLMRouter:
         «Mobis»). A ancoragem é feita aqui, e não em cada esquadrão, para não
         depender de nenhum se lembrar.
         """
+        # ------------------------------------------------------------------
+        # Fase 4: desvio para o cérebro novo (backend/brain), opt-in.
+        #
+        # Fica AQUI, no único ponto por onde passam todos os chamadores, e não
+        # em cada um dos nove sítios. Um desvio por chamador exigiria editar
+        # nove ficheiros com testes verdes, e cada um deles teria de aprender
+        # a ler um tipo de resposta diferente — um erro em qualquer deles não
+        # apareceria no CI, apareceria num ciclo de produção.
+        #
+        # Com a flag desligada (omissão) este bloco não faz nada e o legado
+        # corre exactamente como antes. Isso é o que permite ligar, medir e
+        # desligar sem reverter código.
+        # ------------------------------------------------------------------
+        from ..brain.ponte import brain_ativo, completar_pelo_brain
+
+        if brain_ativo():
+            return completar_pelo_brain(request)
+
         prompt, system = request.build_prompt()
         system = grounding.ancorar(system)
 
