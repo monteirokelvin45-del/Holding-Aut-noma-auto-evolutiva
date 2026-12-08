@@ -405,6 +405,45 @@ jobs:
             echo "APK vai apontar para: $BASE_URL"
           fi
 
+      # ---------------------------------------------------------------------
+      # ESPERAR PELO SERVIDOR ANTES DE COMPILAR.
+      #
+      # Defeito medido no run agendado de 2026-12-08: o job `Compilar APK`
+      # começou às 03:59:29 e o job `Servir backend público` publicou o
+      # endereço às 03:59:49 — vinte segundos depois. O build leu um
+      # `ligacao.json` que ainda era o do dia anterior, compilou um APK a
+      # apontar para um túnel morto, e o APK foi entregue assim. No telemóvel:
+      # «não encontro printer-considering-exactly-illustrations…».
+      #
+      # O build não pode ser mais rápido do que a coisa que tem de ler. Aqui
+      # espera-se até 5 minutos pelo ficheiro certo; se não aparecer, falha-se
+      # com a razão escrita, em vez de entregar um APK a apontar para o nada.
+      # ---------------------------------------------------------------------
+      - name: Esperar pelo endereço publicado
+        id: espera
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          set -uo pipefail
+          URL=""
+          for tentativa in $(seq 1 60); do
+            URL=$(curl -sf --max-time 10 \
+              -H "Accept: application/vnd.github.raw+json" \
+              "https://api.github.com/repos/${REPO}/contents/ligacao.json?ref=estado-servidor" \
+              | python3 -c 'import json,sys;print(json.load(sys.stdin).get("url",""))' 2>/dev/null || true)
+            if [ -n "${URL:-}" ]; then
+              echo "endereço publicado à tentativa $tentativa: $URL"
+              break
+            fi
+            sleep 5
+          done
+          if [ -z "${URL:-}" ]; then
+            echo "::error::nenhum endereço publicado em 5 min — o APK sairia a apontar para o nada, por isso não se compila"
+            exit 1
+          fi
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+
+
       - name: Definir URL usada no build
         id: buildurl
         env:
