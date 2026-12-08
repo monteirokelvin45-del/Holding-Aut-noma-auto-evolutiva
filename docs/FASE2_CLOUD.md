@@ -101,3 +101,29 @@ com e sem token. Se algo falhar, digo o quê e porquê — não "quase".
   do ecrã «Ao Vivo» e o plano Hobby é não comercial. Não recomendo.
 - **Quer esperar?** O código fica pronto e o sistema continua a funcionar como
   hoje (túnel trycloudflare), com um router melhor e testes a mais.
+
+---
+
+## Se algo falhar (e como o diagnóstico diz qual é o problema)
+
+| Sintoma | Causa provável | O que fazer |
+|---|---|---|
+| Actions: *«Falta o secret RENDER_DEPLOY_HOOK»* | segredo ainda não criado | criar em Settings → Secrets → Actions (Passo 3) |
+| Render: build falha em `pip install` | `PYTHON_VERSION` diferente do esperado | o `render.yaml` já fixa `3.11.9`; confirmar em Environment |
+| Render: *Live* mas `/health` dá 502 | app a arrancar / porta errada | Logs → deve dizer `Uvicorn running on http://0.0.0.0:$PORT` |
+| `/health` responde mas `vault.cloud.ativo = false` | `SUPABASE_URL` ou `SUPABASE_SERVICE_KEY` em falta **no Render** (não só no GitHub) | Environment → preencher e **Manual Deploy** |
+| `/api/brain/status` mostra `down` em `groq`/`gemini` | sem chave desses provedores | é o esperado: o cérebro usa OVH/AI Horde, que são keyless |
+| Supabase: *relation "cofre_documentos" does not exist* | o SQL do Passo 1 não foi aplicado | SQL Editor → correr `docs/sql/001_cofre.sql` |
+| Supabase: tabela existe mas a API devolve `[]` | falta GRANT (obrigatório desde 2026-05-30) | correr outra vez o fim do `001_cofre.sql` (secção *grants*) |
+| Keep-alive verde mas sem efeito | `AUTOMATON_BASE_URL` vazio → o workflow avisa e **não** falha de propósito | criar o segredo; o cron seguinte já bate no host |
+| Run vermelho em `main` no *Deploy backend* | esperado enquanto os segredos não existirem: o job falha em vez de fingir sucesso | desaparece no primeiro run após o Passo 3 |
+
+## O que já está provado (antes das contas)
+
+- `03_deploy_backend.yml` **correu** em `main` e parou exactamente em
+  «Confirmar que os segredos existem» — não fingiu deploy.
+- `07_manter_host.yml` **correu** e saiu verde com aviso, sem abrir issue,
+  porque ainda não há URL. Um alerta que dispara sem avaria é ruído.
+- `pytest` 798 testes verdes, `ruff` (defeitos graves) verde.
+- Smoke local contra o servidor a correr: `/health`, `/api/brain/status`,
+  `401` sem token, `200` com token — 5/5 OK.
