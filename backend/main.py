@@ -656,6 +656,24 @@ def estado_das_ias(sondar: bool = False) -> Dict[str, Any]:
     }
 
 
+@app.get("/api/brain/status", tags=["sistema"])
+def brain_status() -> Dict[str, Any]:
+    """Estado do cérebro resiliente (Fase 1 do BLUEPRINT_V2).
+
+    Devolve, por provedor, ``healthy``/``degraded``/``down`` com latência
+    e taxa de sucesso das últimas 24 h, mais a ordem de roteamento
+    (``fast`` vs ``reasoning``). Não toca na rede: lê o circuit-breaker
+    e o registo de chamadas em memória/disco.
+
+    Pública como ``/health`` e ``/ia/vigia`` (não contém segredos; o APK
+    precisa de a ler para o painel «Motor de IA»). Enviar
+    ``X-Automaton-Token`` também funciona — é ignorado, não exigido.
+    """
+    from .brain.router import get_brain_router
+
+    return get_brain_router().status()
+
+
 def _estado_cloud() -> Dict[str, Any]:
     """Estado da Automaton Cloud, dito com verdade mesmo quando está em baixo.
 
