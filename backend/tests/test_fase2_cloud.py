@@ -83,6 +83,21 @@ def test_workflow_keep_alive_tem_cron_de_doze_minutos() -> None:
     assert dados["permissions"]["issues"] == "write"
 
 
+def test_keep_alive_sem_url_nao_alerta_em_ciclo() -> None:
+    """Sem host ainda, o keep-alive tem de calar-se.
+
+    A primeira versão falhava quando ``AUTOMATON_BASE_URL`` estava vazio: a
+    cada 12 minutos um job vermelho e uma issue nova. Um alerta que dispara
+    quando não há nada avariado ensina a ignorar alertas — e depois o alerta
+    verdadeiro passa despercebido.
+    """
+    texto = (WORKFLOWS / "07_manter_host.yml").read_text(encoding="utf-8")
+
+    assert "host_configurado=false" in texto
+    assert "keep-alive inactivo" in texto
+    assert "steps.smoke.outputs.host_configurado == 'true'" in texto
+
+
 def test_render_yaml_aponta_para_o_health_e_plano_free() -> None:
     dados = yaml.safe_load((RAIZ / "render.yaml").read_text(encoding="utf-8"))
     servico = dados["services"][0]
