@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Manifesto do FCM, aplicado só com `-PFCM_ACTIVO=true`.
+
+  Separado do manifesto principal de propósito: uma `<service>` que herde de
+  `FirebaseMessagingService` num build sem a dependência do Firebase faz o
+  *install* rebentar com `ClassNotFoundException`, muito depois de o build ter
+  passado verde. Foi preciso escolher entre um manifesto condicional e um
+  utilizador com a app a fechar-se sozinha; fica o manifesto condicional.
+
+  O `MESSAGING_EVENT` é o que liga o serviço ao FCM; o `MESSAGING_INIT` não é
+  declarado porque o próprio SDK o traz.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <service
+            android:name=".fundo.ServicoDeMensagens"
+            android:exported="false"
+            android:directBootAware="true">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
+        <!--
+          Canal por omissão para as mensagens que o Firebase mostra sozinho
+          (as que trazem bloco `notification`). Aponta para o canal de alta
+          prioridade — um push de decisão não pode cair no canal silencioso.
+        -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="decisoes_pendentes" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_stat_holding" />
+    </application>
+</manifest>

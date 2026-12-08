@@ -71,6 +71,9 @@ import androidx.compose.ui.unit.sp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.automaton.holding.data.BiometricAuthManager
+import com.automaton.holding.fundo.Canais
+import com.automaton.holding.fundo.ServicoDaHolding
+import com.automaton.holding.fundo.TrabalhoDeSincronizacao
 import com.automaton.holding.ui.ConnectionDialog
 import com.automaton.holding.ui.SettingsScreen
 import com.automaton.holding.ui.versaoVisivel
@@ -92,6 +95,19 @@ enum class HoldingTab(val label: String, val icon: ImageVector) {
     SQUADS("Esquadrões", Icons.Filled.Work),
 }
 
+/**
+ * Um pedido que veio de uma notificação.
+ *
+ * `decisao` é `"aprovar"`, `"rejeitar"` ou `"abrir"`. A app usa-o para abrir
+ * o cartão certo e (nos dois primeiros casos) pedir biometria de imediato. A
+ * decisão em si continua a passar pelo mesmo caminho de sempre:
+ * `viewModel.decideApproval(...)` com `biometricVerified`.
+ *
+ * Vive fora da Activity porque `HoldingApp` é uma função top-level e não
+ * herdaria o tipo aninhado — o compilador diria «unresolved reference».
+ */
+data class DecisaoDeNotificacao(val approvalId: String, val decisao: String)
+
 class MainActivity : FragmentActivity() {
 
     private lateinit var biometrics: BiometricAuthManager
@@ -109,6 +125,16 @@ class MainActivity : FragmentActivity() {
 
         /** Valor de [EXTRA_TAB] para abrir no Tesouro. */
         const val TAB_TESOURO = "TESOURO"
+
+        /**
+         * Extras das notificações de decisão.
+         *
+         * Os nomes são os mesmos que `NotificadorDeDecisoes` escreve — se
+         * mudarem num sítio e não no outro, o toque na notificação abre a app
+         * e não faz nada, que é o pior desfecho possível: parece que funciona.
+         */
+        const val EXTRA_APPROVAL_ID = "approval_id"
+        const val EXTRA_DECISAO_PEDIDA = "decisao"
 
         /** Traduz o Intent na aba onde a app deve abrir. */
         fun abaDoIntent(intent: android.content.Intent?): HoldingTab =
@@ -129,11 +155,28 @@ class MainActivity : FragmentActivity() {
      */
     private val abaPedida = mutableStateOf(HoldingTab.LIVE_OPS)
 
+    /** Pedido que veio de uma notificação e ainda não foi tratado. */
+    private val decisaoPedida = mutableStateOf<DecisaoDeNotificacao?>(null)
+
+
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         biometrics = BiometricAuthManager(this)
         abaPedida.value = abaDoIntent(intent)
+
+        // Os dois canais existem desde o primeiro arranque. Criá-los mais
+        // tarde, à primeira notificação, deixava o Presidente sem sítio onde
+        // escolher o que silenciar antes de a primeira decisão apitar.
+        Canais.criar(this)
+        // A rede de segurança agenda-se sempre: não pede nada ao utilizador e
+        // é o que faz a app encontrar as decisões quando o push falha.
+        TrabalhoDeSincronizacao.agendar(this)
+        tratarConsentimentoDoServico()
+        // A app pode ter sido *aberta* pela notificação, e não retomada: nesse
+        // caso o Intent chega aqui e não a `onNewIntent`.
+        tratarDecisaoPedida(intent)
 
         setContent {
             AutomatonHoldingTheme {
@@ -152,6 +195,7 @@ class MainActivity : FragmentActivity() {
                     biometrics = biometrics,
                     activity = this,
                     abaPedida = abaPedida,
+                    decisaoPedida = decisaoPedida,
                 )
             }
         }
@@ -162,6 +206,78 @@ class MainActivity : FragmentActivity() {
         // `setIntent` é necessário: o resto da app lê `activity.intent`.
         setIntent(intent)
         abaPedida.value = abaDoIntent(intent)
+        tratarDecisaoPedida(intent)
+    }
+
+    /**
+     * Pergunta ao Presidente, uma única vez, se quer a holding sempre ligada.
+     *
+     * O pedido do utilizador foi «já vem ligada e nunca mais morre» — mas um
+     * serviço em primeiro plano mostra uma notificação permanente, e uma
+     * notificação que o dono do telefone não autorizou é o caminho mais curto
+     * para uma desinstalação. Perguntar uma vez, no primeiro arranque, é o
+     * que torna a promessa sustentável.
+     *
+     * A pergunta também inclui a permissão de notificações (Android 13+):
+     * sem ela o serviço não se pode mostrar, e um serviço invisível é morto
+     * pelo sistema sem aviso.
+     */
+    private fun tratarConsentimentoDoServico() {
+        if (!ServicoDaHolding.devePerguntar(this)) {
+            ServicoDaHolding.arrancar(this)
+            return
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Manter a holding ligada?")
+            .setMessage(
+                "Para receber as decisões mesmo com a app fechada, a holding " +
+                    "fica ligada em segundo plano. Verá uma notificação discreta " +
+                    "«Automaton Holding activa».\n\n" +
+                    "Sem isto, só recebe decisões quando abrir a app."
+            )
+            .setPositiveButton("Sim, manter ligada") { _, _ ->
+                ServicoDaHolding.marcarPerguntado(this)
+                pedirPermissaoDeNotificacoes()
+                ServicoDaHolding.arrancar(this)
+                // O token só é enviado depois do «sim»: um identificador de
+                // dispositivo no servidor antes do consentimento seria
+                // telemetria sem autorização.
+                com.automaton.holding.fundo.Fcm.registarToken(this)
+            }
+            .setNegativeButton("Não") { _, _ ->
+                // A escolha fica registada: perguntar de novo a cada arranque
+                // seria insistir, e insistir é como se perde um utilizador.
+                ServicoDaHolding.marcarPerguntado(this)
+            }
+            .show()
+    }
+
+    private fun pedirPermissaoDeNotificacoes() {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(
+                arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 4102
+            )
+        }
+    }
+
+    /**
+     * A notificação abriu a app num pedido concreto.
+     *
+     * Guarda a intenção para o ecrã de governação a consumir. Não decide
+     * nada aqui: a decisão exige biometria, e a biometria é pedida no ecrã
+     * com o pedido a vista — não num diálogo a esconder o contexto.
+     */
+    private fun tratarDecisaoPedida(intent: android.content.Intent?) {
+        val id = intent?.getStringExtra(EXTRA_APPROVAL_ID) ?: return
+        val decisao = intent.getStringExtra(EXTRA_DECISAO_PEDIDA) ?: "abrir"
+        abaPedida.value = HoldingTab.APPROVALS
+        // Uma notificação tratada não deve sobreviver a um segundo toque.
+        intent.removeExtra(EXTRA_APPROVAL_ID)
+        intent.removeExtra(EXTRA_DECISAO_PEDIDA)
+        decisaoPedida.value = DecisaoDeNotificacao(id, decisao)
     }
 }
 
@@ -173,6 +289,7 @@ fun HoldingApp(
     biometrics: BiometricAuthManager,
     activity: FragmentActivity,
     abaPedida: androidx.compose.runtime.MutableState<HoldingTab>,
+    decisaoPedida: androidx.compose.runtime.MutableState<DecisaoDeNotificacao?>,
 ) {
     // A timeline liga-se quando o ecrã aparece e desliga quando sai: uma
     // ligação WS esquecida em segundo plano gasta bateria sem ninguém ver.
@@ -511,6 +628,17 @@ fun HoldingApp(
 
                     HoldingTab.APPROVALS -> ApprovalDeckScreen(
                         approvals = approvals,
+                        // Pedido vindo de uma notificação («Aprovar»/«Rejeitar»
+                        // no ecrã de bloqueio). O ecrã destaca o cartão e pede
+                        // biometria já — a decisão nunca é tomada a partir da
+                        // notificação, só acelerada até ao diálogo certo.
+                        // O ecrã espera `(id, decisao)`; o estado guarda o
+                        // objecto. A conversão é aqui para o ecrã não ter de
+                        // conhecer o tipo da Activity.
+                        pedidoDaNotificacao = decisaoPedida.value?.let {
+                            it.approvalId to it.decisao
+                        },
+                        onPedidoTratado = { decisaoPedida.value = null },
                         biometrics = biometrics,
                         activity = activity,
                         // Sem `?: 63.5`: sem taxa publicada, os montantes em

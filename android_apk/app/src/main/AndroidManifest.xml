@@ -30,6 +30,14 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!--
+      Serviço em primeiro plano (ponto 5 do acréscimo). No Android 14+ a
+      permissão `FOREGROUND_SERVICE` deixou de bastar: cada tipo tem a sua.
+    -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
     <application
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -78,6 +86,41 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_da_holding" />
+        </receiver>
+
+        <!--
+          Serviço em primeiro plano «Automaton Holding activa».
+
+          `foregroundServiceType="dataSync"` é obrigatório a partir do Android
+          14: sem ele o sistema lança `MissingForegroundServiceTypeException`
+          e a app rebenta ao arrancar. `dataSync` é o tipo que descreve o que
+          o serviço faz (manter o estado sincronizado com o servidor).
+
+          Sem `android:permission` nem `exported`: o serviço só é arrancado
+          pela própria app. Um serviço exportado seria um alvo.
+        -->
+        <service
+            android:name=".fundo.ServicoDaHolding"
+            android:exported="false"
+            android:foregroundServiceType="dataSync"
+            android:stopWithTask="false" />
+
+        <!--
+          Voltar a ligar depois de reiniciar o telefone.
+
+          Um serviço em primeiro plano não sobrevive a um reboot. Sem este
+          receptor, «já vem ligada» durava até ao primeiro reinício. O
+          receptor respeita o consentimento: se o Presidente recusou o
+          serviço, isto não o arranca.
+        -->
+        <receiver
+            android:name=".fundo.ArranqueNoBoot"
+            android:exported="false"
+            android:enabled="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
         </receiver>
 
         <!--
