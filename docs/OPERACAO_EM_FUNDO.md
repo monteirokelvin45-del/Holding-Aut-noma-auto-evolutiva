@@ -67,6 +67,28 @@ ser incomodado — e um reinício do telefone não conta como consentimento.
 
 ---
 
+## O limite de 6 horas do Android 15 — e porque não é uma falha
+
+A partir do Android 15, um serviço em primeiro plano do tipo `dataSync` não
+pode correr **mais de 6 horas em cada 24**. O sistema chama `onTimeout` e mata
+o serviço a seguir, quer ele colabore ou não.
+
+O serviço deste projecto **para quando o sistema manda** (`onTimeout`). Não
+tenta contornar: contornar o limite é o que faz o Android classificar a app
+como abusiva e cortar tudo, incluindo o WorkManager.
+
+O que isto significa na prática:
+
+| Camada | Cobre |
+|---|---|
+| Push (quando configurado) | as 24 h, sem limite de serviço |
+| **WorkManager (15 min)** | **as 24 h — não tem este limite** |
+| Serviço em primeiro plano | até 6 h por janela de 24 |
+
+É por isto que o WorkManager não é apenas o plano B do push: é a única camada
+que não tem prazo. O serviço em primeiro plano existe para o processo não
+estar congelado entre janelas — não para ser eterno.
+
 ## Os dois canais de notificação
 
 | Canal | Importância | Para quê |

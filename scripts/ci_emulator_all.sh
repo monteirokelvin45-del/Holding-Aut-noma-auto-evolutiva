@@ -23,6 +23,7 @@ DIR_BOTOES="${3:?falta o directório dos botões}"
 FASE="${4:-descartavel}"
 DIR_PROFUNDO="${5:-}"
 BASE_BACKEND="${6:-http://127.0.0.1:8000}"
+DIR_FUNDO="${7:-}"
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -58,11 +59,25 @@ if [ -n "$DIR_PROFUNDO" ]; then
   echo "profundo: exit=$rc_profundo"
 fi
 
+# ---------------------------------------------------------------------------
+# Quarta passagem: a operação em segundo plano.
+#
+# As outras três olham para o ecrã aceso. Esta desliga-o — é a única que testa
+# a promessa «fica ligada e não morre», e a única que veria um serviço em
+# primeiro plano mal declarado (que rebenta no Android 14+, não antes).
+# ---------------------------------------------------------------------------
+rc_fundo=0
+if [ -n "$DIR_FUNDO" ]; then
+  echo "=== emulador: segundo plano ==="
+  bash "$AQUI/ci_emulator_fundo.sh" "$DIR_FUNDO" || rc_fundo=$?
+  echo "fundo: exit=$rc_fundo"
+fi
+
 if [ "$rc_smoke" -ne 0 ] || [ "$rc_botoes" -ne 0 ] || [ "$rc_profundo" -ne 0 ]; then
   falhou=1
   echo "::error::emulador falhou (smoke=$rc_smoke botoes=$rc_botoes profundo=$rc_profundo)"
 else
-  echo "emulador: 0 falhas nas três passagens"
+  echo "emulador: 0 falhas nas quatro passagens"
 fi
 
 exit "$falhou"
