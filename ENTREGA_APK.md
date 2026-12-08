@@ -65,11 +65,11 @@ liga-se sozinho. Não aparece o ecrã «Ligar ao backend» a pedir um URL.
 Confirmado no ficheiro entregue, não em logs:
 
 ```
-URL no APK:    https://letters-husband-olympus-intimate.trycloudflare.com
-Token no APK:  apk-token-publico   (2 ocorrências no DEX)
+URL no APK:    https://footage-explosion-pork-campaign.trycloudflare.com
+Token no APK:  apk-token-publico
 ```
 
-E o servidor respondeu, na sonda do CI (`estado-servidor/sonda.json`):
+E o servidor respondeu, na sonda do CI:
 
 ```
 /health          -> 200  {"status":"ok","service":"automaton-holding-api"}
@@ -141,8 +141,7 @@ A cadeia comprida é feia mas não mente: diz exactamente de onde vem o build.
 Tradução prática: o que interessa é o **último** pedaço (`ge7cdfb6` = commit).
 
 O `versionCode` interno (o número que o Android usa para saber o que é mais
-recente) é a **contagem de commits** do repositório. Para o build publicado no
-run `47922681050`: **329**.
+recente) é a **contagem de commits** do repositório. Para esta entrega: **323**.
 
 ## Versão no ficheiro, e porquê
 
@@ -158,7 +157,7 @@ A versão está em três sítios, nenhum deles o nome do ficheiro:
 | onde | o quê | serve para |
 |---|---|---|
 | `versionName` | `git describe` (ex.: `v139a909-2-g0342f6c-2-gbf5be0c-5-ge7cdfb6-2-g40e5388-4-ge8786e0-2-g9d0d148`) | ver no ecrã que build está instalada |
-| `versionCode` | `git rev-list --count HEAD` = 329 | o Android distinguir o mais recente |
+| `versionCode` | `git rev-list --count HEAD` = 323 | o Android distinguir o mais recente |
 | tag da release | a mesma do `versionName` | escolher uma versão exacta pelo link |
 
 Os dois primeiros são derivados do git no build, sem ninguém os escrever à mão:
@@ -171,37 +170,67 @@ Uma versão que se instalou por cima nunca perde os dados. Se o Android recusar,
 a instalar — o link `latest` já traz a última, portanto isto só acontece se
 estiver a usar um link de versão exacta antigo.
 
-## Ficha técnica (verificada, não copiada de um log)
+## Se o ecrã mostrar «token do APK inválido»
+
+Esta era a avaria de 2026-12-08 e está fechada na raiz. O que estava mal:
+
+A app guardava o endereço **e** o token. Quando descobria um servidor novo,
+substituía o endereço e **mantinha o token antigo** — de um arranque anterior.
+O `/health` não devolve tokens (e não deve), por isso a app nunca tinha como
+saber que o par estava desencontrado. Resultado: Wi-Fi verde, timeline a rolar,
+e `401` em tudo o que escreve. O utilizador via «token do APK inválido» ao
+carregar em «Ciclo», e nada no sistema dizia que algo estava mal.
+
+O que passou a existir:
+
+- o `/health` publica `token_exigido` — a **impressão** (sha256 truncado) do
+  token que o servidor exige, nunca o token;
+- o `ligacao.json` publica `token_impressao` do token que distribui;
+- a app **compara as duas** e, antes de se dar por ligada, prova o token contra
+  `GET /auth/verificar` — uma rota que não faz nada além de confirmar a
+  credencial;
+- um `401` em qualquer chamada dispara nova procura de endereço+token (duas
+  seguidas, no máximo uma vez por minuto). Antes um `401` não contava como
+  falha de rede e a app ficava ligada e muda para sempre.
+
+Se ainda assim acontecer: instale esta versão. Se continuar, é o servidor que
+está a exigir outro token — nesse caso a app diz qual é a impressão que ele
+pede, e essa mensagem é suficiente para diagnosticar sem adivinhar.
+
+## Ficha técnica desta entrega
 
 ```
 ficheiro      automaton-holding.apk
-bytes         21 198 412
-sha256        59f9fae2efa82ab0d39225809d3555e06e69616b7d5a0b4fbf0a43acd7961ca8
-              (= SHA256SUMS publicado na release e no ramo apk-artifact)
+bytes         21 198 440
+sha256        e5959f8a949a8d77c3b4b5c23db9edf67b06eb6c06d694a32974c07642ccbe7b
+release       v190560d-8-g32a522f-3-g8d751b9  (publicada 2026-12-08 10:45:35Z)
 pacote        com.automaton.holding.debug
-versionName   v139a909-2-g0342f6c-2-gbf5be0c-5-ge7cdfb6-2-g40e5388-4-ge8786e0-2-g9d0d148
-versionCode   320   (= commits no main no momento do build)
+versionCode   323   (= commits no main no momento do build)
 minSdk 26 · targetSdk 35
 ```
 
-O APK vem de um run do GitHub Actions que passou `Build debug`, `Correr testes
-unitários`, `Verificar o APK gerado` e `Publicar release`. O
-`SHA256SUMS.txt` está na própria release, para quem quiser conferir o ficheiro
-que recebeu:
+Confirmado **dentro do ficheiro** que verifiquei, não em logs:
 
 ```
-sha256sum automaton-holding.apk
+URL no APK            https://footage-explosion-pork-campaign.trycloudflare.com
+token no APK          apk-token-publico
+rotas novas no DEX    auth/verificar · token_exigido
 ```
 
-## O que este APK ainda não faz
+E o token provado contra o servidor real, sem efeitos
+(`estado-servidor/token.json`, run `48042421811`):
 
-A app compila, instala e mostra o estado real da holding, mas este build **não
-tem backend configurado**. Verificado, não suposto: o ramo `estado-servidor`
-(onde o workflow procura o endereço público) não existe, não há
-`AUTOMATON_BASE_URL` nos segredos, e o `.dex` do APK publicado não contém
-nenhum URL de backend — só as referências das bibliotecas (Google, JetBrains).
+```
+/health              -> 200
+kill switch          -> false
+token_exigido        -> f9dc3f3b29f8
+temos                -> f9dc3f3b29f8   (coincidem)
+/auth/verificar      -> 200  {"ok":true,"autenticado":true}
+```
 
-Consequência: os ecrãs que dependem de rede mostram estado de erro, não dados.
-As tabelas de referência (taxas cambiais, portarias, regras de tokenização)
-funcionam offline. Isto resolve-se publicando o servidor, não com um número de
-versão bonito.
+## O endereço muda — o link não
+
+O servidor vive num runner do GitHub com um túnel Cloudflare, por isso o
+endereço muda de vez em quando (o do APK é só o **ponto de partida**). A app
+encontra o actual sozinha: lê `estado-servidor/ligacao.json`, compara tokens
+por impressão e liga-se. O link de instalação não muda nunca.
