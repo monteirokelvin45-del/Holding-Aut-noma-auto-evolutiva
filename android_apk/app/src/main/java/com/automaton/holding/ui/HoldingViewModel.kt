@@ -480,7 +480,7 @@ class HoldingViewModel(application: Application) : AndroidViewModel(application)
                 }
                 if (candidatos.isEmpty()) {
                     registerError("descoberta", IllegalStateException(
-                        "sem candidatos — configure o endereço à mão"
+                        "sem candidatos: nem endereço do build, nem publicação, nem histórico"
                     ))
                     return@launch
                 }
@@ -507,13 +507,23 @@ class HoldingViewModel(application: Application) : AndroidViewModel(application)
                 // para o menos — o publicado com este endereço, o do build, o
                 // guardado — e escolhe-se o que o servidor **aceita para
                 // escrever**. Nenhum é guardado sem prova.
-                // A impressão anunciada por cada endereço serve para ORDENAR
-                // as tentativas daquele endereço: o token cuja impressão
-                // coincide é tentado primeiro. Não decide nada — um servidor
-                // antigo não a publica, e a única prova continua a ser o
-                // pedido de autenticação.
-                // `achado.tokenExigido` é do candidato vencedor do /health,
-                // que serve de referência global enquanto não houver melhor.
+                // A impressão que o servidor anuncia (`tokenExigido`) só é
+                // usada na MENSAGEM DE ERRO, quando nada é aceite: é o que
+                // permite dizer «exige um token com impressão X» em vez de
+                // «401». Não influencia a escolha — a única prova de que um
+                // token serve é o servidor aceitá-lo para escrever.
+
+                // Os tokens a experimentar, do mais credível para o menos. O
+                // publicado com ESTE endereço vem primeiro (é o que o servidor
+                // que acabou de responder anuncia), depois o do build, depois
+                // o que está guardado no telefone.
+                val aExperimentar = withContext(Dispatchers.IO) {
+                    listOf(
+                        achado.token,
+                        EndpointSettings.tokenDoBuild,
+                        EndpointSettings.lerToken(contexto),
+                    ).filter { it.isNotBlank() }.distinct()
+                }
 
                 // Provar a escrita é a chamada mais lenta desta função: uma
                 // por token e por endereço. Com 3 tokens e 6 candidatos são
@@ -526,21 +536,17 @@ class HoldingViewModel(application: Application) : AndroidViewModel(application)
 
                 for (candidato in candidatos) {
                     val url = candidato.url
-                    // A impressão deste candidato, se ele a anunciar.
-                    val impressaoDele = withContext(Dispatchers.IO) {
-                        EndpointDiscovery.testar(url)
-                    }
-                    val exigido = when (val e = impressaoDele) {
-                        is EndpointDiscovery.EstadoSaude.Ok -> e.tokenExigido
-                        is EndpointDiscovery.EstadoSaude.Falha -> ""
-                    }
-                    val porTentar = if (exigido.isBlank()) {
-                        aExperimentar
-                    } else {
-                        aExperimentar.sortedByDescending { tk ->
-                            api.comCredenciais(url, tk).impressaoDoToken() == exigido
-                        }
-                    }
+                    // O token que veio COM este candidato é tentado primeiro:
+                    // é o que o servidor desse endereço publicou, e não custa
+                    // nenhum pedido a mais. Os restantes vêm a seguir, pela
+                    // ordem de credibilidade.
+                    //
+                    // Isto substitui uma sonda a `/health` por candidato só
+                    // para ler a impressão anunciada: era um pedido extra por
+                    // cada endereço, e a informação já estava no candidato.
+                    val porTentar = (
+                        listOf(candidato.token) + aExperimentar
+                        ).filter { it.isNotBlank() }.distinct()
                     for (tk in porTentar) {
                         val sonda = api.comCredenciais(url, tk)
                         if (withContext(Dispatchers.IO) { sonda.tokenAceitoParaEscrita() }) {
