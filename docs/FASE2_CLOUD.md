@@ -124,6 +124,7 @@ com e sem token. Se algo falhar, digo o quê e porquê — não "quase".
   «Confirmar que os segredos existem» — não fingiu deploy.
 - `07_manter_host.yml` **correu** e saiu verde com aviso, sem abrir issue,
   porque ainda não há URL. Um alerta que dispara sem avaria é ruído.
-- `pytest` 798 testes verdes, `ruff` (defeitos graves) verde.
+- `pytest`: **784 passed, 10 skipped** (medido agora, com os 15 deselects do CI),
+  `ruff` (defeitos graves) verde.
 - Smoke local contra o servidor a correr: `/health`, `/api/brain/status`,
   `401` sem token, `200` com token — 5/5 OK.
