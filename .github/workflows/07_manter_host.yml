@@ -1,0 +1,98 @@
+# Keep-alive + monitor do host fixo, a cada 12 minutos.
+#
+# Duas coisas ao mesmo tempo, e ambas importam:
+#
+#   1. **Host acordado.** O Render free adormece após 15 min sem tráfego e
+#      leva ~1 min a acordar. Um pedido a cada 12 min mantém-no vivo e evita
+#      que o APK do Presidente apanhe um cold start de 60 s.
+#   2. **Supabase activo.** O plano free pausa o projecto após 7 dias sem
+#      actividade. O ping escreve uma linha em `pings`; uns pedidos por dia
+#      chegam (documentação Supabase, 2026).
+#
+# Se o host não responder, o job falha e o GitHub avisa por email — e, além
+# disso, abre/actualiza uma issue com o rótulo `host-em-baixo`, para o problema
+# ficar visível sem ninguém abrir o Actions.
+#
+# Custo: ~1 minuto de runner por execução, 120 execuções/dia. Num repositório
+# público os minutos são gratuitos; num privado, o plano free dá 2000 min/mês e
+# isto consome ~2400 min/mês. Por isso o cron é a cada 12 min (não 5) e o job
+# faz um único pedido por alvo. Se o repositório for privado, ver a nota em
+# docs/FASE2_CLOUD.md sobre baixar para */20.
+
+name: Manter host (keep-alive + monitor)
+
+on:
+  schedule:
+    - cron: "*/12 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: manter-host
+  cancel-in-progress: true
+
+jobs:
+  ping:
+    name: /health + Supabase
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Instalar cliente HTTP
+        run: python -m pip install --quiet "httpx==0.28.1"
+
+      - name: Bater no host e acordar o Supabase
+        id: smoke
+        env:
+          AUTOMATON_BASE_URL: ${{ secrets.AUTOMATON_BASE_URL }}
+          AUTOMATON_API_TOKEN: ${{ secrets.AUTOMATON_API_TOKEN }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          set -uo pipefail
+          # Sem URL ainda não há host: isto é configuração por fazer, não é uma
+          # avaria. Falhar aqui daria um alerta a cada 12 minutos e uma issue
+          # por execução — ruído que ensina a ignorar alertas.
+          if [ -z "${AUTOMATON_BASE_URL:-}" ]; then
+            echo "::warning::AUTOMATON_BASE_URL não configurado: keep-alive inactivo (Fase 2 à espera das contas)."
+            echo "host_configurado=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "host_configurado=true" >> "$GITHUB_OUTPUT"
+          python scripts/smoke_host.py --json smoke.json
+
+      - name: Resumo
+        if: always()
+        run: |
+          {
+            echo "### Keep-alive $(date -u +'%Y-%m-%d %H:%M UTC')"
+            if [ -f smoke.json ]; then
+              echo '```json'
+              cat smoke.json
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Abrir issue se o host estiver em baixo
+        if: failure() && steps.smoke.outputs.host_configurado == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          titulo="Host em baixo (keep-alive automático)"
+          existente=$(gh issue list --state open --search "$titulo in:title" --json number --jq '.[0].number // empty')
+          corpo="O job **$GITHUB_JOB** falhou em $(date -u +'%Y-%m-%dT%H:%M:%SZ').\n\nRun: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID\n\nO que verificar: Render → serviço → Logs; e Supabase → projecto → se está pausado."
+          if [ -n "$existente" ]; then
+            gh issue comment "$existente" --body "$(printf "$corpo")"
+          else
+            gh issue create --title "$titulo" --body "$(printf "$corpo")" --label "incidente" \
+              || gh issue create --title "$titulo" --body "$(printf "$corpo")"
+          fi

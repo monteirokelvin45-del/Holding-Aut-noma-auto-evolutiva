@@ -173,7 +173,7 @@ pypi/GitHub). A prova acima é de comportamento (MockTransport + relógio falso)
 não de conectividade real. A conectividade real prova-se no GitHub Actions, que
 tem rede aberta — passo da Fase 2, junto do smoke test.
 
-### FASE 2 — Cloud fixa (fim do trycloudflare)
+### FASE 2 — Cloud fixa (fim do trycloudflare)  ← *em curso*
 1. Projecto Supabase free (connector) ou Vercel free.
 2. Backend pronto para host: `requirements.txt` enxuto, `/health`, CORS para o
    APK, `.env.example` documentado.
@@ -184,6 +184,26 @@ tem rede aberta — passo da Fase 2, junto do smoke test.
    Supabase e serve de monitor (falha ⇒ alerta).
 6. Smoke real contra a URL fixa: `/health`, `/api/brain/status`, auth com
    `X-Automaton-Token`. **Mostrar as respostas reais.**
+
+Decisões da fase (2026-12-08):
+
+- **Render free** para o host, **não Vercel**: o plano Hobby da Vercel é
+  «não comercial» e o projecto é uma empresa; e o APK usa WebSocket
+  (`/ws/live`), que serverless não mantém. Render free não pede cartão nem
+  restringe uso comercial.
+- **Supabase free** para o Postgres: o Postgres free do Render **expira em 30
+  dias e apaga os dados** — para um livro de contabilidade é inaceitável.
+- **PostgREST com `httpx`, sem dependência nova**: o SDK `supabase-py` traria
+  dezenas de pacotes a um deploy que tem 6; o que precisamos são três verbos.
+- **Disco é cache, Postgres é a verdade.** O `vault_store` restaura do Postgres
+  quando o ficheiro local não existe (o cenário de o host acordar com o disco
+  limpo) e espelha em cada escrita. Se o espelho falhar, o ciclo continua e o
+  `/health` mostra `vault.cloud.falhas` e `ultimo_erro` — um backup que falha em
+  silêncio é um backup que não existe.
+- **Keep-alive a cada 12 min** serve duas coisas: impede o Render de adormecer
+  (15 min ociosos) e mantém o Supabase fora da pausa de 7 dias (plano free).
+- **Nada de auto-merge dos deploys:** o hook do Render é disparado pelo workflow
+  e o smoke corre a seguir; se o smoke falhar, o job falha e abre issue.
 
 ### FASE 3 — APK v2 (posto de comando)
 1. Fora o ecrã "Ligar ao backend" do arranque: URL/token de `BuildConfig`,
@@ -217,3 +237,7 @@ tem rede aberta — passo da Fase 2, junto do smoke test.
 | 4 | AI Horde pode não ter workers; o breaker cobre, mas a latência é 2–30 s | — |
 | 5 | `NOTICE.md` criado nesta fase, mas completo só quando houver código extraído | 2–4 |
 | 6 | `/api/brain/status` não sonda; a sonda activa corre dentro do ciclo | 4 |
+| 7 | Sem conta Render/Supabase não há URL fixa: a última milha depende do Presidente (ver `docs/FASE2_CLOUD.md`) | 2 |
+| 8 | Fila SQLite (`tarefas`/`mortos`) continua local: num host com disco efémero perde-se num reinício. Migrar só quando o worker passar a correr no host | 4 |
+| 9 | Escrita concorrente no cofre: última escrita ganha (não há multi-instância no plano free) | — (limite) |
+| 10 | Cron de 12 min custa ~2400 min/mês de Actions: grátis em repo público, acima dos 2000 min em repo privado | 2 |
