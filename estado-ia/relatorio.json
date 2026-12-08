@@ -1,0 +1,21 @@
+{
+  "quando": "2026-12-08T01:59:16.434069+00:00",
+  "veredicto": "llm_vivo",
+  "nota": "1 de 2 provedores sem chave responderam a uma pergunta de controlo.",
+  "sondas": [
+    {
+      "nome": "llm7",
+      "estado": "morto",
+      "latencia_ms": 227.9,
+      "resposta": "",
+      "erro": "ExternalServiceError: HTTP 400 em https://api.llm7.io/v1/chat/completions: {\"error\":{\"message\":\"Model 'gpt-4o-mini' is currently unavailable.\",\"type\":\"invalid_request_error\",\"param\":null,\"code\":\"model"
+    },
+    {
+      "nome": "pollinations",
+      "estado": "vivo",
+      "latencia_ms": 4127.8,
+      "resposta": "VIVO",
+      "erro": ""
+    }
+  ]
+}
