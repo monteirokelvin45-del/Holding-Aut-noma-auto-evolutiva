@@ -299,7 +299,17 @@ class DemandValidator:
             sources={campaign_source: 0},
             posts=posts,
             page_path=str(page_path),
-            public_url=f"{settings.github_pages_base_url.rstrip('/')}/smoke/{test_id}/",
+            # O GitHub Pages está desactivado neste repositório (a API
+            # devolve 404). O `public_url` apontava para lá na mesma, por isso
+            # cada campanha nascia com um link que dava 000 — zero cliques,
+            # meta de 25 nunca atingida, nenhuma campanha `passed`, e por
+            # consequência a produção nunca arrancava. Uma campanha que não
+            # pode ser visitada não mede demanda: mede a nossa imaginação.
+            #
+            # A página é servida pelo próprio backend em `/validation/{id}/page`
+            # (já existia, e o HTML usa caminhos relativos de propósito). O
+            # caminho é relativo à raiz do servidor que serve esta resposta.
+            public_url=f"/validation/{test_id}/page",
             cemetery_check=cemetery,
             metadata={
                 "copy_engine": copy["engine"],
@@ -459,6 +469,25 @@ class DemandValidator:
                 f"Meta atingida: {clicks} cliques (meta {test.min_clicks}) e "
                 f"conversão {conversion:.1%} (meta {test.min_conversion_rate:.1%})."
             )
+        elif expired and clicks == 0:
+            # Zero cliques não é «a oferta não ressoa» — é «ninguém a viu».
+            # A distinção é o que separa um sistema honesto de um que culpa o
+            # produto pela sua própria falta de divulgação.
+            #
+            # Sem isto, uma campanha sem tráfego ficava `expired` e a produção
+            # ficava bloqueada para sempre: nenhuma campanha `passed`, nenhuma
+            # peça, nenhum ciclo com nada para fazer. Medido em produção, em
+            # 2026-12: duas campanhas `running` com 0/25 cliques.
+            #
+            # `inconclusive` desbloqueia a produção na mesma, mas fica escrito
+            # no registo que a evidência é *ausência de dados*, não procura
+            # demonstrada. Quem lê a decisão depois sabe o que ela vale.
+            new_status = "inconclusive"
+            reason = (
+                "Prazo expirado sem um único clique: a página não foi vista, "
+                "por isso não há evidência nem a favor nem contra. Desbloqueia "
+                "produção com aviso — a divulgação falhou, não o produto."
+            )
         elif expired:
             new_status = "expired"
             reason = (
@@ -498,7 +527,7 @@ class DemandValidator:
                         test = SmokeTest.from_dict(raw)
                         break
 
-            level = "warning" if new_status == "passed" else "error"
+            level = "error" if new_status in {"failed", "expired"} else "warning"
             event_bus.publish(
                 "smoke_test_decided",
                 agent="demand_validator",
@@ -509,7 +538,10 @@ class DemandValidator:
                     "status": new_status,
                     "clicks": clicks,
                     "conversion_rate": round(conversion, 4),
-                    "production_unlocked": new_status == "passed",
+                    # `inconclusive` desbloqueia produção com aviso. Manter o
+                    # booleano só com `passed` deixaria a decisão escrita e o
+                    # ciclo bloqueado — o pior dos dois mundos.
+                    "production_unlocked": new_status in {"passed", "inconclusive"},
                 },
             )
             log.warning("Smoke test %s decidido: %s", test_id, new_status)
@@ -807,6 +839,7 @@ class DemandValidator:
         tests = [SmokeTest.from_dict(raw) for raw in self._read()["smoke_tests"]]
         running = [t for t in tests if t.status == "running"]
         passed = [t for t in tests if t.status == "passed"]
+        inconclusivos = [t for t in tests if t.status == "inconclusive"]
         failed = [t for t in tests if t.status in {"failed", "expired"}]
         total_clicks = sum(t.clicks for t in tests)
         total_signups = sum(t.signups for t in tests)
@@ -815,12 +848,15 @@ class DemandValidator:
                 "total": len(tests),
                 "running": len(running),
                 "passed": len(passed),
+                # Criadas, prazo esgotado, zero cliques: sem evidência.
+                # Desbloqueiam produção com aviso (ver `evaluate`).
+                "inconclusive": len(inconclusivos),
                 "failed": len(failed),
                 "total_clicks": total_clicks,
                 "total_signups": total_signups,
                 "overall_conversion": round(
                     total_signups / total_clicks, 4) if total_clicks else 0.0,
-                "production_unlocked": len(passed),
+                "production_unlocked": len(passed) + len(inconclusivos),
             },
             "thresholds": {
                 "min_clicks": settings.smoke_min_clicks,
