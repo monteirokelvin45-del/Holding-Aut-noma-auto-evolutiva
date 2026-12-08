@@ -95,6 +95,19 @@ enum class HoldingTab(val label: String, val icon: ImageVector) {
     SQUADS("Esquadrões", Icons.Filled.Work),
 }
 
+/**
+ * Um pedido que veio de uma notificação.
+ *
+ * `decisao` é `"aprovar"`, `"rejeitar"` ou `"abrir"`. A app usa-o para abrir
+ * o cartão certo e (nos dois primeiros casos) pedir biometria de imediato. A
+ * decisão em si continua a passar pelo mesmo caminho de sempre:
+ * `viewModel.decideApproval(...)` com `biometricVerified`.
+ *
+ * Vive fora da Activity porque `HoldingApp` é uma função top-level e não
+ * herdaria o tipo aninhado — o compilador diria «unresolved reference».
+ */
+data class DecisaoDeNotificacao(val approvalId: String, val decisao: String)
+
 class MainActivity : FragmentActivity() {
 
     private lateinit var biometrics: BiometricAuthManager
@@ -145,15 +158,7 @@ class MainActivity : FragmentActivity() {
     /** Pedido que veio de uma notificação e ainda não foi tratado. */
     private val decisaoPedida = mutableStateOf<DecisaoDeNotificacao?>(null)
 
-    /**
-     * Um pedido que veio de uma notificação.
-     *
-     * `decisao` é "aprovar", "rejeitar" ou "abrir". A app usa-o para destacar
-     * o cartão certo e (nos dois primeiros casos) pedir biometria de
-     * imediato. A decisão em si continua a passar pelo mesmo caminho de
-     * sempre: `viewModel.decidir(...)` com `biometricVerified`.
-     */
-    data class DecisaoDeNotificacao(val approvalId: String, val decisao: String)
+
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -190,6 +195,7 @@ class MainActivity : FragmentActivity() {
                     biometrics = biometrics,
                     activity = this,
                     abaPedida = abaPedida,
+                    decisaoPedida = decisaoPedida,
                 )
             }
         }
@@ -221,7 +227,7 @@ class MainActivity : FragmentActivity() {
             ServicoDaHolding.arrancar(this)
             return
         }
-        androidx.appcompat.app.AlertDialog.Builder(this)
+        android.app.AlertDialog.Builder(this)
             .setTitle("Manter a holding ligada?")
             .setMessage(
                 "Para receber as decisões mesmo com a app fechada, a holding " +
@@ -283,6 +289,7 @@ fun HoldingApp(
     biometrics: BiometricAuthManager,
     activity: FragmentActivity,
     abaPedida: androidx.compose.runtime.MutableState<HoldingTab>,
+    decisaoPedida: androidx.compose.runtime.MutableState<DecisaoDeNotificacao?>,
 ) {
     // A timeline liga-se quando o ecrã aparece e desliga quando sai: uma
     // ligação WS esquecida em segundo plano gasta bateria sem ninguém ver.
@@ -625,7 +632,12 @@ fun HoldingApp(
                         // no ecrã de bloqueio). O ecrã destaca o cartão e pede
                         // biometria já — a decisão nunca é tomada a partir da
                         // notificação, só acelerada até ao diálogo certo.
-                        pedidoDaNotificacao = decisaoPedida.value,
+                        // O ecrã espera `(id, decisao)`; o estado guarda o
+                        // objecto. A conversão é aqui para o ecrã não ter de
+                        // conhecer o tipo da Activity.
+                        pedidoDaNotificacao = decisaoPedida.value?.let {
+                            it.approvalId to it.decisao
+                        },
                         onPedidoTratado = { decisaoPedida.value = null },
                         biometrics = biometrics,
                         activity = activity,

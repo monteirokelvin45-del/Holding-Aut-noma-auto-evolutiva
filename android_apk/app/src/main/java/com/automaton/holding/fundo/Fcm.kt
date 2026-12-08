@@ -96,7 +96,7 @@ object Fcm {
     private fun enviar(context: Context, token: String) {
         val alcance = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         alcance.launch {
-            ApiService(EndpointSettings(context)).registarDispositivo(token)
+            ApiService(EndpointSettings.lerUrl(context), EndpointSettings.lerToken(context)).registarDispositivo(token)
                 .onFailure { Log.w(TAG, "Token não registado no servidor: ${it.message}") }
         }
     }

@@ -41,7 +41,7 @@ class TrabalhoDeSincronizacao(
 ) : CoroutineWorker(context, parametros) {
 
     override suspend fun doWork(): Result {
-        val api = ApiService(EndpointSettings(applicationContext))
+        val api = ApiService(EndpointSettings.lerUrl(applicationContext), EndpointSettings.lerToken(applicationContext))
         return api.getApprovals().fold(
             onSuccess = { resposta ->
                 val pendentes = resposta.items.filter { it.status == "pending" }
