@@ -30,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,9 +64,36 @@ fun ApprovalDeckScreen(
     currencyRate: Double?,
     onDecide: (String, Boolean, Boolean) -> Unit,
     busyAction: String?,
+    /**
+     * Pedido vindo de uma notificação: `(approval_id, "aprovar"|"rejeitar"|"abrir")`.
+     *
+     * A notificação não decide — não pode, a biometria precisa de um ecrã.
+     * O que ela faz é trazer o Presidente até aqui e abrir o diálogo certo,
+     * com o pedido a vista. Sem este parâmetro, tocar em «Aprovar» na
+     * notificação abria a app e deixava o utilizador a procurar o cartão.
+     */
+    pedidoDaNotificacao: Pair<String, String>? = null,
+    onPedidoTratado: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     var pendingBiometric by remember { mutableStateOf<Pair<ApprovalItem, Boolean>?>(null) }
+
+    // `LaunchedEffect` com a chave do pedido: reage a cada notificação nova e
+    // não a cada recomposição. Uma notificação tratada é consumida com
+    // `onPedidoTratado`, senão o diálogo reabria sempre que o ecrã recompusesse.
+    LaunchedEffect(pedidoDaNotificacao) {
+        val (id, decisao) = pedidoDaNotificacao ?: return@LaunchedEffect
+        val alvo = approvals.firstOrNull { it.id == id }
+        if (alvo != null) {
+            when (decisao) {
+                "aprovar" -> pendingBiometric = alvo to true
+                "rejeitar" -> pendingBiometric = alvo to false
+                // "abrir": só mostrar o cartão. Nenhum diálogo por cima de
+                // alguém que só queria ver o que se passa.
+            }
+        }
+        onPedidoTratado()
+    }
 
     val pending = remember(approvals) {
         approvals.filter { it.status == "pending" }

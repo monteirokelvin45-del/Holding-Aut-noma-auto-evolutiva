@@ -38,6 +38,19 @@ android {
     namespace = "com.automaton.holding"
     compileSdk = 35
 
+    // Fonte opcional do FCM (ver o bloco de dependências mais abaixo).
+    //
+    // O directorio `src/fcm/` só entra no build com `-PFCM_ACTIVO=true`. É o
+    // único sítio onde vive código que depende do Firebase, para que o build
+    // por omissão continue a compilar sem `google-services.json`.
+    val fcmActivoProp = (findProperty("FCM_ACTIVO") as String?)?.toBoolean() == true
+    if (fcmActivoProp) {
+        sourceSets.getByName("main") {
+            java.srcDir("src/fcm/java")
+            manifest.srcFile("src/fcm/AndroidManifest.xml")
+        }
+    }
+
     defaultConfig {
         applicationId = "com.automaton.holding"
         minSdk = 26            // BiometricPrompt + WebSocket nativo
@@ -257,6 +270,25 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+
+    // --------------------------------------------------- push (opcional) --
+    // O FCM exige `google-services.json` para este package e um projecto no
+    // Firebase Console. Nenhum dos dois existe ainda, e um JSON inventado
+    // parte o build. Em vez de deixar código morto ou de fingir que há push:
+    //
+    //   ./gradlew assembleDebug -PFCM_ACTIVO=true
+    //
+    // Liga a fonte `src/fcm/` (que tem o serviço de mensagens e o manifesto)
+    // e as dependências. Sem a propriedade, nada disto entra no APK e a app
+    // diz honestamente «push por configurar» — a sincronização de 15 min é
+    // que traz as decisões.
+    //
+    // Passos completos: docs/OPERACAO_EM_FUNDO.md
+    val fcmActivo = (findProperty("FCM_ACTIVO") as String?)?.toBoolean() == true
+    if (fcmActivo) {
+        implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
+        implementation("com.google.firebase:firebase-messaging")
+    }
 
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")

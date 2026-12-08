@@ -264,6 +264,15 @@ data class ApprovalsResponse(
 )
 
 @Serializable
+data class TokenBody(val token: String)
+
+@Serializable
+data class RegistoDeDispositivo(
+    val ok: Boolean = false,
+    val dispositivos: Int = 0,
+)
+
+@Serializable
 data class DecideBody(
     val approve: Boolean,
     @SerialName("biometric_verified") val biometricVerified: Boolean,
@@ -958,6 +967,21 @@ class ApiService(
         )
         return execute(requestBuilder("/paypal/cobrancas").post(bodyOf(payload)).build()) { text ->
             json.decodeFromString(CobrancaResponse.serializer(), text)
+        }
+    }
+
+    // -------------------------------------------------------- notificações
+    /**
+     * Regista o token FCM deste telefone no backend.
+     *
+     * Só é chamado depois de o Presidente autorizar o serviço em segundo
+     * plano. Um identificador de dispositivo enviado sem o dono saber é o
+     * tipo de coisa que não se faz por conveniência.
+     */
+    suspend fun registarDispositivo(token: String): Result<RegistoDeDispositivo> {
+        val payload = json.encodeToString(TokenBody.serializer(), TokenBody(token))
+        return execute(requestBuilder("/devices").post(bodyOf(payload)).build()) { texto ->
+            json.decodeFromString(RegistoDeDispositivo.serializer(), texto)
         }
     }
 

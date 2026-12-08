@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Ícone pequeno das notificações.
+
+  O Android exige um vector branco com transparência (alpha mask) — qualquer
+  cor é ignorada e o desenho vai para branco. Um ícone com detalhe fica uma
+  mancha: por isso isto é uma forma simples e cheia.
+
+  Um losango com um traço horizontal: lê-se a 18dp no ecrã de bloqueio, que é
+  o tamanho real. Um logótipo complexo a este tamanho é uma nódoa.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="#FFFFFFFF">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,2L22,12L12,22L2,12Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2"
+        android:pathData="M7,12L17,12" />
+</vector>

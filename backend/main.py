@@ -798,6 +798,33 @@ def list_approvals(
     }
 
 
+@app.post("/devices", tags=["notificações"], dependencies=[Depends(require_token)])
+def register_device(token: str = Body(..., embed=True)) -> Dict[str, Any]:
+    """Guarda o token FCM de um telefone (ponto 5b do acréscimo).
+
+    O token é a única forma de o backend acordar *aquele* telefone. Fica no
+    cofre, não em memória: um reinício do servidor não pode obrigar o
+    Presidente a reabrir a app para voltar a receber decisões.
+
+    Não valida o formato do token — o formato é do Google e muda. O que se
+    garante é que não fica vazio e que o registo é idempotente: o mesmo
+    telefone a registar-se duas vezes é uma linha, não duas.
+    """
+    limpo = (token or "").strip()
+    if len(limpo) < 20:
+        raise HTTPException(status_code=400, detail="Token FCM inválido ou vazio.")
+
+    with vault.transaction("devices.json") as dados:
+        tokens = [t for t in dados.get("tokens", []) if t != limpo]
+        tokens.append(limpo)
+        # Limite: tokens acumulam com reinstalações. Os antigos deixam de
+        # funcionar mas ficam no ficheiro para sempre se não houver corte.
+        dados["tokens"] = tokens[-10:]
+        dados["atualizado_em"] = utcnow_iso()
+
+    return {"ok": True, "dispositivos": len(tokens[-10:])}
+
+
 @app.post("/approvals", tags=["aprovações"], dependencies=[Depends(require_token)])
 def create_approval(
     title: str = Body(..., embed=True),
