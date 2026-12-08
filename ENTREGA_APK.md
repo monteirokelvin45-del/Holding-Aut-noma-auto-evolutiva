@@ -228,6 +228,34 @@ temos                -> f9dc3f3b29f8   (coincidem)
 /auth/verificar      -> 200  {"ok":true,"autenticado":true}
 ```
 
+## O botão «Ciclo» — provado, não suposto
+
+A avaria que o utilizador viu era carregar em «Ciclo» e receber «token
+inválido». A prova de que está resolvido não é a app abrir: é **o mesmo pedido
+que o botão faz** correr bem pelo URL público.
+
+Feito pelo caminho exacto do APK (mesmo URL, mesmo header), com
+`produce: false` para analisar sem produzir:
+
+```
+POST /cycle/run   -> 200
+cycle_id          cyc_20261208T120153
+status            completed
+```
+
+Ficou registado em `estado-servidor/ciclo.json`, run `48055460873`, contra o
+servidor `footage-explosion-pork-campaign` — o mesmo que está dentro deste APK.
+
+E a sonda horária, que prova a credencial **sem efeitos** (porque a primeira
+versão desta prova correu ciclos e accionou o kill switch), diz:
+
+```
+/health          -> 200
+kill switch      -> false
+token_exigido    -> f9dc3f3b29f8
+/auth/verificar  -> 200   {"ok":true,"autenticado":true}
+```
+
 ## O endereço muda — o link não
 
 O servidor vive num runner do GitHub com um túnel Cloudflare, por isso o
