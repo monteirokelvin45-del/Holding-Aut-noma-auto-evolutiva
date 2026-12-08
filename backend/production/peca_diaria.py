@@ -101,6 +101,9 @@ def produzir_peca_diaria(
     resultado: Dict[str, Any] = {
         "ok": False,
         "motivo": "",
+        # O que sustentava a decisão de produzir. "sem cliques" não é o mesmo
+        # que "demanda demonstrada", e o APK tem de poder dizê-lo.
+        "evidencia": "",
         "test_id": "",
         "titulo": "",
         "video": None,
@@ -109,14 +112,25 @@ def produzir_peca_diaria(
         "duracao_s": 0.0,
     }
 
+    # Produz-se com `passed` (demanda demonstrada) ou `inconclusive` (prazo
+    # esgotado sem um único clique). A segunda é uma escolha desconfortável e
+    # deliberada: sem ela, um sistema sem canal de divulgação nunca produz
+    # nada — e «nunca produzir» não é prudência, é paralisia. A diferença
+    # fica escrita na aprovação, para o Presidente decidir com ela à frente.
     testes = demand_validator.list_tests(status="passed")
-    if not testes and not forcar:
+    inconclusivos = demand_validator.list_tests(status="inconclusive")
+
+    if not testes and not inconclusivos and not forcar:
         resultado["motivo"] = "sem campanha validada — nada a produzir (não é falha)"
         log.info("Peça diária: %s", resultado["motivo"])
         return resultado
 
-    if testes:
-        teste = testes[0]
+    if testes or inconclusivos:
+        teste = (testes or inconclusivos)[0]
+        resultado["evidencia"] = (
+            "demanda demonstrada" if testes
+            else "sem cliques: prazo esgotado sem a página ser vista"
+        )
     else:
         # Caminho manual: uma campanha de demonstração, marcada como tal no
         # registo para nunca se confundir com demanda real.
@@ -172,7 +186,8 @@ def produzir_peca_diaria(
             kind="publication",
             reason=(
                 f"Peça produzida do teste {ideia['test_id'] or 'demo'} "
-                f"({resultado['tts_engine']}, {resultado['duracao_s']}s)."
+                f"({resultado['tts_engine']}, {resultado['duracao_s']}s). "
+                f"Evidência: {resultado.get('evidencia') or 'modo manual'}."
             ),
             requested_by="production:peca_diaria",
             metadata={
@@ -184,6 +199,7 @@ def produzir_peca_diaria(
                 "run_id": os.environ.get("GITHUB_RUN_ID", ""),
                 "tts_engine": resultado["tts_engine"],
                 "duracao_s": resultado["duracao_s"],
+                "evidencia": resultado.get("evidencia", ""),
                 "platform": ["youtube_shorts", "tiktok"],
             },
         )
