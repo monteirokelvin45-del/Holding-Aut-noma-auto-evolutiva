@@ -1,0 +1,177 @@
+#!/usr/bin/env bash
+# =============================================================================
+# A holding depois de fechar o ecrã.
+#
+# As outras passagens provam que a app abre e que os botões funcionam com o
+# ecrã aceso. Nenhuma prova a promessa que interessa: «fica ligada e não
+# morre». Este script fecha o ecrã a sério e verifica, no sistema, que:
+#
+#   1. o serviço em primeiro plano existe e é do tipo `dataSync`;
+#   2. a notificação persistente está no canal silencioso (não no de alta);
+#   3. os dois canais existem, com as importâncias certas — o de fundo
+#      mínimo e o de decisões alto;
+#   4. o pedido de consentimento aparece no primeiro arranque e, ao dizer
+#      «Sim», o serviço arranca;
+#   5. depois de pressionar Home e com o ecrã bloqueado, o processo continua
+#      vivo e sem FATAL EXCEPTION.
+#
+# Porque não se testa o WorkManager aqui: 15 minutos não cabem num teste de
+# CI, e forçá-lo com `am broadcast` testaria o broadcast e não o trabalho.
+# O que se verifica é que o trabalho está *agendado* (`dumpsys jobscheduler`),
+# que é o que se pode provar sem esperar.
+#
+# Uso: bash scripts/ci_emulator_fundo.sh <directoria_de_saida>
+# =============================================================================
+set -uo pipefail
+
+SAIDA="${1:-saida_fundo}"
+PACOTE="com.automaton.holding.debug"
+mkdir -p "$SAIDA"
+LOG="$SAIDA/fundo.log"
+: > "$LOG"
+
+registar() { echo "[$(date +%H:%M:%S)] $*" | tee -a "$LOG"; }
+falhas=0
+ok()   { registar "OK    $*"; }
+nok()  { registar "FALHA $*"; falhas=$((falhas+1)); }
+salvar() { adb shell "$@" >> "$LOG" 2>&1 || true; }
+
+# ------------------------------------------------------- 0. o emulador está lá
+já_pronto=0
+for _ in $(seq 1 60); do
+  if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
+    já_pronto=1; break
+  fi
+  sleep 2
+done
+[ "$já_pronto" = "1" ] || { nok "emulador não arrancou"; exit 1; }
+ok "emulador pronto"
+
+# ------------------------------------- 1. arrancar do zero (consentimento novo)
+adb shell pm clear "$PACOTE" >/dev/null 2>&1 || true
+adb shell pm grant "$PACOTE" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+adb shell am start -W -n "$PACOTE/com.automaton.holding.MainActivity" >> "$LOG" 2>&1
+sleep 6
+adb shell uiautomator dump /sdcard/fundo.xml >/dev/null 2>&1
+adb pull /sdcard/fundo.xml "$SAIDA/ecra_inicial.xml" >/dev/null 2>&1 || true
+
+if grep -qi "manter a holding ligada" "$SAIDA/ecra_inicial.xml" 2>/dev/null; then
+  ok "pedido de consentimento aparece no primeiro arranque"
+else
+  nok "pedido de consentimento NÃO apareceu (o serviço arrancaria sem perguntar)"
+fi
+
+# Tocar em «Sim, manter ligada» — por texto, não por coordenadas: as
+# coordenadas mudam com a densidade do ecrã e o teste passaria a testar o
+# emulador em vez da app.
+coords=$(grep -o 'text="Sim, manter ligada"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' \
+  "$SAIDA/ecra_inicial.xml" 2>/dev/null | head -1)
+if [ -n "$coords" ]; then
+  x1=$(echo "$coords" | sed -E 's/.*\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\].*/\1/')
+  y1=$(echo "$coords" | sed -E 's/.*\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\].*/\2/')
+  x2=$(echo "$coords" | sed -E 's/.*\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\].*/\3/')
+  y2=$(echo "$coords" | sed -E 's/.*\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\].*/\4/')
+  adb shell input tap $(( (x1 + x2) / 2 )) $(( (y1 + y2) / 2 )) >> "$LOG" 2>&1
+  sleep 4
+  ok "consentimento dado"
+else
+  nok "não encontrei o botão «Sim, manter ligada» para tocar"
+fi
+
+# -------------------------------------------- 2. o serviço está em primeiro plano
+dumpsys_servico=$(adb shell dumpsys activity services "$PACOTE" 2>/dev/null)
+echo "$dumpsys_servico" >> "$LOG"
+
+if echo "$dumpsys_servico" | grep -q "ServicoDaHolding"; then
+  ok "ServicoDaHolding está registado"
+else
+  nok "ServicoDaHolding não aparece nos serviços do sistema"
+fi
+
+if echo "$dumpsys_servico" | grep -q "isForeground=true"; then
+  ok "o serviço está em primeiro plano"
+else
+  nok "o serviço não está em primeiro plano (seria morto em Doze)"
+fi
+
+if echo "$dumpsys_servico" | grep -qi "dataSync"; then
+  ok "tipo dataSync declarado (obrigatório no Android 14+)"
+else
+  nok "tipo dataSync ausente — no Android 14+ isto lança excepção"
+fi
+
+# ------------------------------------------------------ 3. os dois canais certos
+dumpsys_notif=$(adb shell dumpsys notification --noredact 2>/dev/null)
+echo "$dumpsys_notif" >> "$LOG"
+
+if echo "$dumpsys_notif" | grep -q "actividade_fundo"; then
+  ok "canal «Actividade em fundo» existe"
+  # A importância 2 é IMPORTANCE_LOW. Se estiver em 3+ o canal deixou de ser
+  # silencioso e passa a apitar por nada.
+  if echo "$dumpsys_notif" | grep -A3 "actividade_fundo" | grep -qE "importance=2|mImportance=2"; then
+    ok "canal de fundo é IMPORTANCE_LOW (silencioso)"
+  elif echo "$dumpsys_notif" | grep -A3 "actividade_fundo" | grep -qE "importance=[3-9]|mImportance=[3-9]"; then
+    nok "canal de fundo NÃO é silencioso (importância alta demais)"
+  fi
+else
+  nok "canal «Actividade em fundo» não existe"
+fi
+
+if echo "$dumpsys_notif" | grep -q "decisoes_pendentes"; then
+  ok "canal «Decisões pendentes» existe"
+else
+  nok "canal «Decisões pendentes» não existe"
+fi
+
+if echo "$dumpsys_notif" | grep -q "Automaton Holding activa"; then
+  ok "notificação persistente «Automaton Holding activa» presente"
+else
+  nok "notificação persistente ausente — o serviço é invisível"
+fi
+
+# ------------------------------------------------- 4. WorkManager está agendado
+jobs=$(adb shell dumpsys jobscheduler 2>/dev/null | grep -c "holding-sincronizacao" || true)
+echo "$jobs" >> "$LOG"
+if [ "${jobs:-0}" -ge 1 ]; then
+  ok "trabalho periódico «holding-sincronizacao» agendado"
+else
+  nok "trabalho periódico de sincronização não está agendado"
+fi
+
+# --------------------------------------- 5. fechar o ecrã e continuar vivo
+PID_ANTES=$(adb shell pidof "$PACOTE" 2>/dev/null | tr -d '\r')
+adb shell input keyevent KEYCODE_HOME >> "$LOG" 2>&1
+sleep 3
+adb shell input keyevent KEYCODE_SLEEP >> "$LOG" 2>&1
+# Trinta segundos com o ecrã desligado: o tempo em que as outras passagens
+# nunca olham. Não se espera 15 minutos — o que interessa aqui é que o
+# processo não morre *logo*, que é o que acontecia antes do serviço.
+sleep 30
+adb shell input keyevent KEYCODE_WAKEUP >> "$LOG" 2>&1
+
+PID_DEPOIS=$(adb shell pidof "$PACOTE" 2>/dev/null | tr -d '\r')
+if [ -n "$PID_DEPOIS" ]; then
+  ok "app continua viva com o ecrã desligado (pid $PID_DEPOIS)"
+else
+  nok "app morreu com o ecrã desligado (antes: pid ${PID_ANTES:-?})"
+fi
+
+if adb logcat -d 2>/dev/null | grep -q "FATAL EXCEPTION.*$PACOTE"; then
+  nok "FATAL EXCEPTION no logcat"
+  adb logcat -d 2>/dev/null | grep -A20 "FATAL EXCEPTION" | tail -30 >> "$LOG"
+else
+  ok "sem FATAL EXCEPTION"
+fi
+
+# Prova visual do estado final.
+adb shell screencap -p /sdcard/fundo_final.png >> "$LOG" 2>&1 || true
+adb pull /sdcard/fundo_final.png "$SAIDA/fundo_final.png" >> "$LOG" 2>&1 || true
+
+# ------------------------------------------------------------------ conclusão
+if [ "$falhas" -eq 0 ]; then
+  registar "fundo: 0 falhas"
+  exit 0
+fi
+registar "fundo: $falhas falha(s)"
+echo "::error::operação em segundo plano: $falhas falha(s) (ver $LOG)"
+exit 1

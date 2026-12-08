@@ -81,6 +81,40 @@ class ServicoDaHolding : Service() {
         return START_STICKY
     }
 
+    /**
+     * O sistema pediu para parar: o `dataSync` tem um limite de tempo.
+     *
+     * ## O limite que quase passou despercebido
+     *
+     * A partir do Android 15 (API 35 — o `targetSdk` deste APK), um serviço
+     * em primeiro plano do tipo `dataSync` **não pode correr mais de 6 horas
+     * em cada janela de 24**. Não é uma sugestão: o sistema chama este método
+     * e, se o serviço não parar, mata-o de qualquer forma.
+     *
+     * Um serviço que promete «nunca morre» e morre todos os dias às 6 horas
+     * seria pior do que não existir: quebra a promessa em silêncio e o
+     * Presidente só descobre quando perde uma decisão.
+     *
+     * A resposta honesta: parar quando o sistema manda, e contar com o
+     * `ArranqueNoBoot` + WorkManager para voltar. O WorkManager de 15 minutos
+     * é a via que **não tem este limite** — é por isso que ele existe, e não
+     * apenas como plano B do push.
+     */
+    override fun onTimeout(startId: Int) {
+        Log.i(TAG, "Limite de 6h do dataSync atingido: a parar o serviço.")
+        pararLimpo()
+    }
+
+    @Deprecated("Assinatura antiga, mantida porque o Android < 15 a chama.")
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        onTimeout(startId)
+    }
+
+    private fun pararLimpo() {
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
     private fun construirNotificacao(): Notification {
         val abrir = PendingIntent.getActivity(
             this, 0,

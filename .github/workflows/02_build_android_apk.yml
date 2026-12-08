@@ -1659,7 +1659,7 @@ jobs:
           # Uma linha só, sem continuações com `\`: o runner escreve este
           # bloco num ficheiro e executa-o; uma barra invertida a mais ou a
           # menos muda o significado em silêncio.
-          script: bash scripts/ci_emulator_all.sh /tmp/apk/app-debug.apk "$GITHUB_WORKSPACE/saida_emulador" "$GITHUB_WORKSPACE/saida_botoes" descartavel "$GITHUB_WORKSPACE/saida_profundo" "http://127.0.0.1:8000"
+          script: bash scripts/ci_emulator_all.sh /tmp/apk/app-debug.apk "$GITHUB_WORKSPACE/saida_emulador" "$GITHUB_WORKSPACE/saida_botoes" descartavel "$GITHUB_WORKSPACE/saida_profundo" "http://127.0.0.1:8000" "$GITHUB_WORKSPACE/saida_fundo"
 
       # ---------------------------------------------------------------------
       # Teste profundo: não pergunta «abriu?», pergunta «é verdade?».
@@ -1731,6 +1731,7 @@ jobs:
           cp -r "$GITHUB_WORKSPACE/saida_emulador/." .
           cp -r "$GITHUB_WORKSPACE/saida_botoes/." . 2>/dev/null || true
           cp -r "$GITHUB_WORKSPACE/saida_profundo/." . 2>/dev/null || true
+          cp -r "$GITHUB_WORKSPACE/saida_fundo/." . 2>/dev/null || true
           {
             echo "# Prova de execução no emulador"
             echo
