@@ -111,9 +111,27 @@ jobs:
           elif [ "$CODIGO" = "000" ]; then
             echo "vivo=false" >> "$GITHUB_OUTPUT"
             echo "o endereço publicado não responde: é preciso arrancar outro"
-          else
+          elif [ "$CODIGO" = "404" ]; then
+            # Servidor de uma versão anterior, sem `/auth/verificar`. Não é
+            # «vivo por omissão»: é «não consigo provar que serve», e um
+            # servidor que não se deixa provar não conta.
+            #
+            # Este ramo estava em falta e caía no `else`: um servidor antigo
+            # ficava declarado vivo para sempre, nunca era substituído, e o
+            # APK novo — que usa esta rota — encontrava 404 em cada tentativa
+            # de provar o token. O «nunca mais morrer» não pode depender de o
+            # servidor vivo ser da versão certa.
+            echo "vivo=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::servidor anterior a /auth/verificar (404) — arranca-se um actual"
+          elif [ "$CODIGO" = "200" ]; then
             echo "vivo=true" >> "$GITHUB_OUTPUT"
-            echo "escrita aceite (HTTP $CODIGO) — token do ficheiro é o que o servidor exige"
+            echo "vivo e provado (200 em /auth/verificar) — token do ficheiro é o que o servidor exige"
+          else
+            # Qualquer outro código não prova nada. Na dúvida arranca-se um
+            # servidor novo: dois servidores a servir custa menos do que
+            # nenhum, e o último a publicar ganha.
+            echo "vivo=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::resposta inesperada de /auth/verificar ($CODIGO) — arranca-se outro"
           fi
           echo "url=$URL" >> "$GITHUB_OUTPUT"
 
