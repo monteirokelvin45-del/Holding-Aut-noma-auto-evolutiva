@@ -413,6 +413,13 @@ class HoldingViewModel(application: Application) : AndroidViewModel(application)
                 api.reconfigurar(achado.url, token)
                 _origemDescoberta.value = achado.origem
                 _endpoint.value = api.endpointAtual()
+                // A app já tem para onde ligar: o diálogo «Ligar ao backend»
+                // deixa de fazer sentido e fecha-se sozinho. Sem esta linha,
+                // `erroDeLigacao` ficava true para sempre e o ecrã continuava
+                // a ser mostrado mesmo depois de ligado — foi o que o
+                // utilizador viu, com o endereço descoberto JÁ preenchido no
+                // campo e a app a pedir na mesma.
+                _erroDeLigacao.value = false
                 reiniciarTudo()
                 refreshAll()
             } catch (e: Exception) {
@@ -506,9 +513,30 @@ class HoldingViewModel(application: Application) : AndroidViewModel(application)
     private fun startPolling() {
         pollJob?.cancel()
         pollJob = scope.launch {
+            var falhasSeguidas = 0
             while (true) {
                 delay(20_000)
-                api.getSystemStatus().onSuccess { _status.value = it }
+                api.getSystemStatus()
+                    .onSuccess {
+                        _status.value = it
+                        falhasSeguidas = 0
+                    }
+                    .onFailure {
+                        falhasSeguidas++
+                        // O servidor público muda de endereço quando o run que
+                        // o serve termina. Nesse momento o APK não morre: fica
+                        // a bater no endereço velho e o utilizador vê «não
+                        // encontro…», com o endereço que veio do build e que
+                        // já morreu.
+                        //
+                        // Aqui resolve-se sozinho: ao terceiro ciclo falhado
+                        // (60 s), procura o endereço actual e liga-se. Só se
+                        // essa procura também falhar é que aparece o ecrã.
+                        if (falhasSeguidas >= 3) {
+                            falhasSeguidas = 0
+                            if (!_aDescobrir.value) descobrirBackend()
+                        }
+                    }
                 api.getTreasury().onSuccess { _treasury.value = it }
                 api.getApprovals().onSuccess { _approvals.value = it.items }
                 // O catálogo de agentes também é renovado.
