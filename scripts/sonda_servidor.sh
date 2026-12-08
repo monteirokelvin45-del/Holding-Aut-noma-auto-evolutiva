@@ -42,9 +42,30 @@ done
 echo
 echo "/api/timeline/fases -> $(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "${H[@]}" "$U/api/timeline/fases" 2>/dev/null || echo 000)"
 
+# ---------------------------------------------------------------- escrita
+# Ler não prova que a app funciona. Em 2026-12-08 esta sonda disse «serve» com
+# o APK a falhar todas as escritas: as rotas de leitura não pedem token e as de
+# escrita pedem. Um servidor que só serve para ler um ecrã não serve para nada.
+echo
+echo "  --- escrita (o que o botão «Ciclo» faz) ---"
+if [ -z "$T" ]; then
+  echo "  SEM TOKEN: não há como testar escrita"
+  escrita=401
+else
+  escrita=$(curl -s -o /tmp/resp_e.json -w '%{http_code}' --max-time 20 \
+    -X POST -H "Content-Type: application/json" \
+    -H "X-Automaton-Token: $T" -d '{}' "$U/cycle/run" 2>/dev/null || echo 000)
+  echo "  POST /cycle/run -> $escrita $(head -c 90 /tmp/resp_e.json 2>/dev/null)"
+fi
+
 echo
 if [ "$falhas" -eq 0 ] && [ "$ok_dados" -gt 0 ]; then
-  echo "RESULTADO: serve ($ok_dados rotas de dados com 200)"
+  case "$escrita" in
+    401|403)
+      echo "RESULTADO: serve para LER mas RECUSA escrita (token inválido) — o APK liga-se e não trabalha"
+      exit 1 ;;
+  esac
+  echo "RESULTADO: serve ($ok_dados rotas de dados com 200, escrita aceite)"
   exit 0
 fi
 echo "RESULTADO: NÃO serve (/health falhou=$falhas, rotas de dados ok=$ok_dados)"

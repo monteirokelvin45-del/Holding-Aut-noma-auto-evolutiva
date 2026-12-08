@@ -1,0 +1,97 @@
+# =============================================================================
+# Prova, contra o servidor REAL, que o token publicado serve para escrever.
+#
+# Nasceu de um defeito concreto: em 2026-12-08 a sonda dizia «serve» (5 rotas
+# de leitura a 200) e o APK falhava todas as escritas com 401. Leitura e escrita
+# usam caminhos diferentes de autenticação; testar uma não prova a outra.
+#
+# O veredicto fica em estado-servidor/token.json, com nome estável — os logs do
+# runner não são alcançáveis por API neste ambiente.
+# =============================================================================
+name: 05 · Provar o token de escrita
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "40 * * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: provar-token
+  cancel-in-progress: true
+
+jobs:
+  provar:
+    name: POST /cycle/run com o token publicado
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ler a ligação publicada
+        id: lig
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          set -uo pipefail
+          LIG=$(curl -sf --max-time 20 -H "Accept: application/vnd.github.raw+json" \
+            "https://api.github.com/repos/${REPO}/contents/ligacao.json?ref=estado-servidor" || true)
+          echo "url=$(printf '%s' "$LIG" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("url",""))' 2>/dev/null)" >> "$GITHUB_OUTPUT"
+          echo "token=$(printf '%s' "$LIG" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("token_publico",""))' 2>/dev/null)" >> "$GITHUB_OUTPUT"
+
+      - name: Provar escrita
+        id: prova
+        env:
+          URL: ${{ steps.lig.outputs.url }}
+          TOKEN: ${{ steps.lig.outputs.token }}
+        run: |
+          set -uo pipefail
+          if [ -z "${URL:-}" ]; then
+            echo "resultado=sem_publicacao" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          bash scripts/sonda_token.sh "$URL" "${TOKEN:-}" | tee /tmp/token.txt
+          rc=${PIPESTATUS[0]}
+          if [ "$rc" -eq 0 ]; then
+            echo "resultado=escrita_ok" >> "$GITHUB_OUTPUT"
+          else
+            echo "resultado=escrita_recusada" >> "$GITHUB_OUTPUT"
+          fi
+          exit 0   # o registo abaixo não pode depender disto
+
+      - name: Registar no ramo estado-servidor
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          URL: ${{ steps.lig.outputs.url }}
+          RESULTADO: ${{ steps.prova.outputs.resultado }}
+        run: |
+          set -uo pipefail
+          (
+            cd /tmp && rm -rf pt && mkdir pt && cd pt
+            git init -q -b estado-servidor
+            python3 "$GITHUB_WORKSPACE/scripts/registar_token.py" "$URL" "$RESULTADO" >/dev/null
+            git add -A
+            git -c user.email=ci@automaton -c user.name=ci commit -q -m "token: $RESULTADO" || exit 0
+            git push -f "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" estado-servidor >/dev/null 2>&1 \
+              && echo "publicado em estado-servidor/token.json" || echo "AVISO: não consegui publicar"
+          )
+
+      - name: Resumo
+        if: always()
+        run: |
+          {
+            echo "## Token de escrita"
+            echo
+            echo "| Campo | Valor |"
+            echo "|---|---|"
+            echo "| Endereço | \`${{ steps.lig.outputs.url }}\` |"
+            echo "| Resultado | **${{ steps.prova.outputs.resultado }}** |"
+            echo
+            echo '```'
+            cat /tmp/token.txt 2>/dev/null || echo "(sem saída)"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

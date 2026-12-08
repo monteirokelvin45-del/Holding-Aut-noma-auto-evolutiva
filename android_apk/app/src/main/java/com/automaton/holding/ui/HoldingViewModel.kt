@@ -409,6 +409,32 @@ class HoldingViewModel(application: Application) : AndroidViewModel(application)
                 // Só se guarda depois de responder: nunca se fixa um endereço
                 // que não foi confirmado.
                 val token = achado.token.ifBlank { EndpointSettings.lerToken(contexto) }
+
+                // PROVAR QUE O TOKEN SERVE PARA ESCREVER, não só para ler.
+                //
+                // A descoberta testa `/health`, e `/health` não pede token. Em
+                // 2026-12-08 a app ficou «ligada» (Wi-Fi verde, timeline a
+                // rolar) e a falhar tudo o que escrevia: «token do APK
+                // inválido». O utilizador viu exactamente isso ao carregar em
+                // «Ciclo». Um teste que só cobre a leitura aprova um produto
+                // que não funciona.
+                //
+                // Testa-se sem efeito nenhum: `POST /cycle/run` com corpo vazio
+                // devolve 422 quando o token é aceite e o corpo é inválido;
+                // 401 quando o token é recusado. Nunca corre um ciclo.
+                val tokenServe = withContext(Dispatchers.IO) {
+                    api.tokenAceitoParaEscrita()
+                }
+                if (!tokenServe) {
+                    _diagnostico.value = "o servidor recusou o token de escrita — " +
+                        "não fixo um endereço onde a app não pode trabalhar"
+                    registerError("descoberta", IllegalStateException(
+                        "token recusado pelo servidor (401). O servidor publicado e o " +
+                            "token publicado não combinam; é preciso um run novo."
+                    ))
+                    return@launch
+                }
+
                 EndpointSettings.gravar(contexto, achado.url, token)
                 api.reconfigurar(achado.url, token)
                 _origemDescoberta.value = achado.origem

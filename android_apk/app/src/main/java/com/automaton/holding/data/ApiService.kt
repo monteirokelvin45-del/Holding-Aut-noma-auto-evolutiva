@@ -732,6 +732,44 @@ class ApiService(
     private val emptyBody get() = "{}".toRequestBody(jsonMedia)
 
     // ------------------------------------------------------------- sistema
+    /**
+     * O token serve para **escrever**?
+     *
+     * Existe porque `/health` não pede token e o APK se dava por ligado com um
+     * token que o servidor recusava em tudo o que escrevia — medido em
+     * 2026-12-08: Wi-Fi verde, timeline a rolar, e «token do APK inválido» ao
+     * carregar em «Ciclo».
+     *
+     * O teste NÃO tem efeito: `/cycle/run` com corpo vazio devolve 422 (corpo
+     * inválido) quando o token é aceite e 401 quando é recusado. Um ciclo
+     * nunca chega a correr. Qualquer resposta que não seja 401/403 conta como
+     * «o token passou a autenticação» — 422, 400, 200, o que for: o que se está
+     * a medir é a autenticação, não a rota.
+     *
+     * Devolve `true` também quando o servidor não exige token (rotas abertas
+     * sem `API_ACCESS_TOKEN` definido): aí não há nada a provar.
+     */
+    suspend fun tokenAceitoParaEscrita(): Boolean = withContext(Dispatchers.IO) {
+        if (!temEndereco) return@withContext false
+        try {
+            val corpo = """{}""".toRequestBody(
+                "application/json; charset=utf-8".toMediaType()
+            )
+            val pedido = requestBuilder("/cycle/run").post(corpo).build()
+            client.newCall(pedido).execute().use { resposta ->
+                when (resposta.code) {
+                    401, 403 -> false
+                    else -> true
+                }
+            }
+        } catch (e: Exception) {
+            // Falha de rede não é prova de token errado. Não se bloqueia a
+            // ligação por causa disso: o polling apanha o problema.
+            Log.w(TAG, "sonda de token inconclusiva: ${e.message}")
+            true
+        }
+    }
+
     suspend fun health(): Result<HealthResponse> =
         execute(requestBuilder("/health").get().build()) { text ->
             json.decodeFromString(HealthResponse.serializer(), text)
