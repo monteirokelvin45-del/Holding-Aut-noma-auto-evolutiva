@@ -251,6 +251,43 @@ Detalhes e hashes: [`docs/stack_audit.md`](docs/stack_audit.md).
 O **botão vermelho** no canto superior direito congela o sistema em menos de um
 segundo; volta a tocar para libertar.
 
+### A app liga-se sozinha (Fase 3)
+
+Desde a versão com «posto de comando», **não há ecrã a pedir o endereço do
+backend**. A app sonda `/health` no arranque e, se não responder, procura o
+servidor sozinha — na publicação do servidor, no endereço do build e nos
+**últimos 3 endereços que já funcionaram**.
+
+Quem precisar mesmo de escrever um endereço à mão vai a
+**Configurações → Avançado**, atrás do ícone de ligação na barra do topo. Fica
+fechado por omissão: quem nunca o abrir nunca vê um campo de texto.
+
+Detalhe e limites em [`docs/FASE3_APK_V2.md`](docs/FASE3_APK_V2.md).
+
+---
+
+## 📅 Agenda no telefone, sem Google Calendar nem Notion
+
+O Google Calendar e o Notion não ligaram, e o pedido foi resolver **sem** eles.
+A app servidor publica a agenda em iCalendar:
+
+```bash
+GET /api/v1/cloud/agenda.ics?token=SEU_TOKEN
+```
+
+Subscreva esse URL no Google Calendar, Apple Calendar ou Outlook e passa a ver,
+no calendário que já abre todos os dias, as **aprovações pendentes** (críticos
+primeiro) e a **hora do próximo ciclo**. Sem OAuth, sem conta de serviço, sem
+nada que possa ficar por ligar.
+
+O token vai no URL porque **clientes de calendário não enviam cabeçalhos**. É
+uma excepção limitada a esta rota, que só serve a agenda; o caminho normal
+continua a ser `X-Automaton-Token`.
+
+As alternativas que a pesquisa encontrou (e as que foram recusadas, com
+licença e motivo) estão em
+[`docs/SUBSTITUTOS_SEM_INTEGRACOES.md`](docs/SUBSTITUTOS_SEM_INTEGRACOES.md).
+
 ---
 
 ## 🔌 API (resumo)

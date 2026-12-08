@@ -19,7 +19,7 @@ class HistoricoDeEnderecosTest {
 
     @Test
     fun `um endereco novo entra a frente`() {
-        val r = HistoricoDeEnderecosRegras.ordenar(listOf("https://a"), "https://b")
+        val r = HistoricoDeEnderecosRegras.ordenar(listOf("https://a"), "https://b", maximo = 3)
         assertEquals(listOf("https://b", "https://a"), r)
     }
 
@@ -37,7 +37,7 @@ class HistoricoDeEnderecosTest {
     fun `nunca passa do maximo`() {
         var lista = listOf<String>()
         for (i in 1..10) {
-            lista = HistoricoDeEnderecosRegras.ordenar(lista, "https://s$i")
+            lista = HistoricoDeEnderecosRegras.ordenar(lista, "https://s$i", maximo = 3)
         }
         assertEquals(3, lista.size)
         assertEquals("https://s10", lista.first())
@@ -46,13 +46,13 @@ class HistoricoDeEnderecosTest {
     @Test
     fun `endereco vazio ou em branco nao entra`() {
         val antes = listOf("https://a")
-        assertEquals(antes, HistoricoDeEnderecosRegras.ordenar(antes, "   "))
-        assertEquals(antes, HistoricoDeEnderecosRegras.ordenar(antes, ""))
+        assertEquals(antes, HistoricoDeEnderecosRegras.ordenar(antes, "   ", maximo = 3))
+        assertEquals(antes, HistoricoDeEnderecosRegras.ordenar(antes, "", maximo = 3))
     }
 
     @Test
     fun `a barra final nao cria duplicados`() {
-        val r = HistoricoDeEnderecosRegras.ordenar(listOf("https://a"), "https://a/")
+        val r = HistoricoDeEnderecosRegras.ordenar(listOf("https://a"), "https://a/", maximo = 3)
         assertEquals(listOf("https://a"), r)
     }
 
@@ -61,8 +61,9 @@ class HistoricoDeEnderecosTest {
         // O cenário real: a app estava em C, C morreu, e a publicação diz D
         // (que também não responde). Os candidatos ainda têm de incluir C.
         val historico = HistoricoDeEnderecosRegras.ordenar(
-            HistoricoDeEnderecosRegras.ordenar(listOf("https://a"), "https://b"),
+            HistoricoDeEnderecosRegras.ordenar(listOf("https://a"), "https://b", maximo = 3),
             "https://c",
+            maximo = 3,
         )
         val candidatos = HistoricoDeEnderecosRegras.juntar(
             urlActual = "https://d",
