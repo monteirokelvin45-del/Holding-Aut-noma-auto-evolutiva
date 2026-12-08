@@ -33,6 +33,30 @@ isto — é o que deve usar.
 Já tem uma instalada? Instale por cima. A chave é sempre a mesma, por isso o
 Android aceita a actualização sem desinstalar.
 
+## Esta versão liga-se sozinha — e continua a ligar-se quando o endereço muda
+
+O APK traz o endereço dentro dele. Abre, liga-se, e mostra os dados.
+
+**E se o endereço mudar** (acontece quando o servidor muda de casa): a app
+detecta em ~60 segundos que a ligação caiu, procura o endereço actual sozinha e
+volta a ligar-se. Não é preciso carregar em nada, nem reinstalar.
+
+**O que já não acontece:**
+- o ecrã «Ligar ao backend» não fica aberto depois de a app estar ligada — era
+  um defeito: a app descobria o endereço, gravava-o, e o diálogo continuava a
+  pedir (visto no telemóvel em 2026-12-08);
+- o APK não é mais compilado antes de o servidor ter publicado o endereço. Foi
+  exactamente isso que produziu o APK que dizia «não encontro
+  letters-husband-olympus-intimate…»: o build começou às 03:59:29 e o
+  endereço só foi publicado às 03:59:49. O build passou a esperar.
+
+### Se mesmo assim aparecer o ecrã
+
+Carregue em **Descobrir**. Ele lê o endereço actual de
+`estado-servidor/ligacao.json`. Se nem isso resultar, o servidor está mesmo em
+baixo e o passo seguinte é arrancar outro (workflow «04 · Manter o servidor no
+ar»).
+
 ## Esta versão já traz o servidor — não precisa escrever nada
 
 O APK é compilado **com o endereço e o token do servidor** dentro dele. Abre e
@@ -41,7 +65,7 @@ liga-se sozinho. Não aparece o ecrã «Ligar ao backend» a pedir um URL.
 Confirmado no ficheiro entregue, não em logs:
 
 ```
-URL no APK:    https://printer-considering-exactly-illustrations.trycloudflare.com
+URL no APK:    https://letters-husband-olympus-intimate.trycloudflare.com
 Token no APK:  apk-token-publico   (2 ocorrências no DEX)
 ```
 
@@ -151,8 +175,8 @@ estiver a usar um link de versão exacta antigo.
 
 ```
 ficheiro      automaton-holding.apk
-bytes         21 198 480
-sha256        19c2fb56e002a0026ef7f12aaaa27bba2e65987eaacd8ea8d4617cd15bbf63d6
+bytes         21 198 412
+sha256        59f9fae2efa82ab0d39225809d3555e06e69616b7d5a0b4fbf0a43acd7961ca8
               (= SHA256SUMS publicado na release e no ramo apk-artifact)
 pacote        com.automaton.holding.debug
 versionName   v139a909-2-g0342f6c-2-gbf5be0c-5-ge7cdfb6-2-g40e5388-4-ge8786e0-2-g9d0d148
