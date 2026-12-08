@@ -82,14 +82,34 @@ jobs:
             echo "não há endereço publicado"
             exit 0
           fi
-          CODIGO=$(curl -s -o /dev/null -w '%{http_code}' --max-time 25 \
-            -H "X-Automaton-Token: ${TOKEN}" "$URL/health" 2>/dev/null || echo 000)
-          echo "endereço publicado: $URL -> HTTP $CODIGO"
-          if [ "$CODIGO" = "200" ]; then
-            echo "vivo=true" >> "$GITHUB_OUTPUT"
-          else
+          # «Vivo» tem de significar «serve para trabalhar», não «responde».
+          #
+          # Antes este passo fazia `GET /health` — que NÃO usa token — e dava o
+          # servidor por vivo. Em 2026-12-08 o servidor estava «vivo» por este
+          # critério e recusava todas as escritas do APK: o utilizador via
+          # «token do APK inválido» e nenhum sistema dizia que algo estava mal.
+          # A leitura e a escrita têm caminhos de autenticação diferentes;
+          # verificar uma e concluir a outra é como trancar a porta e deixar a
+          # janela aberta.
+          #
+          # Agora: pedido de escrita sem efeito (`POST /cycle/run` com corpo
+          # vazio). 401 = token do ficheiro não serve = servidor inútil para o
+          # APK, mesmo que o /health esteja a 200.
+          CODIGO=$(curl -s -o /tmp/vivo.json -w '%{http_code}' --max-time 25 \
+            -X POST -H "Content-Type: application/json" \
+            -H "X-Automaton-Token: ${TOKEN}" \
+            -d '{}' "$URL/cycle/run" 2>/dev/null || echo 000)
+          echo "endereço publicado: $URL -> escrita HTTP $CODIGO"
+          if [ "$CODIGO" = "401" ] || [ "$CODIGO" = "403" ]; then
+            echo "vivo=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::O servidor responde mas RECUSA o token publicado ($CODIGO)."
+            echo "           Está vivo para ler e inútil para trabalhar — arranca outro."
+          elif [ "$CODIGO" = "000" ]; then
             echo "vivo=false" >> "$GITHUB_OUTPUT"
             echo "o endereço publicado não responde: é preciso arrancar outro"
+          else
+            echo "vivo=true" >> "$GITHUB_OUTPUT"
+            echo "escrita aceite (HTTP $CODIGO) — token do ficheiro é o que o servidor exige"
           fi
           echo "url=$URL" >> "$GITHUB_OUTPUT"
 
@@ -126,6 +146,10 @@ jobs:
             "https://api.github.com/repos/${REPO}/contents/ligacao.json?ref=estado-servidor" \
             | python3 -c 'import json,sys;print(json.load(sys.stdin).get("token_publico",""))' 2>/dev/null || true)
           bash scripts/sonda_servidor.sh "$URL" "${TOKEN:-}"
+          # E a prova que interessa ao APK: o token publicado abre a ESCRITA.
+          # Corre depois da sonda de rotas para o log dizer as duas coisas
+          # separadas quando uma delas falhar.
+          bash scripts/sonda_token.sh "$URL" "${TOKEN:-}"
 
       - name: Resumo
         if: always()

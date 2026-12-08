@@ -38,6 +38,10 @@ object EndpointSettings {
         return sugestaoDoBuild
     }
 
+    /** Token com que este APK foi compilado, sem consultar o telefone. */
+    val tokenDoBuild: String
+        get() = BuildConfig.API_TOKEN.trim()
+
     fun lerToken(context: Context): String {
         val guardado = prefs(context).getString(CHAVE_TOKEN, null)?.trim().orEmpty()
         if (guardado.isNotBlank()) return guardado

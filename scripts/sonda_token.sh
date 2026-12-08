@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Testa o token de ESCRITA que o APK vai usar — não só a leitura.
+# Prova, contra o servidor REAL, que o token publicado serve para ESCREVER.
 #
 # Porque existe: em 2026-12-08 o APK ligava-se (Wi-Fi verde, timeline a rolar) e
 # falhava em tudo o que escrevia: «token do APK inválido (X-Automaton-Token)».
@@ -8,18 +8,38 @@
 # portanto dizia «serve» com a app meio avariada. A leitura não usa o token; a
 # escrita sim. «Serve para ler» e «serve para trabalhar» são coisas diferentes.
 #
-# A escrita testa-se com um pedido que NÃO muda nada: `POST /cycle/run` com o
-# corpo vazio devolve 422 (validação) se o token estiver certo, e 401 se estiver
-# errado. Nunca corre um ciclo a sério.
+# Duas provas independentes, porque uma delas pode estar a mentir:
+#   1. IMPRESSÃO — o `/health` devolve `token_exigido` (sha256 truncado do
+#      token que o servidor exige). Se a impressão do token publicado não
+#      coincidir, não é preciso fazer mais nenhum pedido para saber que está
+#      errado. E se coincidir, sabe-se PORQUE é que o próximo pedido corre bem.
+#   2. ESCRITA — `POST /cycle/run` com o corpo vazio: 422/400 = autenticação
+#      passou e o corpo é que foi recusado; 401/403 = token recusado. Nunca
+#      corre um ciclo a sério.
 #
 # Uso: bash scripts/sonda_token.sh <url> <token>
+# Saída: 0 = aceite · 1 = recusado · 2 = inconclusivo (sem resposta)
 # =============================================================================
 set -uo pipefail
 U="${1%/}"
 T="${2:-}"
 
 echo "url: $U"
-echo "token: ${T:+enviado (${#T} caracteres)}${T:-VAZIO}"
+if [ -n "$T" ]; then echo "token: enviado (${#T} caracteres)"; else echo "token: VAZIO"; fi
+
+# Impressão do token que temos. tem de ser a MESMA função do backend e do
+# publicar_ligacao.py: sha256 em hexadecimal, primeiros 12 caracteres.
+# Se estas três implementações divergirem, a comparação passa a dar «não
+# coincide» com o token certo — e uma sonda que grita sem motivo é uma sonda
+# que se aprende a ignorar. Por isso o algoritmo está escrito aqui, ao lado.
+impressao() {
+  # python3 e não sha256sum/shasum: `sha256sum` não existe no macOS e o
+  # `shasum` não existe no runner Linux. Uma sonda que diz «?» no portátil do
+  # utilizador não serve. O python3 é o mesmo que já corre o resto dos scripts.
+  python3 -c 'import hashlib,sys; print(hashlib.sha256(sys.argv[1].encode()).hexdigest()[:12])' "$1" 2>/dev/null
+}
+IMPRESSO_TEMOS=$(impressao "$T")
+echo "impressão do token enviado: ${IMPRESSO_TEMOS:-?}"
 echo
 
 # Uma rota de leitura que NÃO exige token — serve de controlo.
@@ -43,9 +63,25 @@ codigo_de() {  # $1 = ficheiro com o código
   esac
 }
 
-curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$U/health" > /tmp/t_health.c 2>/dev/null
+curl -s -o /tmp/h_tok.json -w '%{http_code}' --max-time 20 "$U/health" > /tmp/t_health.c 2>/dev/null
 leitura=$(codigo_de /tmp/t_health.c)
+IMPRESSO_SERVIDOR=""
+if [ "$leitura" = "200" ]; then
+  IMPRESSO_SERVIDOR=$(python3 - <<'PY' 2>/dev/null || true
+import json
+try:
+    with open("/tmp/h_tok.json", encoding="utf-8", errors="ignore") as f:
+        print(json.load(f).get("token_exigido", ""))
+except Exception:
+    print("")
+PY
+)
+fi
 echo "  controlo  GET  /health                -> $leitura  (não usa token)"
+echo "  servidor  token_exigido               -> ${IMPRESSO_SERVIDOR:-<não anunciado>}"
+if [ -n "$IMPRESSO_TEMOS" ]; then
+  echo "  temos     impressão do token enviado  -> $IMPRESSO_TEMOS"
+fi
 
 # A prova: escrita com o token. 422 = token aceite e corpo recusado; 401 =
 # token recusado. Qualquer outro código é inesperado e é reportado.
@@ -90,5 +126,16 @@ if [ "$outra" = "401" ] || [ "$outra" = "403" ]; then
   exit 1
 fi
 
-echo "RESULTADO: token ACEITE (escrita autorizada, corpo validado)"
+# A escrita passou. Agora a pergunta que interessa para o telemóvel: é este o
+# token que o servidor diz exigir? Um 401 de outra camada (proxy, kill switch)
+# não chega para afirmar que os dois valores coincidem.
+if [ -n "$IMPRESSO_SERVIDOR" ] && [ "$IMPRESSO_SERVIDOR" != "$IMPRESSO_TEMOS" ]; then
+  echo "RESULTADO: INCOERENTE — a escrita passou mas a impressão não coincide."
+  echo "           Servidor: $IMPRESSO_SERVIDOR · publicado: $IMPRESSO_TEMOS"
+  echo "           Isto significa que o servidor em $U não é o que publicou este"
+  echo "           token, ou que o /health está desactualizado."
+  exit 1
+fi
+
+echo "RESULTADO: token ACEITE (escrita autorizada, corpo validado${IMPRESSO_SERVIDOR:+, impressão confirmada $IMPRESSO_SERVIDOR})"
 exit 0

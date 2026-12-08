@@ -219,6 +219,26 @@ for _ in $(seq 1 5); do
     *) TOKEN_OK="sim"; echo "  token aceite para escrita (código $CODIGO_TOK)"; break ;;
   esac
 done
+# Prova complementar: a IMPRESSÃO que o backend anuncia no /health tem de ser
+# a do token que se vai publicar. A prova de escrita acima diz «este token
+# abre a porta»; esta diz «é a mesma porta que o telemóvel vai ver». Sem a
+# segunda, um proxy ou um backend diferente no mesmo túnel passariam a
+# primeira sem que o APK ficasse a funcionar.
+IMPRESSO_ENTREGA=$(python3 -c 'import hashlib,sys;print(hashlib.sha256(sys.argv[1].encode()).hexdigest()[:12])' "$TOKEN_ENTREGA" 2>/dev/null)
+IMPRESSO_SERVIDOR=$(curl -s --max-time 8 "http://127.0.0.1:$PORTA/health" 2>/dev/null \
+  | python3 -c 'import json,sys
+try: print(json.load(sys.stdin).get("token_exigido",""))
+except Exception: print("")' 2>/dev/null)
+if [ -n "$IMPRESSO_SERVIDOR" ] && [ "$IMPRESSO_SERVIDOR" != "$IMPRESSO_ENTREGA" ]; then
+  echo "ERRO: o backend exige um token com impressão $IMPRESSO_SERVIDOR,"
+  echo "      mas ia publicar-se um com impressão $IMPRESSO_ENTREGA."
+  publicar_falha "impressão do token publicado não coincide com a que o backend exige"
+  kill "$TUNEL_PID" "$BACKEND_PID" 2>/dev/null
+  exit 1
+fi
+echo "  impressão do token a publicar: ${IMPRESSO_ENTREGA:-?} (servidor: ${IMPRESSO_SERVIDOR:-não anuncia})"
+export IMPRESSO_ENTREGA
+
 if [ "$TOKEN_OK" != "sim" ]; then
   echo "ERRO: o token que ia ser publicado NÃO é aceite por este backend."
   echo "      Publicá-lo daria um APK que se liga e não trabalha."
@@ -254,13 +274,32 @@ cat /tmp/ligacao.env
 # só se conhece no fim não serve para nada — o utilizador quer ligar-se já.
 if [ -n "${GITHUB_REPOSITORY:-}" ] && [ -n "${GH_TOKEN:-}" ]; then
   (
-    cd /tmp && rm -rf pub_estado && mkdir pub_estado && cd pub_estado
-    git init -q -b estado-servidor
+    # Clonar, escrever o ficheiro, remover o aviso de expiração, enviar.
+    #
+    # `git init` + `push -f` (o que aqui estava) apaga TUDO o que não esteja
+    # no directório temporário. Dois efeitos reais, ambos medidos:
+    #   * `README.md` desaparecia do ramo;
+    #   * o `expirada.json` de um servidor anterior continuava a dizer «já não
+    #     serve» ao lado de uma ligação que serve — duas verdades opostas no
+    #     mesmo ramo, e nada dizia qual valia.
+    cd /tmp && rm -rf pub_estado
+    if ! git clone -q --depth 1 --branch estado-servidor \
+        "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" pub_estado 2>/dev/null; then
+      # O ramo pode não existir ainda (primeiro servidor). Aí cria-se.
+      mkdir -p pub_estado && cd pub_estado && git init -q -b estado-servidor
+      git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+    else
+      cd pub_estado || exit 0
+      git checkout -q -B estado-servidor 2>/dev/null || true
+    fi
     python3 "$RAIZ/scripts/publicar_ligacao.py" \
       "$URL_PUBLICO" "$TOKEN_ENTREGA" "$MINUTOS" >/dev/null
+    # A ligação nova contradiz o aviso de expiração antigo: sai.
+    git rm -q --ignore-unmatch expirada.json
     git add -A
     git -c user.email=ci@automaton -c user.name=ci commit -q -m "ligacao $URL_PUBLICO" || true
-    git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" estado-servidor >/dev/null 2>&1 \
+    git push -q origin estado-servidor 2>/dev/null \
+      || git push -q -f origin estado-servidor 2>/dev/null \
       && echo "URL publicado no ramo estado-servidor" \
       || echo "AVISO: não consegui publicar o URL no ramo (o resumo do run continua a ter)"
   ) &
@@ -308,13 +347,21 @@ while [ "$(date +%s)" -lt "$FIM" ]; do
     if [ "$NO_RAMO" != "$URL_PUBLICO" ]; then
       echo "publicação no ramo aponta para '${NO_RAMO:-<nada>}' — a republicar este túnel"
       (
-        cd /tmp && rm -rf pub_re && mkdir pub_re && cd pub_re
-        git init -q -b estado-servidor
+        cd /tmp && rm -rf pub_re
+        if ! git clone -q --depth 1 --branch estado-servidor \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" pub_re 2>/dev/null; then
+          mkdir -p pub_re && cd pub_re && git init -q -b estado-servidor
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+        else
+          cd pub_re || exit 0
+          git checkout -q -B estado-servidor 2>/dev/null || true
+        fi
         python3 "$RAIZ/scripts/publicar_ligacao.py" "$URL_PUBLICO" "$TOKEN_ENTREGA" "$MINUTOS" >/dev/null
+        git rm -q --ignore-unmatch expirada.json
         git add -A
         git -c user.email=ci@automaton -c user.name=ci commit -q -m "republicar $URL_PUBLICO" || exit 0
-        git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
-          estado-servidor 2>/dev/null && echo "republicado" || echo "AVISO: republicação falhou"
+        git push -q origin estado-servidor 2>/dev/null \
+          && echo "republicado" || echo "AVISO: republicação falhou"
       )
     fi
   fi
@@ -384,15 +431,29 @@ if [ -n "${GITHUB_REPOSITORY:-}" ] && [ -n "${GH_TOKEN:-}" ]; then
 fi
 
 if [ "$RETIRAR" = "sim" ]; then
+  # CLONAR o ramo e remover só o `ligacao.json`. Um `git init` num directório
+  # vazio seguido de `push -f` substitui o ramo inteiro — e levava consigo o
+  # `README.md` e tudo o que lá estivesse. Medido em 2026-12-08 09:39:55: o
+  # ramo ficou reduzido a `expirada.json`.
+  #
+  # Não é só arrumação: o `expirada.json` guarda o endereço que morreu, e é
+  # por ele que o build sabe para onde o APK deve apontar enquanto não houver
+  # servidor. Sem `ligacao.json` E sem `expirada.json`, o build não tem nada.
   (
-    cd /tmp && rm -rf pub_fim && mkdir pub_fim && cd pub_fim
-    git init -q -b estado-servidor
+    cd /tmp && rm -rf pub_fim
+    git clone -q --depth 1 --branch estado-servidor \
+      "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" pub_fim \
+      || git clone -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" pub_fim
+    cd pub_fim || exit 0
+    git checkout -q -B estado-servidor 2>/dev/null || true
     python3 "$RAIZ/scripts/publicar_expiracao.py" "$URL_PUBLICO" >/dev/null
+    # Retirar a ligação, não o ramo. Quem lê o `expirada.json` fica a saber o
+    # endereço antigo (útil para o build) e ninguém fica a bater num túnel morto.
+    git rm -q --ignore-unmatch ligacao.json
     git add expirada.json
     git -c user.email=ci@automaton -c user.name=ci commit -q -m "servidor encerrado" || true
-    git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
-      estado-servidor 2>/dev/null \
-      && echo "publicação retirada (expirada.json escrito)" \
+    git push -q origin estado-servidor 2>/dev/null \
+      && echo "publicação retirada (expirada.json escrito; ligacao.json removido)" \
       || echo "AVISO: não consegui retirar a publicação"
   ) || true
 fi

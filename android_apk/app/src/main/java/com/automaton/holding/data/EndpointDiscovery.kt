@@ -63,12 +63,35 @@ object EndpointDiscovery {
         /** github_gist | ultimo_bom | variante | manual */
         val origem: String,
         val confianca: Int,
+        /**
+         * Token que veio **com este endereço** (do `ligacao.json`), não o que
+         * estava guardado no telemóvel.
+         *
+         * O campo existe por um defeito medido: a descoberta substituía o
+         * endereço e mantinha o token antigo. Como o `/health` não devolve
+         * token nenhum, `achado.token` vinha vazio e a app ia buscar o valor
+         * guardado — de um servidor anterior. Resultado: endereço novo, token
+         * velho, 401 em tudo o que escreve, e a app a dizer-se «ligada».
+         *
+         * Endereço e token são publicados juntos; têm de viajar juntos.
+         */
+        val token: String = "",
     )
 
     data class Resultado(
         val url: String,
         val origem: String,
         val token: String,
+        /**
+         * De onde veio o token que ficou em [token]: `publicacao`, `build`,
+         * `guardado`… A app mostra-o quando muda de servidor.
+         */
+        val origemToken: String = "",
+        /**
+         * Impressão do token que o servidor deste endereço exige. Vazio se o
+         * servidor não anuncia nenhuma (sem token, ou versão antiga).
+         */
+        val tokenExigido: String = "",
         /** Candidatos que responderam, do melhor para o pior. */
         val tentados: List<String>,
         val falhas: Map<String, String>,
@@ -107,12 +130,12 @@ object EndpointDiscovery {
             null
         }
         if (publicacao != null) {
-            lista += Candidato(publicacao.first, "publicacao", 120)
+            lista += Candidato(publicacao.first, "publicacao", 120, publicacao.second)
         }
 
         val doGist = if (gistId.isNotBlank()) lerGist(gistId) else null
         if (doGist != null) {
-            lista += Candidato(doGist.first, "github_gist", 100)
+            lista += Candidato(doGist.first, "github_gist", 100, doGist.second)
         }
 
         if (ultimoUrl.isNotBlank() && ultimoUrl != doGist?.first) {
@@ -294,6 +317,8 @@ object EndpointDiscovery {
                         url = c.url,
                         origem = c.origem,
                         token = estado.token,
+                        origemToken = if (c.token.isNotBlank()) c.origem else "",
+                        tokenExigido = estado.tokenExigido,
                         tentados = tentados,
                         falhas = falhas,
                     )
@@ -304,8 +329,17 @@ object EndpointDiscovery {
         return null
     }
 
+    /**
+     * O `/health` devolve `token_exigido`: os primeiros 12 caracteres do
+     * sha256 do token que o servidor exige. NUNCA o token. É o que permite
+     * comparar «o token que tenho» com «o token que este servidor aceita» sem
+     * ter de descobrir por tentativa e erro num 401.
+     *
+     * Vazio = servidor sem token configurado (escrita aberta) ou servidor
+     * antigo que ainda não publica este campo. Nos dois casos não se compara.
+     */
     sealed interface EstadoSaude {
-        data class Ok(val token: String) : EstadoSaude
+        data class Ok(val token: String, val tokenExigido: String = "") : EstadoSaude
         data class Falha(val motivo: String) : EstadoSaude
     }
 
@@ -322,15 +356,20 @@ object EndpointDiscovery {
                     return EstadoSaude.Falha("HTTP ${resposta.code}")
                 }
                 val corpo = resposta.body?.string().orEmpty()
-                val token = try {
-                    val obj = Json.parseToJsonElement(corpo) as? JsonObject
-                    obj?.get("token_publico")?.jsonPrimitive?.contentOrNull
-                        ?: obj?.get("token")?.jsonPrimitive?.contentOrNull
-                        ?: ""
+                val obj = try {
+                    Json.parseToJsonElement(corpo) as? JsonObject
+                } catch (e: Exception) {
+                    null
+                }
+                // NOTA: `/health` não devolve o token, e nunca deve devolver.
+                // Devolve a *impressão* do que exige. O token em claro chega
+                // pelo `ligacao.json` (fonte) e viaja no [Candidato].
+                val exigido = try {
+                    obj?.get("token_exigido")?.jsonPrimitive?.contentOrNull ?: ""
                 } catch (e: Exception) {
                     ""
                 }
-                EstadoSaude.Ok(token)
+                EstadoSaude.Ok("", exigido)
             }
         } catch (e: SSLException) {
             EstadoSaude.Falha("TLS: ${e.message ?: "certificado"}")

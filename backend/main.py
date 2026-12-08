@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hashlib
 import json
 import os
 import threading
@@ -248,6 +249,24 @@ async def kill_switch_guard(request: Request, call_next):
 # ==========================================================================
 # Autenticação
 # ==========================================================================
+def impressao_do_token() -> str:
+    """Impressão digital do token que este servidor exige. Nunca o token.
+
+    Porque existe: em 2026-12-08 o APK mostrava «token do APK inválido» e não
+    havia maneira de saber — de fora — QUAL dos lados estava errado. O token
+    viaja em claro num ficheiro público (`ligacao.json`) para o telemóvel o
+    poder ler; portanto a impressão pode viajar ao lado dele sem revelar mais
+    nada. Com as duas impressões lado a lado, «os tokens coincidem?» passa a
+    ser uma comparação, não uma suposição.
+
+    Devolve string vazia quando não há token configurado (rotas de escrita
+    abertas) — e nesse caso não há nada a comparar.
+    """
+    if not settings.api_access_token:
+        return ""
+    return hashlib.sha256(settings.api_access_token.encode("utf-8")).hexdigest()[:12]
+
+
 def require_token(x_automaton_token: Optional[str] = Header(default=None)) -> None:
     """Valida o token do APK quando configurado (fail-open só em dev)."""
     expected = settings.api_access_token
@@ -457,6 +476,10 @@ def health() -> Dict[str, Any]:
         # descobrir o endereço sem ninguém o escrever: basta que já saiba um
         # endereço qualquer (o do build, o último bom) para aprender o resto.
         **endereco_publico.estado(),
+        # Impressão (não o valor) do token que este servidor exige, para que
+        # a app e as sondas possam PROVAR se o token que têm é o certo em vez
+        # de descobrirem num 401. Vazio = escrita sem token configurado.
+        "token_exigido": impressao_do_token(),
         "started_at": STARTED_AT,
         "now": utcnow_iso(),
         "kill_switch": kill_switch.status(),

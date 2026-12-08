@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.automaton.holding.BuildConfig
 import com.automaton.holding.data.ApiException
 import com.automaton.holding.data.CobrancaResponse
 import com.automaton.holding.data.PayPalStatus
@@ -251,8 +252,40 @@ class HoldingViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /**
+     * Um 401 em QUALQUER chamada significa «endereço e token desencontrados».
+     *
+     * O polling só olhava para falhas de rede. Um 401 não é falha de rede: é
+     * uma resposta perfeitamente válida que diz «não te conheço». Por isso a
+     * app ficava ligada, a ler tudo (a leitura não usa token) e a recusar tudo
+     * o que escreve, para sempre — e a única saída era o utilizador adivinhar.
+     *
+     * Aqui, ao segundo 401 seguido, a app procura de novo endereço+token.
+     * Uma vez por minuto no máximo: uma credencial errada não pode virar uma
+     * tempestade de pedidos.
+     */
+    private fun talvezReautenticar(error: Throwable) {
+        if (error !is ApiException || (error.code != 401 && error.code != 403)) return
+        falhasDeToken++
+        if (falhasDeToken < 2) return
+        falhasDeToken = 0
+        val agora = System.currentTimeMillis()
+        if (agora - ultimaReautenticacao < 60_000L) return
+        ultimaReautenticacao = agora
+        if (_aDescobrir.value) return
+        _diagnostico.value = "o servidor recusa o token — a procurar endereço/token actual"
+        descobrirBackend()
+    }
+
+    /** 401/403 seguidos, desde a última re-autenticação. */
+    private var falhasDeToken = 0
+
+    /** Quando foi a última vez que se re-autenticou (para não entrar em ciclo). */
+    private var ultimaReautenticacao = 0L
+
     private fun registerError(scope: String, error: Throwable) {
         _error.value = "Falha ao carregar $scope: ${describe(error)}"
+        talvezReautenticar(error)
     }
 
     /** Traduz erros técnicos em mensagens acçãoáveis para o Presidente. */
@@ -406,34 +439,57 @@ class HoldingViewModel(application: Application) : AndroidViewModel(application)
                     ))
                     return@launch
                 }
-                // Só se guarda depois de responder: nunca se fixa um endereço
-                // que não foi confirmado.
-                val token = achado.token.ifBlank { EndpointSettings.lerToken(contexto) }
+                // Endereço e token andam juntos.
+                //
+                // Antes: o endereço era substituído pelo que o servidor
+                // publicava e o token ficava o que já estava no telemóvel. O
+                // `/health` não devolve token (não deve), portanto
+                // `achado.token` vinha vazio e `lerToken()` devolvia o valor
+                // guardado — de um arranque anterior do servidor. Endereço
+                // novo + token velho = 401 em todas as escritas, com a app a
+                // dizer-se ligada. Foi o defeito de 2026-12-08.
+                //
+                // Agora há uma lista de tokens possíveis, do mais credível
+                // para o menos — o publicado com este endereço, o do build, o
+                // guardado — e escolhe-se o que o servidor **aceita para
+                // escrever**. Nenhum é guardado sem prova.
+                // A impressão publicada pelo servidor é usada para ORDENAR as
+                // tentativas, não para decidir: um servidor antigo não a
+                // publica, e nesse caso a única prova possível continua a ser
+                // o pedido de escrita.
+                val impressaoServidor = achado.tokenExigido
+                val aExperimentar = listOf(
+                    achado.token,
+                    EndpointSettings.tokenDoBuild,
+                    EndpointSettings.lerToken(contexto),
+                ).filter { it.isNotBlank() }.distinct()
+                    .sortedByDescending { candidato ->
+                        impressaoServidor.isNotBlank() &&
+                            api.comCredenciais(achado.url, candidato).impressaoDoToken() == impressaoServidor
+                    }
 
-                // PROVAR QUE O TOKEN SERVE PARA ESCREVER, não só para ler.
-                //
-                // A descoberta testa `/health`, e `/health` não pede token. Em
-                // 2026-12-08 a app ficou «ligada» (Wi-Fi verde, timeline a
-                // rolar) e a falhar tudo o que escrevia: «token do APK
-                // inválido». O utilizador viu exactamente isso ao carregar em
-                // «Ciclo». Um teste que só cobre a leitura aprova um produto
-                // que não funciona.
-                //
-                // Testa-se sem efeito nenhum: `POST /cycle/run` com corpo vazio
-                // devolve 422 quando o token é aceite e o corpo é inválido;
-                // 401 quando o token é recusado. Nunca corre um ciclo.
-                val tokenServe = withContext(Dispatchers.IO) {
-                    api.tokenAceitoParaEscrita()
+                val aceite = aExperimentar.firstOrNull { candidato ->
+                    val sonda = api.comCredenciais(achado.url, candidato)
+                    withContext(Dispatchers.IO) { sonda.tokenAceitoParaEscrita() }
                 }
-                if (!tokenServe) {
-                    _diagnostico.value = "o servidor recusou o token de escrita — " +
+
+                if (aceite == null) {
+                    _diagnostico.value = "o servidor recusou todos os tokens que tenho — " +
                         "não fixo um endereço onde a app não pode trabalhar"
+                    val explicacao = if (impressaoServidor.isBlank()) {
+                        "o servidor não anuncia o token que exige (versão antiga)"
+                    } else {
+                        "o servidor exige um token com impressão $impressaoServidor, " +
+                            "que nenhum dos que tenho corresponde"
+                    }
                     registerError("descoberta", IllegalStateException(
-                        "token recusado pelo servidor (401). O servidor publicado e o " +
-                            "token publicado não combinam; é preciso um run novo."
+                        "token recusado pelo servidor (401): " +
+                            "${aExperimentar.size} token(s) testado(s), nenhum aceite — " +
+                            explicacao + ". Instale a versão publicada pelo servidor."
                     ))
                     return@launch
                 }
+                val token = aceite
 
                 EndpointSettings.gravar(contexto, achado.url, token)
                 api.reconfigurar(achado.url, token)
@@ -548,6 +604,10 @@ class HoldingViewModel(application: Application) : AndroidViewModel(application)
                         falhasSeguidas = 0
                     }
                     .onFailure {
+                        // Um 401 não chega a somar falhas de rede: a resposta
+                        // veio, o servidor é que não nos conhece. Vai por um
+                        // caminho próprio (e mais rápido) para voltar a ligar.
+                        talvezReautenticar(it)
                         falhasSeguidas++
                         // O servidor público muda de endereço quando o run que
                         // o serve termina. Nesse momento o APK não morre: fica
@@ -828,6 +888,7 @@ class HoldingViewModel(application: Application) : AndroidViewModel(application)
                     refreshAll()
                 }
                 .onFailure {
+                    talvezReautenticar(it)
                     _toast.value = "Falha no ciclo: ${describe(it)}"
                     addEvent(
                         LiveEvent(

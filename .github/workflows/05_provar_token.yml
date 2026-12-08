@@ -70,15 +70,44 @@ jobs:
           RESULTADO: ${{ steps.prova.outputs.resultado }}
         run: |
           set -uo pipefail
-          (
-            cd /tmp && rm -rf pt && mkdir pt && cd pt
-            git init -q -b estado-servidor
-            python3 "$GITHUB_WORKSPACE/scripts/registar_token.py" "$URL" "$RESULTADO" >/dev/null
-            git add -A
-            git -c user.email=ci@automaton -c user.name=ci commit -q -m "token: $RESULTADO" || exit 0
-            git push -f "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" estado-servidor >/dev/null 2>&1 \
-              && echo "publicado em estado-servidor/token.json" || echo "AVISO: não consegui publicar"
-          )
+          # CLONAR o ramo, nunca `git init` num directório vazio.
+          #
+          # A versão anterior fazia `git init` + `git add -A` + `git push -f`
+          # para `estado-servidor`. Esse push substitui o ramo inteiro pelo
+          # conteúdo de um directório onde só existia `token.json`: apagava
+          # `ligacao.json` e `README.md`. O APK lê `ligacao.json` para
+          # descobrir o endereço — sem ele, a app perde a única fonte que não
+          # exige configuração no telemóvel. Bastava este workflow correr uma
+          # vez para a descoberta automática deixar de funcionar, e o defeito
+          # apareceria como «nenhum endereço respondeu».
+          #
+          # É o mesmo erro de raciocínio de sempre: a força do `-f` resolve o
+          # conflito de push e esconde que se está a apagar dados de outra
+          # pessoa. `registar_token.py` só toca em `token.json`.
+          cd /tmp && rm -rf pt
+          git clone -q --depth 1 --branch estado-servidor \
+            "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" pt
+          cp "$GITHUB_WORKSPACE/scripts/registar_token.py" /tmp/pt/
+          cd /tmp/pt
+          python3 registar_token.py "$URL" "$RESULTADO" \
+            "${{ steps.lig.outputs.token }}" >/dev/null
+          rm -f registar_token.py
+          # Guarda: o ficheiro que a app lê tem de continuar lá. Um commit que
+          # apague a ligação não pode ser enviado, mesmo que o resto passe.
+          if [ ! -f ligacao.json ]; then
+            echo "::error::ligacao.json desapareceu do ramo estado-servidor — não envio nada"
+            exit 1
+          fi
+          git add -A
+          if git diff --cached --quiet; then
+            echo "token.json já estava assim"
+            exit 0
+          fi
+          git -c user.email=ci@automaton -c user.name=ci \
+            commit -q -m "token: $RESULTADO (run $GITHUB_RUN_ID)"
+          git push -q origin estado-servidor
+          echo "publicado em estado-servidor/token.json"
+          echo "verificação: $(git show --stat --oneline HEAD | tail -n +2 | tr '\n' ' ')"
 
       - name: Resumo
         if: always()

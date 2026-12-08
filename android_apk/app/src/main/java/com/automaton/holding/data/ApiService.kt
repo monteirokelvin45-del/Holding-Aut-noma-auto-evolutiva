@@ -620,6 +620,21 @@ class ApiService(
     var token: String = token
         private set
 
+    /**
+     * Uma cópia deste cliente com outro endereço/token, para PROVAR credenciais
+     * sem mexer no que a app está a usar. Se a prova falhar, o serviço real
+     * fica como estava — uma sonda nunca deixa a app pior do que a encontrou.
+     */
+    fun comCredenciais(url: String, novoToken: String): ApiService =
+        ApiService(baseUrl = url, token = novoToken)
+
+    /**
+     * Impressão do token em uso, para comparar com `token_exigido` do
+     * `/health`. Mesmo algoritmo do backend e dos scripts: sha256 em
+     * hexadecimal, primeiros 12 caracteres.
+     */
+    fun impressaoDoToken(): String = impressao(token)
+
     fun reconfigurar(novoBaseUrl: String, novoToken: String) {
         baseUrl = novoBaseUrl.trim().trimEnd('/')
         token = novoToken.trim()
@@ -1067,3 +1082,30 @@ class ApiService(
 /** Erro HTTP com o corpo devolvido pelo backend (útil para mensagens ao Presidente). */
 class ApiException(val code: Int, val payload: String) :
     IOException("HTTP $code: $payload")
+
+/**
+ * Impressão de um token: sha256 em hexadecimal, primeiros 12 caracteres.
+ *
+ * Tem de ser **exactamente** a mesma conta do backend (`impressao_do_token`)
+ * e de `scripts/publicar_ligacao.py`. Se divergirem, a app compara valores
+ * diferentes, conclui «não coincide» com o token certo e recusa ligar-se —
+ * um falso negativo é tão mau como não verificar nada.
+ */
+private fun impressao(token: String): String {
+    if (token.isBlank()) return ""
+    val resumo = java.security.MessageDigest.getInstance("SHA-256")
+        .digest(token.toByteArray(Charsets.UTF_8))
+    // Sem `String.format` e sem `joinToString` sobre bytes: os bytes em Kotlin
+    // são `Byte`, que é assinado (-128..127), e `"%02x".format(byte)` imprime
+    // oito dígitos em complemento para dois (ex. `ffffff8a`). Isso faria a
+    // impressão do APK ter 96 caracteres em vez de 12 — diferente da do
+    // backend — e a comparação diria sempre «não coincide». Um `and 0xFF`
+    // converte para 0..255 antes de imprimir.
+    val hex = StringBuilder(12)
+    for (i in 0 until 6) {
+        val b = resumo[i].toInt() and 0xFF
+        hex.append("0123456789abcdef"[b shr 4])
+        hex.append("0123456789abcdef"[b and 0x0F])
+    }
+    return hex.toString()
+}
