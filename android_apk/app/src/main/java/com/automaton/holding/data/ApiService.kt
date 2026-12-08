@@ -576,6 +576,56 @@ data class SystemStatusResponse(
     @SerialName("last_cycle") val lastCycle: CycleRecord? = null,
 )
 
+/**
+ * `/api/brain/status` — o cérebro novo (backend/brain/router.py).
+ *
+ * Regra que este modelo respeita: **nunca inventa um estado**. `verified`
+ * chega a `false` quando o provedor está `healthy` por nunca ter falhado, e
+ * a app tem de mostrar a diferença entre «saudável» e «provado» — foi uma
+ * decisão explícita do blueprint (§0): `healthy` ≠ `provado`.
+ */
+@Serializable
+data class BrainStatus(
+    @SerialName("generated_at") val generatedAt: String = "",
+    val providers: List<BrainProvider> = emptyList(),
+    val summary: BrainSummary = BrainSummary(),
+    val routing: BrainRouting = BrainRouting(),
+)
+
+@Serializable
+data class BrainProvider(
+    val name: String = "",
+    /** keyless | free | local */
+    val tier: String = "",
+    val configured: Boolean = false,
+    /** healthy | degraded | down */
+    val state: String = "down",
+    val reason: String = "",
+    val model: String = "",
+    @SerialName("latency_ms_last") val latencyMsLast: Int? = null,
+    @SerialName("success_rate_24h") val successRate24h: Double? = null,
+    @SerialName("calls_24h") val calls24h: Int = 0,
+    val verified: Boolean = false,
+    @SerialName("last_error") val lastError: String? = null,
+)
+
+@Serializable
+data class BrainSummary(
+    val healthy: Int = 0,
+    val degraded: Int = 0,
+    val down: Int = 0,
+    @SerialName("tem_modelo") val temModelo: Boolean = false,
+    @SerialName("modelos_disponiveis") val modelosDisponiveis: List<String> = emptyList(),
+    @SerialName("verificados") val verificados: List<String> = emptyList(),
+    val nota: String = "",
+)
+
+@Serializable
+data class BrainRouting(
+    val fast: List<String> = emptyList(),
+    val reasoning: List<String> = emptyList(),
+)
+
 @Serializable
 data class HealthResponse(
     val status: String = "unknown",
@@ -951,6 +1001,19 @@ class ApiService(
             requestBuilder("/squads/$squadId/kill").post(bodyOf(payload)).build()
         ) { text -> json.decodeFromString(KillSquadResponse.serializer(), text) }
     }
+
+    // ------------------------------------------------------ cérebro (Fase 4)
+    /**
+     * Estado do cérebro resiliente (`/api/brain/status`).
+     *
+     * Rota pública — não leva token e não toca na rede do servidor: lê o
+     * circuit-breaker e o registo de chamadas. O APK pode pedi-la no mesmo
+     * ciclo do polling sem custo nenhum.
+     */
+    suspend fun getBrainStatus(): Result<BrainStatus> =
+        execute(requestBuilder("/api/brain/status").get().build()) { text ->
+            json.decodeFromString(BrainStatus.serializer(), text)
+        }
 
     // --------------------------------------------------------------- agentes
     suspend fun getAgents(): Result<AiCatalog> =

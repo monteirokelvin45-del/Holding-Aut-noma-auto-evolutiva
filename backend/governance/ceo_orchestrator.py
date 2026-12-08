@@ -45,6 +45,7 @@ from ..squads.micro_saas_dev_squad import micro_saas_squad
 from ..squads.scout_hunter import scout_hunter
 from ..squads.storefront_publisher import Produto, storefront
 from ..squads.video_factory_squad import video_factory
+from .publicacao import executar_publicacoes_aprovadas
 from ..validation.demand_validator import demand_validator
 
 log = get_logger("governance.ceo")
@@ -266,8 +267,16 @@ class CEOOrchestrator:
         source: str = "scheduler",
         force_scan: bool = False,
         produce: bool = True,
+        producao_ativa: bool = True,
     ) -> Dict[str, Any]:
-        """Executa um ciclo completo. Devolve o relatório."""
+        """Executa um ciclo completo. Devolve o relatório.
+
+        `producao_ativa` decide se este ciclo produz uma peça nova (vídeo).
+        É separado de `produce` porque são coisas diferentes: `produce` é
+        «autorizado a produzir o que a demanda validou» (e já existia);
+        `producao_ativa` é «este turno paga os minutos de renderização».
+        O turno nocturno desliga o segundo e mantém o primeiro.
+        """
         if not self._cycle_lock.acquire(blocking=False):
             log.info("Ciclo já em execução; pedido de %s ignorado.", source)
             return {
@@ -426,6 +435,69 @@ class CEOOrchestrator:
                     },
                 }
             )
+
+            # ---- 5b. publicar o que o Presidente já aprovou ----------------
+            #
+            # O passo que faltava. A produção cria o `pending` (ver
+            # squads/infoproducts_affiliate_squad.py); o Presidente aprova no
+            # APK; este passo é o que faz a aprovação valer alguma coisa.
+            # Sem ele, «aprovado» era um estado num ficheiro e a loja nunca
+            # mudava — o botão parecia não funcionar, e de facto não funcionava.
+            #
+            # Não decide nada: só executa o que já foi decidido, uma vez cada.
+            try:
+                publicacoes = executar_publicacoes_aprovadas()
+                self._passo(report, {
+                        "step": "publicacao",
+                        "status": "ok" if publicacoes["publicados"] else "skipped",
+                        "detail": {
+                            "aprovadas_em_fila": publicacoes["total_aprovadas"],
+                            "publicadas": len(publicacoes["publicados"]),
+                            "falhadas": len(publicacoes["falhados"]),
+                            "saltadas": len(publicacoes["saltados"]),
+                        },
+                    }
+                )
+            except Exception as exc:  # nunca derruba o ciclo
+                report.errors.append(f"publicacao: {exc}")
+                log.warning("Passo de publicação falhou: %s", exc)
+
+            # ---- 5c. a peça do dia ---------------------------------------
+            # Produzir é o que distingue uma holding viva de um relógio que
+            # decide. Fica ANTES da publicação de propósito: uma peça
+            # produzida neste ciclo e aprovada há muito tempo não deve
+            # esperar pelo próximo turno para sair.
+            #
+            # Só corre com produção ligada. O turno da noite (23:00 UTC)
+            # passa `producao_ativa=False`: prepara a fila mas não gasta
+            # minutos de Actions a renderizar vídeo que ninguém vai ver
+            # durante a noite.
+            try:
+                from ..production.peca_diaria import passo_no_ciclo
+
+                peca = passo_no_ciclo(producao_ativa=producao_ativa)
+                self._passo(report, {
+                        "step": "producao_diaria",
+                        "status": (
+                            "ok" if peca.get("approval_id")
+                            else ("skipped" if peca.get("skipped") else "failed")
+                        ),
+                        "detail": {
+                            "titulo": peca.get("titulo", ""),
+                            "video": bool(peca.get("video")),
+                            "approval_id": peca.get("approval_id", ""),
+                            "tts_engine": peca.get("tts_engine", ""),
+                            "duracao_s": peca.get("duracao_s", 0.0),
+                            # O runner é efémero: quem publica depois precisa
+                            # do caminho para buscar o ficheiro à cache.
+                            "video_local": peca.get("video") or "",
+                            "motivo": peca.get("motivo", ""),
+                        },
+                    }
+                )
+            except Exception as exc:  # nunca derruba o ciclo
+                report.errors.append(f"producao_diaria: {exc}")
+                log.warning("Passo de produção diária falhou: %s", exc)
 
             # ---- 6. contabilidade + regra de abate ------------------------
             audit = accountant.audit_all()
@@ -815,6 +887,20 @@ class CEOOrchestrator:
                 )
             elif item.kind == "phase_change":
                 result = cfo.recompute_phase()
+            elif item.kind == "publication":
+                # O botão «Aprovar» do APK chega aqui. Antes desta linha caía
+                # no `else` e respondia «sem efeito automático» — o Presidente
+                # aprovava e nada acontecia. É o defeito que a Fase 4 fecha.
+                from .publicacao import executar_publicacao
+
+                resultado_pub = executar_publicacao(approval_id, aprovo_por="apk")
+                if not resultado_pub.get("ok"):
+                    return {
+                        "ok": False,
+                        "status": "error",
+                        "message": resultado_pub.get("motivo", "publicação falhou"),
+                    }
+                result = resultado_pub
             elif item.kind == "production":
                 result = {"note": "Produção é despoletada pelo ciclo.", "item": item.to_dict()}
             else:
@@ -823,7 +909,13 @@ class CEOOrchestrator:
                     "item": item.to_dict(),
                 }
             try:
-                approval_gate.mark_executed(approval_id, {"result": result})
+                if item.kind == "publication":
+                    # `executar_publicacao` já gravou `execution_result` com
+                    # `executed_at`. Sobrescrevê-lo aqui apagava a marca e a
+                    # peça voltava a publicar-se no ciclo seguinte.
+                    log.info("Publicação %s já marcada por marcar_executada.", approval_id)
+                else:
+                    approval_gate.mark_executed(approval_id, {"result": result})
             except Exception as exc:
                 log.warning("Aprovação não marcada como executada: %s", exc)
             return {"ok": True, "status": "executed", "result": result}

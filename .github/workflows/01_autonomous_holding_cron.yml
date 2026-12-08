@@ -15,8 +15,25 @@ name: 01 · Autonomous Holding Cycle
 
 on:
   schedule:
-    # A cada 6 horas (00:00, 06:00, 12:00, 18:00 UTC).
-    - cron: "0 */6 * * *"
+    # Quatro vezes por dia: 05:00, 11:00, 17:00, 23:00 UTC.
+    #
+    # Porque não de hora a hora, que é o que «ciclo vivo» sugere:
+    # o plano gratuito do Actions dá 2000 minutos por mês. Um ciclo custa
+    # ~2,5 min e a produção de vídeo (edge-tts + MoviePy) acrescenta ~4 min.
+    # De hora a hora seriam ~1800 min só em ciclos — o mês acabava antes do
+    # fim do mês, e o que morre primeiro é sempre o build do APK. Quatro
+    # vezes por dia, com vídeo, fica em ~400 min: cabe e sobra.
+    #
+    # Às 05:00 UTC (07:00 em Maputo) o primeiro ciclo do dia já encontra o
+    # Presidente acordado. O das 23:00 prepara a fila para a manhã seguinte.
+    #
+    # O `github.event.schedule` distingue os dois turnos (ver o passo de
+    # produção): o turno da manhã produz uma peça, o da noite só prepara.
+    # Duas entradas de propósito: com uma só (`5,11,17,23`), o
+    # `github.event.schedule` é igual nos quatro turnos e não há como saber
+    # qual disparou. Separar permite desligar a produção só no turno da noite.
+    - cron: "0 5,11,17 * * *"
+    - cron: "0 23 * * *"
   workflow_dispatch:
     inputs:
       force_scan:
@@ -25,6 +42,10 @@ on:
         default: true
       produce:
         description: "Permitir produção para demanda validada"
+        type: boolean
+        default: true
+      produzir_peca:
+        description: "Produzir uma peça (vídeo curto) e pôr na fila de aprovação"
         type: boolean
         default: true
 
@@ -268,6 +289,9 @@ jobs:
           MPESA_SANDBOX: "true"
           FORCE_SCAN: ${{ github.event.inputs.force_scan || 'true' }}
           PRODUCE: ${{ github.event.inputs.produce || 'true' }}
+          # Turno das 23:00 UTC (01:00 em Maputo): prepara a fila, não
+          # renderiza. Num `workflow_dispatch` vale o input, que é `true`.
+          PRODUZIR_PECA: ${{ github.event.schedule == '0 23 * * *' && 'false' || (github.event.inputs.produzir_peca || 'true') }}
         run: |
           set -euo pipefail
           python - <<'PY'
@@ -280,6 +304,11 @@ jobs:
           force = os.environ.get("FORCE_SCAN", "true").lower() == "true"
           produce = os.environ.get("PRODUCE", "true").lower() == "true"
 
+          # Turno da noite: prepara a fila, não gasta minutos a renderizar.
+          # Os 23:00 UTC são 01:00 em Maputo — o vídeo ficaria a apanhar pó
+          # até alguém acordar, e os minutos do Actions são o recurso escasso.
+          producao_ativa = os.environ.get("PRODUZIR_PECA", "true").lower() == "true"
+
           if kill_switch.engaged:
               state = kill_switch.status()
               print(f"::error::Kill switch activo ({state['reason']}). "
@@ -287,7 +316,20 @@ jobs:
               sys.exit(1)
 
           report = ceo.run_cycle(source="github_actions",
-                                 force_scan=force, produce=produce)
+                                 force_scan=force, produce=produce,
+                                 producao_ativa=producao_ativa)
+
+          # Guardar os caminhos dos vídeos produzidos neste runner. O runner
+          # é efémero: o ficheiro existe agora e desaparece quando o job
+          # acabar. Quem publica mais tarde precisa de saber o que buscar.
+          videos = []
+          for passo in report.get("steps", []):
+              if passo.get("step") == "producao_diaria":
+                  detalhe = passo.get("detail") or {}
+                  if detalhe.get("video_local"):
+                      videos.append(detalhe["video_local"])
+          Path("videos_produzidos.json").write_text(
+              json.dumps(videos), encoding="utf-8")
           Path("cycle_report.json").write_text(
               json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
           print(report.get("summary", "ciclo concluído"))
@@ -304,6 +346,19 @@ jobs:
           if report.get("status") in {"failed"}:
               sys.exit(1)
           PY
+
+      - name: Guardar as peças como artefacto privado
+        # Um artefacto NÃO é uma publicação: exige autenticação para
+        # descarregar e expira. Serve só para o ficheiro sobreviver ao runner,
+        # que é efémero, até o Presidente decidir. Quem o torna público é o
+        # passo de publicação, e só depois de `approved`.
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: peca-${{ github.run_id }}
+          path: output/peca_diaria/**/*.mp4
+          if-no-files-found: ignore
+          retention-days: 30
 
       - name: Testes de integridade do backend
         run: |

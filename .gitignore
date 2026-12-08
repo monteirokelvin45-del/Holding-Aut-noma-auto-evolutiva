@@ -133,3 +133,6 @@ vault_data/
 # explícito, quando a sonda corre a sério — não por um `git add -A` local.
 estado-ia/
 !estado-ia/.gitkeep
+
+# Peças produzidas pelos ciclos locais (vídeos de 1-2 MB; nunca no Git).
+output/

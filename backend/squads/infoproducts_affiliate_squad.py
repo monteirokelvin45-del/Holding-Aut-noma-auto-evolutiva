@@ -763,6 +763,48 @@ class InfoproductsSquad(BaseSquad):
             squad_id=sid,
             judge_score=judge_verdict.score,
         )
+
+        # ---- fila de aprovação (Fase 4, ponto 2 do blueprint) -------------
+        #
+        # Antes desta linha o esquadrão terminava com `status="completed"` e a
+        # peça ficava no cofre. O Presidente nunca sabia que ela existia, e por
+        # isso nunca a publicava — o trabalho era feito e perdido. Não era um
+        # bug de escrita: era um passo que ninguém tinha escrito.
+        #
+        # A aprovação é criada DEPOIS do juiz: aprovar o que o juiz reprovou
+        # seria pedir ao Presidente que decidisse contra o parecer que a
+        # própria holding emitiu.
+        approval_id = ""
+        try:
+            from ..core.approvals import approval_gate  # import tardio: evita ciclo
+
+            approval_id = approval_gate.request(
+                title=f"Publicar: {headline}"[:180],
+                kind="publication",
+                reason=(
+                    f"Peça produzida e avaliada pelo juiz ({judge_verdict.score:.1f}/100). "
+                    f"Preço sugerido ${float(price_usd):.2f}. "
+                    f"Ficheiros em {out_dir}."
+                ),
+                requested_by=f"squad:{sid}",
+                metadata={
+                    "squad_id": sid,
+                    "product_type": product_type,
+                    "output_dir": str(out_dir),
+                    "price_usd": round(float(price_usd), 2),
+                    "judge_score": judge_verdict.score,
+                    "platform": package.get("platform", []),
+                },
+            )
+            self.publish(
+                "publication_pending",
+                f"{headline} à espera de autorização para publicar.",
+                squad_id=sid,
+                approval_id=approval_id,
+            )
+        except Exception as exc:  # nunca parte a produção por causa da fila
+            log.warning("Não foi possível criar aprovação de publicação: %s", exc)
+
         return SquadRunResult(
             squad_id=sid,
             squad_type=self.squad_type,
@@ -778,8 +820,14 @@ class InfoproductsSquad(BaseSquad):
                 "product_type": product_type,
                 "output_dir": str(out_dir),
                 "price_usd": round(float(price_usd), 2),
+                "approval_id": approval_id,
             },
-            next_actions=[
+            next_actions=(
+                [f"Aprovar a publicação no APK (aprovação {approval_id})."]
+                if approval_id
+                else []
+            )
+            + [
                 "Revisão humana e upload no Gumroad/LemonSqueezy.",
                 "Publicar o artigo no blog (AdSense) com o HTML gerado.",
             ],

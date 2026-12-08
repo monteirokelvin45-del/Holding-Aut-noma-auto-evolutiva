@@ -36,6 +36,11 @@ VALID_KINDS = {
     "payout",
     "kill_squad",
     "production",
+    # Publicar/distribuir uma peça acabada. Acrescentado na Fase 4: uma peça
+    # que fica no cofre e nunca chega ao telefone não é uma decisão tomada, é
+    # trabalho perdido. Antes deste tipo não havia como pedir autorização para
+    # publicar — só para gastar.
+    "publication",
     "license",
     "hire",
     "fire",
@@ -281,6 +286,44 @@ class ApprovalGate:
             new_status, approval_id, decided_by, biometric_verified, item.title,
         )
         return updated
+
+    def marcar_executada(
+        self,
+        approval_id: str,
+        *,
+        executed_by: str = "sistema",
+        resultado: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """Regista que uma aprovação **já aprovada** foi executada.
+
+        Não é `decide()`: a decisão foi tomada antes, pelo Presidente. Isto
+        marca o passo seguinte — a publicação aconteceu — para que o mesmo
+        item não seja publicado outra vez em cada ciclo.
+
+        Mantém `status="approved"`: a decisão não muda. O que muda é o campo
+        `execution_result`, que é o que o `publicacao.py` lê para saber que já
+        não há nada a fazer aqui.
+        """
+        item = self.get(approval_id)
+        if item.status != "approved":
+            # Não se marca como executada uma coisa que ninguém aprovou. Se um
+            # chamador tentar, é um defeito dele e tem de ser visível.
+            raise ApprovalRequired(
+                f"Só se executa o que está aprovado; {approval_id} está '{item.status}'.",
+                details={"status": item.status},
+            )
+        return self._mark(
+            approval_id,
+            status="approved",
+            decided_by=item.decided_by or executed_by,
+            note=item.decision_note,
+            biometric_verified=item.biometric_verified,
+            execution_result={
+                **(resultado or {}),
+                "executed_by": executed_by,
+                "executed_at": utcnow_iso(),
+            },
+        )
 
     def _mark(
         self,

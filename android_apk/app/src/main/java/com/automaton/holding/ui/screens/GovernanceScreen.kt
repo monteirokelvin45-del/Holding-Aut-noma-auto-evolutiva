@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Rule
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -38,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.automaton.holding.ui.Dinheiro
 import androidx.compose.ui.unit.sp
 import com.automaton.holding.data.AiCatalog
+import com.automaton.holding.data.BrainStatus
 import com.automaton.holding.data.GovernanceResponse
 import com.automaton.holding.data.SystemStatusResponse
 import com.automaton.holding.data.ValidationReport
@@ -55,6 +57,8 @@ fun GovernanceScreen(
     status: SystemStatusResponse?,
     validation: ValidationReport?,
     ai: AiCatalog?,
+    /** Cérebro resiliente (`/api/brain/status`). `null` = ainda sem resposta. */
+    brain: BrainStatus?,
     busy: Boolean,
     /**
      * Erro de carregamento, se houver.
@@ -248,6 +252,76 @@ fun GovernanceScreen(
                 style = MaterialTheme.typography.labelSmall,
                 color = HoldingsColors.TextMuted,
             )
+        }
+
+        // ----------------- Cérebro resiliente (Fase 4) -------------------
+        //
+        // Cartão separado do «Motor de IA» abaixo, porque são motores
+        // diferentes e confundi-los foi o defeito de origem: o cartão antigo
+        // dizia «ONLINE» com uma resposta heurística por trás.
+        //
+        // A distinção que este cartão faz questão de mostrar é
+        // `healthy` ≠ `provado` (decisão explícita do blueprint): um provedor
+        // que nunca falhou está «saudável» sem nunca ter respondido. Mostrar
+        // os dois números separados impede a leitura optimista.
+        GovernanceCard(
+            icon = Icons.Filled.Memory,
+            title = "Cérebro (failover)",
+            accent = when {
+                brain == null -> HoldingsColors.TextMuted
+                brain.summary.temModelo && brain.summary.verificados.isNotEmpty() ->
+                    HoldingsColors.Success
+                brain.summary.temModelo -> HoldingsColors.Warning
+                else -> HoldingsColors.Danger
+            },
+        ) {
+            if (brain == null) {
+                Text(
+                    "Sem resposta de /api/brain/status.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = HoldingsColors.TextMuted,
+                )
+            } else {
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    StatBlock(
+                        label = "Saudáveis",
+                        value = brain.summary.healthy.toString(),
+                        accent = HoldingsColors.Accent,
+                        modifier = Modifier.weight(1f),
+                    )
+                    StatBlock(
+                        label = "Provados",
+                        value = brain.summary.verificados.size.toString(),
+                        // Amarelo quando há saudáveis mas nenhum provado: é o
+                        // caso «nunca falhou porque nunca foi tentado».
+                        accent = if (brain.summary.verificados.isEmpty())
+                            HoldingsColors.Warning else HoldingsColors.Success,
+                        modifier = Modifier.weight(1f),
+                    )
+                    StatBlock(
+                        label = "Em baixo",
+                        value = brain.summary.down.toString(),
+                        accent = if (brain.summary.down > 0) HoldingsColors.Danger
+                        else HoldingsColors.TextMuted,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                if (brain.summary.modelosDisponiveis.isEmpty()) {
+                    Text(
+                        "Nenhum modelo disponível: o ciclo cai no motor heurístico " +
+                            "(marcado is_llm=false, nunca finge ser IA).",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = HoldingsColors.Danger,
+                    )
+                } else {
+                    Text(
+                        "Disponíveis: " + brain.summary.modelosDisponiveis.joinToString(", "),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = HoldingsColors.TextMuted,
+                    )
+                }
+            }
         }
 
         // -------------------------- Motor de IA --------------------------
