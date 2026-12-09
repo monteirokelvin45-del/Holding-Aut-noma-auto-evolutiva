@@ -37,14 +37,14 @@ nok()  { registar "FALHA $*"; falhas=$((falhas+1)); }
 salvar() { adb shell "$@" >> "$LOG" 2>&1 || true; }
 
 # ------------------------------------------------------- 0. o emulador está lá
-já_pronto=0
+pronto=0
 for _ in $(seq 1 60); do
   if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
-    já_pronto=1; break
+    pronto=1; break
   fi
   sleep 2
 done
-[ "$já_pronto" = "1" ] || { nok "emulador não arrancou"; exit 1; }
+[ "$pronto" = "1" ] || { nok "emulador não arrancou"; exit 1; }
 ok "emulador pronto"
 
 # ------------------------------------- 1. arrancar do zero (consentimento novo)

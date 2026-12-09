@@ -36,8 +36,21 @@ class ArranqueNoBoot : BroadcastReceiver() {
         // actualizada por cima de uma versão que ainda não o agendava.
         TrabalhoDeSincronizacao.agendar(context)
 
+        // Três casos, três desfechos — e é esta distinção que faltava:
+        //
+        //   ainda não perguntado -> não arrancar (a app pergunta no 1.º abrir)
+        //   disse «sim»          -> arrancar
+        //   disse «não»          -> não arrancar, nunca
+        //
+        // Antes lia-se `devePerguntar`, que só distingue «já perguntei» de
+        // «não perguntei». Quem tinha dito NÃO via o serviço arrancar em cada
+        // actualização (MY_PACKAGE_REPLACED). Uma recusa não expira.
         if (ServicoDaHolding.devePerguntar(context)) {
             Log.i(TAG, "Sem consentimento registado: serviço não arranca no boot.")
+            return
+        }
+        if (!ServicoDaHolding.consentiu(context)) {
+            Log.i(TAG, "O Presidente recusou o serviço: não arranca no boot.")
             return
         }
         ServicoDaHolding.arrancar(context)
