@@ -1,7 +1,7 @@
 # Ligação ao APK
 
-Endereço: https://themselves-hip-mat-drink.trycloudflare.com
+Endereço: https://testimonials-multimedia-badge-cardiac.trycloudflare.com
 
-Token: apk-token-publico
+Token: beXl4iKHyT4s6TCFmLRy88XvhfyLbMekG2m2K234Z5w
 
-Válido até: 21:05Z
+Válido até: 00:22Z
