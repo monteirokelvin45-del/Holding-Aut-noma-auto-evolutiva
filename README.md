@@ -1,7 +1,7 @@
 # Ligação ao APK
 
-Endereço: https://wolf-stories-wheel-launches.trycloudflare.com
+Endereço: https://themselves-hip-mat-drink.trycloudflare.com
 
-Token: 
+Token: apk-token-publico
 
-Válido até: 15:25Z
+Válido até: 20:10Z
