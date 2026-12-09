@@ -1,7 +1,7 @@
 # Ligação ao APK
 
-Endereço: https://arbitration-con-cold-valuable.trycloudflare.com
+Endereço: https://conditional-adjusted-minutes-brands.trycloudflare.com
 
 Token: apk-token-publico
 
-Válido até: 05:35Z
+Válido até: 10:20Z
