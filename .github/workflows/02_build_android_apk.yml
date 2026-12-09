@@ -61,6 +61,14 @@ on:
         type: boolean
         required: false
         default: false
+      url_publica:
+        description: >-
+          URL pública HTTPS para o emulador testar de verdade (vazio = backend
+          local em 10.0.2.2). É isto que distingue «a app fala com um servidor
+          local» de «a app fala com o servidor de produção».
+        type: string
+        required: false
+        default: ""
       emulador:
         description: "Correr o APK num emulador Android e trazer screenshots"
         type: boolean
@@ -356,13 +364,17 @@ jobs:
           # `github.event.inputs.*` resolve para vazio nos outros eventos.
           EMULADOR: ${{ github.event.inputs.emulador }}
           INPUT_URL: ${{ github.event.inputs.base_url }}
+          # `url_publica` é o endereço que o EMULADOR vai testar a sério. Se for
+          # dado, o APK tem de o levar: testar a app contra 10.0.2.2 e chamar a
+          # isso «produção» era o que faltava provar.
+          URL_PUBLICA: ${{ github.event.inputs.url_publica }}
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           # Prioridade: input manual > segredo > variável de repositório.
           # Não há valor por omissão: um APK a apontar para um domínio que não
           # existe falha em runtime com "erro de rede" e ninguém descobre porquê.
-          BASE_URL="${INPUT_URL:-${SECRET_URL:-${VAR_URL:-}}}"
+          BASE_URL="${INPUT_URL:-${URL_PUBLICA:-${SECRET_URL:-${VAR_URL:-}}}}"
 
           # Se ninguém configurou um endereço, usa o que o servidor publicou
           # no ramo `estado-servidor`. É a diferença entre um APK que abre a
@@ -572,12 +584,17 @@ jobs:
           # parece funcional — foi o que aconteceu ate 2026-11-28.
           # Terceiro recurso: o token que o servidor publicou em ligacao.json.
           #
-          # O servidor arranca com `apk-token-publico` quando não há segredo
-          # definido (ver servir_publico.sh). O build só via
-          # `secrets.AUTOMATON_API_TOKEN`, que NÃO existe neste repositório —
-          # portanto o APK saía sem token e todas as escritas davam 401,
-          # enquanto a leitura funcionava. Um APK sem token parece funcional e
-          # não é; medido no run que gerou o APK entregue em 2026-12-07.
+          # Historicamente o servidor arrancava com `apk-token-publico` quando
+          # não havia segredo, e o build só via `secrets.AUTOMATON_API_TOKEN`.
+          # Como esse segredo não existia, o APK saía sem token e todas as
+          # escritas davam 401 enquanto a leitura funcionava: um APK que parece
+          # funcional e não é (medido no run do APK entregue em 2026-12-07).
+          #
+          # Na Fase 2 isso mudou de sítio mas não de forma: `apk-token-publico`
+          # está REVOGADO, portanto já não serve de recuo em lado nenhum — nem
+          # no servidor local (servir_publico.sh), nem aqui (a guarda abaixo
+          # falha em vez de o injectar). A saída é o token novo, e ele vem do
+          # segredo ou da publicação.
           TOKEN="${AUTOMATON_API_TOKEN:-${AUTOMATON_API_TOKEN_VAR:-${TOKEN_EMULADOR:-}}}"
           if [ -z "$TOKEN" ]; then
             TOKEN=$(curl -sf --max-time 20 \
@@ -585,6 +602,14 @@ jobs:
               "https://api.github.com/repos/$GITHUB_REPOSITORY/contents/ligacao.json?ref=estado-servidor" \
               | python3 -c 'import json,sys;print(json.load(sys.stdin).get("token_publico",""))' 2>/dev/null || true)
             [ -n "$TOKEN" ] && echo "token lido de estado-servidor/ligacao.json"
+          fi
+          # O token revogado não pode entrar num APK novo. Ele esteve em
+          # `ligacao.json`, é público, e o backend recusa-o (TOKENS_REVOGADOS).
+          # Um APK compilado com ele abria, ligava-se em leitura e falhava todas
+          # as escritas — exactamente o defeito de 2026-12-08 com outra causa.
+          if [ "$TOKEN" = "apk-token-publico" ]; then
+            echo "::error::O token escolhido é o REVOGADO (apk-token-publico). Definir o secret AUTOMATON_API_TOKEN com o token forte do Render."
+            exit 1
           fi
           if [ -n "$TOKEN" ]; then
             echo "APK vai levar token (${#TOKEN} caracteres)"
@@ -1662,6 +1687,10 @@ jobs:
 
       - name: Executar a app no emulador
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # Passa pelo runner para dentro do script: é a URL pública que o
+          # smoke vai exigir que a app use. Vazia em runs normais.
+          URL_ESPERADA: ${{ github.event.inputs.url_publica }}
         with:
           api-level: 30
           target: default
@@ -1679,6 +1708,9 @@ jobs:
           # Uma linha só, sem continuações com `\`: o runner escreve este
           # bloco num ficheiro e executa-o; uma barra invertida a mais ou a
           # menos muda o significado em silêncio.
+          # `URL_ESPERADA` chega ao script por variável de ambiente e não como
+          # argumento: o smoke compara o endereço guardado pela app com ele.
+          # Vazio = emulador contra o backend local (o caso de sempre).
           script: bash scripts/ci_emulator_all.sh /tmp/apk/app-debug.apk "$GITHUB_WORKSPACE/saida_emulador" "$GITHUB_WORKSPACE/saida_botoes" descartavel "$GITHUB_WORKSPACE/saida_profundo" "http://127.0.0.1:8000" "$GITHUB_WORKSPACE/saida_fundo"
 
       # ---------------------------------------------------------------------
@@ -2011,7 +2043,10 @@ jobs:
           # Se houver um backend publicado, a sonda mede também o caminho
           # completo: pedido HTTP -> FastAPI -> router -> modelo -> resposta.
           # É a diferença entre «o fornecedor responde» e «a holding responde».
-          BACKEND_TOKEN: apk-token-publico
+          # O token real do servidor. O antigo `apk-token-publico` está revogado
+          # e daria 401 aqui — a sonda mediria «o backend não responde» quando o
+          # que aconteceu foi usar um token morto.
+          BACKEND_TOKEN: ${{ secrets.AUTOMATON_API_TOKEN }}
         run: |
           set -uo pipefail
           mkdir -p saida_sonda
@@ -2200,7 +2235,12 @@ jobs:
 
       - name: Arrancar backend e túnel
         env:
-          API_ACCESS_TOKEN: ${{ secrets.AUTOMATON_API_TOKEN || 'apk-token-publico' }}
+          # Sem recuo para `apk-token-publico`: esse token está revogado no
+          # backend e o servidor passaria a recusar-se a si próprio — arrancava,
+          # respondia a /health, publicava, e dava 401 em todas as escritas.
+          # Vazio é honesto: o servidor sobe em modo de leitura e o
+          # `ligacao.json` diz isso, em vez de entregar à app um token morto.
+          API_ACCESS_TOKEN: ${{ secrets.AUTOMATON_API_TOKEN }}
           # Necessários para o script publicar o URL no ramo estado-servidor
           # assim que o túnel abre, em vez de só no fim do run.
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

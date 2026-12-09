@@ -71,3 +71,48 @@ def test_emulador_continua_a_receber_o_alias_local(texto_do_workflow: str):
         "O APK de emulador tem de continuar a apontar para 10.0.2.2:8000, "
         "senão o smoke corre contra uma app sem servidor."
     )
+
+
+# ---------------------------------------------------------------------------
+# PR B: o APK de entrega não pode levar endereço de máquina local, nem o token
+# que esteve público. As duas coisas produzem o mesmo sintoma — uma app que
+# abre, se liga em leitura e falha todas as escritas — e nenhuma delas se vê
+# olhando para o APK.
+# ---------------------------------------------------------------------------
+
+
+def test_build_do_emulador_pode_apontar_ao_endereco_publico(texto_do_workflow: str):
+    """O emulador tem de poder testar a URL de produção, não só 10.0.2.2.
+
+    Sem `url_publica`, o teste do emulador corre sempre contra o backend local
+    e passar nele não diz nada sobre o endereço que o utilizador vai usar.
+    """
+    assert "url_publica" in texto_do_workflow, (
+        "Falta o input `url_publica`: sem ele o emulador só sabe testar "
+        "10.0.2.2, e um teste que nunca toca no servidor real não prova que a "
+        "app fala com produção."
+    )
+    assert "URL_ESPERADA" in texto_do_workflow, (
+        "O smoke tem de receber a URL esperada para comparar com o endereço "
+        "que a app guardou."
+    )
+
+
+def test_release_recusa_endereco_de_maquina_local(texto_do_workflow: str):
+    """Impede instalar um APK morto por engano — a regra do PR B."""
+    passo = _passo(texto_do_workflow, "name: Publicar release com o APK")
+    assert "10.0.2.2" in passo
+    assert "steps.backend.outputs.url" in passo
+
+
+def test_build_falha_com_o_token_revogado(texto_do_workflow: str):
+    """Um APK compilado com o token revogado abria e não escrevia nada.
+
+    O token esteve em `ligacao.json`, portanto é público e o backend recusa-o
+    (`TOKENS_REVOGADOS`). A guarda é explícita porque o recuo antigo do build
+    era exactamente esse valor.
+    """
+    assert 'if [ "$TOKEN" = "apk-token-publico" ]' in texto_do_workflow, (
+        "O build tem de falhar (e não apenas avisar) quando o token escolhido "
+        "é o revogado."
+    )

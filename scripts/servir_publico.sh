@@ -29,6 +29,19 @@ DESTINO_ESTADO="${2:-}"
 PORTA="${PORT:-8000}"
 TOKEN="${API_ACCESS_TOKEN:-}"
 
+# Sem segredo, GERA-SE um token forte efémero em vez de recuar para um valor
+# público. O recuo antigo (`apk-token-publico`) está revogado e o servidor
+# recusar-se-ia a si próprio; e um servidor sem token nenhum abre as rotas de
+# escrita a quem aparecer — que é pior do que um token que muda a cada arranque.
+#
+# O token gerado é publicado no `ligacao.json`, e é aí que o APK o vai buscar.
+# Não é um segredo partilhado: é um segredo por servidor, provado antes de ser
+# publicado (ver passo 5b). `secrets.token_urlsafe(32)` = 256 bits.
+if [ -z "$TOKEN" ]; then
+  TOKEN=$(python3 -c 'import secrets;print(secrets.token_urlsafe(32))')
+  echo "AVISO: API_ACCESS_TOKEN não definido; token efémero gerado (o APK lê-o do ligacao.json)." >&2
+fi
+
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$RAIZ" || exit 1
 
@@ -240,7 +253,21 @@ fi
 # arrancado a usar (`API_ACCESS_TOKEN`, exportado no env deste processo), e é
 # PROVADO com um pedido de escrita antes de ser publicado. Se não coincidir,
 # falha-se aqui — não no telemóvel do utilizador.
-TOKEN_ENTREGA="${API_ACCESS_TOKEN:-${TOKEN:-apk-token-publico}}"
+# O recuo para `apk-token-publico` foi REMOVIDO na Fase 2 (2026-12-09): esse
+# token esteve num ficheiro público e está revogado no backend
+# (`TOKENS_REVOGADOS`, backend/main.py). Publicá-lo daria uma app que se liga a
+# um servidor que recusa tudo o que escreve — o mesmo defeito de 2026-12-08, com
+# outra causa. Sem token, publica-se vazio: a app fica em modo de leitura e o
+# `ligacao.json` diz porquê, em vez de mentir.
+TOKEN_ENTREGA="${API_ACCESS_TOKEN:-${TOKEN:-}}"
+if [ -z "$TOKEN_ENTREGA" ]; then
+  echo "AVISO: sem API_ACCESS_TOKEN. As escritas do APK vão dar 401." >&2
+fi
+if [ "$TOKEN_ENTREGA" = "apk-token-publico" ]; then
+  echo "ERRO: API_ACCESS_TOKEN é o token REVOGADO (esteve num ficheiro público)." >&2
+  echo "      Substituir por um token forte; ver docs/FASE2_CLOUD.md." >&2
+  exit 1
+fi
 
 # ---------------------------------------------------------------- 5b. provar o token
 # A sonda de /health não usa token; a de escrita usa. Foi essa a diferença que
