@@ -1,7 +1,7 @@
 # Ligação ao APK
 
-Endereço: https://fork-capabilities-conventions-ingredients.trycloudflare.com
+Endereço: https://graduates-manga-quantity-sky.trycloudflare.com
 
 Token: apk-token-publico
 
-Válido até: 06:56Z
+Válido até: 08:17Z
