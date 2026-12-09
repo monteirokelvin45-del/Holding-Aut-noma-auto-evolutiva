@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import datetime
 import hashlib
 import json
 import os
@@ -188,12 +189,33 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# CORS: quem consome esta API é o APK (não é um browser, não faz preflight) e
+# os workflows. Não há página web a chamar o backend — foi verificado: o
+# `docs/index.html` não tem uma única chamada `fetch`.
+#
+# Com consumidores que não são browsers, `allow_origins=["*"]` não dá acesso a
+# ninguém que precise dele e dá a qualquer página aberta no telefone do
+# Presidente a possibilidade de ler as respostas. Num serviço que aceita
+# escritas autenticadas, o wildcard é mais largo do que aquilo que serve.
+#
+# Fechar não parte nada porque não há chamador de browser; e se um dia houver
+# um painel, a lista vem de `CORS_ORIGINS` sem tocar neste código.
+#
+# `allow_methods` e `allow_headers` deixam de ser `*` pela mesma razão: os
+# métodos e cabeçalhos realmente usados são estes, e uma lista concreta
+# responde a um preflight em vez de o autorizar por omissão.
+_CORS_PERMITIDO = settings.cors_origins or []
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.cors_origins or ["*"],
+    allow_origins=_CORS_PERMITIDO,
     allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=[
+        "X-Automaton-Token",
+        "Content-Type",
+        "Accept",
+        "Authorization",
+    ],
 )
 
 
@@ -267,6 +289,27 @@ def impressao_do_token() -> str:
     return hashlib.sha256(settings.api_access_token.encode("utf-8")).hexdigest()[:12]
 
 
+# Tokens revogados. Uma rotação de token só é real se o antigo passar a ser
+# recusado — caso contrário ficam dois válidos e a rotação não aconteceu.
+#
+# `apk-token-publico` esteve publicado em `ligacao.json`, que é um ficheiro
+# público: qualquer pessoa que o tenha lido tem este token. Enquanto ele servir,
+# «o servidor está autenticado» é falso. Entra aqui por NOME, e não por
+# impressão: a lista é pública como este código, e o que é público não é
+# segredo — o segredo é deixar de o aceitar.
+TOKENS_REVOGADOS = frozenset({"apk-token-publico"})
+
+
+def token_esta_revogado(token: Optional[str]) -> bool:
+    """O token é um dos que já não valem? Comparação de igualdade simples.
+
+    Não há aqui `compare_digest` porque não é um segredo por comparar: é uma
+    lista pública de nomes já queimados. Fazer disto uma comparação em tempo
+    constante não esconde nada a quem lê o código.
+    """
+    return bool(token) and token in TOKENS_REVOGADOS
+
+
 def require_token(x_automaton_token: Optional[str] = Header(default=None)) -> None:
     """Valida o token do APK quando configurado (fail-open só em dev)."""
     expected = settings.api_access_token
@@ -277,6 +320,19 @@ def require_token(x_automaton_token: Optional[str] = Header(default=None)) -> No
                 "Definir o token em produção."
             )
         return
+    # A revogação vem PRIMEIRO. Se viesse depois do `!= expected`, um token
+    # revogado daria «inválido ou ausente» — verdadeiro mas inútil: manda
+    # procurar um token que está certo, quando o problema é que foi queimado.
+    # O erro tem de dizer o que fazer.
+    #
+    # E isto vale mesmo quando o servidor está configurado com o token antigo:
+    # um deploy com a variável velha repunha o problema em silêncio, e é este
+    # caminho que o impede.
+    if token_esta_revogado(x_automaton_token):
+        raise HTTPException(
+            status_code=401,
+            detail="Token revogado. Usar o token publicado em ligacao.json.",
+        )
     if not x_automaton_token or x_automaton_token != expected:
         raise HTTPException(status_code=401, detail="Token do APK inválido ou ausente.")
 
@@ -672,6 +728,42 @@ def brain_status() -> Dict[str, Any]:
     from .brain.router import get_brain_router
 
     return get_brain_router().status()
+
+
+@app.post("/api/brain/sondar", tags=["sistema"], dependencies=[Depends(require_token)])
+def brain_sondar() -> Dict[str, Any]:
+    """Sonda ACTIVA dos provedores: toca na rede e diz quem responde agora.
+
+    Porque existe, e porque não bastava o `/api/brain/status`: aquele lê o
+    circuit-breaker e o registo de chamadas, ou seja, **o que aconteceu**, não
+    o que está a acontecer. Um servidor acabado de acordar tem todos os
+    provedores «healthy» porque nunca falharam — e nenhum deles alguma vez foi
+    contactado. «Provedores vivos» era, com o status sozinho, uma afirmação que
+    ninguém podia provar.
+
+    Aqui chama-se `probe_all()`, que faz um pedido real a cada provedor
+    configurado (é o que o cron da Fase 4 usa). É POST porque tem efeitos — gasta
+    quota e mexe no estado do circuito — e porque um GET que gasta quota seria
+    indexável e repetível por engano.
+
+    Exige token: quem pode gastar a quota não pode ser qualquer um.
+    """
+    from .brain.router import get_brain_router
+
+    router = get_brain_router()
+    sondas = router.probe_all()
+    vivos = [s for s in sondas if s.get("state") == "healthy"]
+    return {
+        "sondado_em": datetime.datetime.now(datetime.UTC).strftime(
+            "%Y-%m-%dT%H:%M:%SZ"
+        ),
+        "total": len(sondas),
+        "vivos": len(vivos),
+        # `nenhum_vivo` é o critério que interessa ao smoke: um servidor sem
+        # nenhum provedor a responder está de pé e não serve para nada.
+        "nenhum_vivo": len(vivos) == 0,
+        "provedores": sondas,
+    }
 
 
 def _estado_cloud() -> Dict[str, Any]:

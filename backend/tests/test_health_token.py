@@ -61,12 +61,12 @@ def definir_token():
 
 
 def test_health_publica_a_impressao_do_token_exigido(cliente, definir_token):
-    definir_token("apk-token-publico")
+    definir_token("token-de-teste-forte-nao-revogado")
 
     resposta = cliente.get("/health")
 
     assert resposta.status_code == 200
-    assert resposta.json()["token_exigido"] == _impressao_esperada("apk-token-publico")
+    assert resposta.json()["token_exigido"] == _impressao_esperada("token-de-teste-forte-nao-revogado")
 
 
 def test_health_nunca_devolve_o_token_em_claro(cliente, definir_token):
@@ -110,7 +110,7 @@ def test_sem_token_configurado_a_impressao_e_vazia(cliente, definir_token):
 def test_impressao_do_token_e_hexadecimal_de_12_caracteres(definir_token):
     from backend.main import impressao_do_token
 
-    definir_token("apk-token-publico")
+    definir_token("token-de-teste-forte-nao-revogado")
 
     valor = impressao_do_token()
 
@@ -118,7 +118,12 @@ def test_impressao_do_token_e_hexadecimal_de_12_caracteres(definir_token):
     assert set(valor) <= set("0123456789abcdef")
     # Valor fixo: se este teste começar a falhar sem o token mudar, o algoritmo
     # mudou — e o APK também tem de mudar, no mesmo dia e com o mesmo valor.
-    assert valor == "f9dc3f3b29f8"
+    #
+    # `f9dc3f3b29f8` era a impressão de `apk-token-publico`, que ficou REVOGADO
+    # na Fase 2 (esteve num ficheiro público). O valor fixo passa a ser o de um
+    # token que não está na lista de revogados: o objectivo do teste é fixar o
+    # algoritmo, não guardar o token que está em produção.
+    assert valor == "7ad6d7da4391"
 
 
 # ---------------------------------------------------------------------------
@@ -133,10 +138,10 @@ def test_impressao_do_token_e_hexadecimal_de_12_caracteres(definir_token):
 
 
 def test_auth_verificar_aceita_o_token_certo(cliente, definir_token):
-    definir_token("apk-token-publico")
+    definir_token("token-de-teste-forte-nao-revogado")
 
     resposta = cliente.get(
-        "/auth/verificar", headers={"X-Automaton-Token": "apk-token-publico"}
+        "/auth/verificar", headers={"X-Automaton-Token": "token-de-teste-forte-nao-revogado"}
     )
 
     assert resposta.status_code == 200
@@ -144,13 +149,13 @@ def test_auth_verificar_aceita_o_token_certo(cliente, definir_token):
 
 
 def test_auth_verificar_recusa_sem_token(cliente, definir_token):
-    definir_token("apk-token-publico")
+    definir_token("token-de-teste-forte-nao-revogado")
 
     assert cliente.get("/auth/verificar").status_code == 401
 
 
 def test_auth_verificar_recusa_token_errado(cliente, definir_token):
-    definir_token("apk-token-publico")
+    definir_token("token-de-teste-forte-nao-revogado")
 
     resposta = cliente.get(
         "/auth/verificar", headers={"X-Automaton-Token": "outro"}
@@ -168,7 +173,7 @@ def test_auth_verificar_nao_altera_estado(cliente, definir_token, monkeypatch):
     """
     from backend.core.security_guard import kill_switch
 
-    definir_token("apk-token-publico")
+    definir_token("token-de-teste-forte-nao-revogado")
     antes = kill_switch.status()["engaged"]
 
     def nao_pode_ser_chamado(*args, **kwargs):
@@ -180,7 +185,7 @@ def test_auth_verificar_nao_altera_estado(cliente, definir_token, monkeypatch):
     monkeypatch.setattr(kill_switch, "engage", nao_pode_ser_chamado)
 
     resposta = cliente.get(
-        "/auth/verificar", headers={"X-Automaton-Token": "apk-token-publico"}
+        "/auth/verificar", headers={"X-Automaton-Token": "token-de-teste-forte-nao-revogado"}
     )
 
     assert resposta.status_code == 200

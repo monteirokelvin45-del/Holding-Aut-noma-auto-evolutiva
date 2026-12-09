@@ -118,6 +118,18 @@ jobs:
           # cofre do dinheiro partilhado (38,0 em vez de 19,0) e a janela de
           # quota da pollinations a vazar entre testes. Nenhum dos dois era
           # visível a correr por ordem alfabética.
+      - name: Licenças das dependências (bloqueia copyleft)
+        # A regra do Jurídico é «só MIT ou Apache-2.0». O `NOTICE.md` registava
+        # a intenção; este passo verifica o facto, a cada PR, na lista de
+        # pacotes realmente instalados. Uma tabela escrita à mão envelhece no
+        # dia em que alguém acrescenta uma linha ao `requirements`.
+        #
+        # Corre ANTES da suíte de propósito: uma AGPL é motivo para parar o
+        # merge, não para saber quantos testes passam com ela lá dentro.
+        run: |
+          python -m pip install --quiet pip-licenses
+          python scripts/verificar_licencas.py
+
       - name: Correr a suíte
         # 13 testes exigem dependências que NÃO estão em requirements-deploy.txt
         # (paypal-server-sdk, espeakng_loader, Pillow, mcp) e falham neste
