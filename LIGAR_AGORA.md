@@ -1,49 +1,51 @@
 # Liga o APK
 
-## Nada a fazer.
-
-Instala o APK e abre. O endereço do servidor **já vem dentro** do ficheiro, e a
-partir daí a app trata disso sozinha.
-
-Descarrega aqui — o link é sempre o mesmo:
+## Nada a fazer. Instalar a última release e abrir.
 
 **https://github.com/monteirokelvin45-del/Holding-Aut-noma-auto-evolutiva/releases/latest/download/automaton-holding.apk**
 
+Este link é sempre o mesmo e aponta para a única release estável. As versões
+antigas estão marcadas como *pre-release* — o GitHub não as serve por este link,
+por isso não há como instalar uma delas por engano.
+
 ---
 
-## Porque não há nada para escrever à mão
+## O que a app faz sozinha
 
-Havia: antes era preciso copiar um endereço de um sítio e colá-lo no ecrã
-«Ligar ao backend», e esse endereço morria ao fim de uma hora. Isso acabou.
+Não há nada para configurar. Ao abrir, a app:
 
-O que mudou, por ordem de importância:
+1. **Usa o endereço gravado no APK** — a release é compilada com o endereço do
+   servidor dentro (`BuildConfig.BASE_URL`), o mesmo mecanismo que grava o token
+   (`BuildConfig.API_TOKEN`).
+2. **Se esse endereço não responder**, lê o endereço vivo que o servidor publica
+   e passa a usá-lo — com o token certo, provado por uma chamada de escrita antes
+   de ficar guardado. Nenhum token é guardado sem o servidor o aceitar.
+3. **Se o token for recusado** (dois 401 seguidos), procura endereço e token
+   outra vez. É a razão pela qual rodar um token não deixa o telefone sem
+   ligação.
 
-1. **O endereço vem no APK.** A release é compilada já com o endereço do
-   servidor gravado.
-2. **A app sabe procurar outro.** Se o endereço que tem dentro deixar de
-   responder, a app lê o endereço vivo que o servidor publica e passa a usá-lo,
-   com o token certo. Isto acontece sem ninguém tocar no telefone — é a razão
-   pela qual o link pode continuar a ser o mesmo e continuar a funcionar.
-3. **O token também viaja com o endereço.** Endereço e token andam sempre
-   juntos; um sem o outro dá 401 e a app sabe disso.
+Endereço e token viajam sempre juntos. Um sem o outro dá 401 — e a app sabe
+distinguir isso de «sem rede», porque mostra a impressão do token que o servidor
+exige.
 
 ## Se não abrir
 
-Não é para copiar nada. As causas, por ordem de probabilidade:
+Não há nada para copiar nem colar. As causas, por ordem de probabilidade:
 
 | O que vês | O que é | O que fazer |
 |---|---|---|
-| «Sem ligação» nos primeiros segundos | O servidor estava a acordar (plano free adormece) | Espera um minuto; a app volta sozinha |
-| Continua «sem ligação» ao fim de 5 min | O servidor não está a correr | Diz-me; trato do servidor, não do telefone |
-| Ecrã abre mas tudo a zeros | O APK é antigo (de antes desta mudança) | Instala o do link acima |
-| Pede para permitir «fontes desconhecidas» | É normal, não vem da Play Store | Permitir e instalar |
+| «Sem ligação» nos primeiros segundos | O servidor estava a acordar (plano free adormece após 15 min) | Esperar um minuto; a app volta sozinha |
+| Continua «sem ligação» ao fim de 5 min | O servidor está mesmo em baixo | Diz-me; trato do servidor, não do telefone |
+| «Token do APK inválido» | O APK é anterior à mudança de token | Instalar o do link acima |
+| Ecrã abre mas tudo a zeros | O APK é antigo | Instalar o do link acima |
+| Pede para permitir «fontes desconhecidas» | Normal — não vem da Play Store | Permitir e instalar |
 
-Em qualquer dos casos, o que me ajuda é o **texto exacto** que o ecrã mostra.
-Sem isso estou a adivinhar.
+Em qualquer caso, o que ajuda é **o texto exacto** que o ecrã mostra. Sem isso
+estou a adivinhar.
 
-## Detalhe que interessa a quem instala
+## Detalhes que interessam a quem instala
 
-- Instala **por cima** das versões anteriores: a assinatura é a mesma, os dados
-  ficam.
-- As versões antigas estão marcadas como *pre-release* no GitHub, para não
-  aparecerem como «a última». Só a boa é que é a última.
+- Instala **por cima** das versões anteriores: a assinatura de debug é a mesma e
+  os dados ficam.
+- Só existe **uma** release estável de cada vez. Se aparecerem duas na lista do
+  GitHub, a mais antiga está mal marcada — diz-me.

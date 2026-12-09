@@ -240,7 +240,21 @@ fi
 # arrancado a usar (`API_ACCESS_TOKEN`, exportado no env deste processo), e é
 # PROVADO com um pedido de escrita antes de ser publicado. Se não coincidir,
 # falha-se aqui — não no telemóvel do utilizador.
-TOKEN_ENTREGA="${API_ACCESS_TOKEN:-${TOKEN:-apk-token-publico}}"
+# O recuo para `apk-token-publico` foi REMOVIDO na Fase 2 (2026-12-09): esse
+# token esteve num ficheiro público e está revogado no backend
+# (`TOKENS_REVOGADOS`, backend/main.py). Publicá-lo daria uma app que se liga a
+# um servidor que recusa tudo o que escreve — o mesmo defeito de 2026-12-08, com
+# outra causa. Sem token, publica-se vazio: a app fica em modo de leitura e o
+# `ligacao.json` diz porquê, em vez de mentir.
+TOKEN_ENTREGA="${API_ACCESS_TOKEN:-${TOKEN:-}}"
+if [ -z "$TOKEN_ENTREGA" ]; then
+  echo "AVISO: sem API_ACCESS_TOKEN. As escritas do APK vão dar 401." >&2
+fi
+if [ "$TOKEN_ENTREGA" = "apk-token-publico" ]; then
+  echo "ERRO: API_ACCESS_TOKEN é o token REVOGADO (esteve num ficheiro público)." >&2
+  echo "      Substituir por um token forte; ver docs/FASE2_CLOUD.md." >&2
+  exit 1
+fi
 
 # ---------------------------------------------------------------- 5b. provar o token
 # A sonda de /health não usa token; a de escrita usa. Foi essa a diferença que

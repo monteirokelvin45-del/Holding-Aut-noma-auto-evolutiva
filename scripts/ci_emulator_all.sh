@@ -32,6 +32,10 @@ rc_smoke=0
 rc_botoes=0
 
 echo "=== emulador: smoke ==="
+# `URL_ESPERADA` (do workflow) diz ao smoke contra que servidor a app devia
+# falar. Vazio = backend local. Exporta-se explicitamente para o script filho
+# poder comparar o endereço guardado pela app com o que se espera.
+export URL_ESPERADA="${URL_ESPERADA:-}"
 bash "$AQUI/ci_emulator_smoke.sh" "$APK" "$DIR_SMOKE" || rc_smoke=$?
 echo "smoke: exit=$rc_smoke"
 

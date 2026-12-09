@@ -282,6 +282,53 @@ else
   nok "WebSocket não ligou (ver logcat)"
 fi
 
+# ------------------------------------------------- 6. com QUE servidor falou
+#
+# Esta é a diferença entre «a app abriu» e «a app falou com o servidor de
+# produção». Sem esta secção, um emulador apontado a 10.0.2.2 passa com nota
+# máxima e não prova nada sobre o endereço que o utilizador vai usar.
+#
+# O que se prova:
+#   * o endereço guardado pela app não é um alias de máquina local;
+#   * o endereço guardado responde a /health de fora (TLS real, HTTPS);
+#   * o servidor responde que está ok.
+if [ -n "${URL_ESPERADA:-}" ]; then
+  guardado=$(adb shell run-as "$PACOTE" cat \
+    shared_prefs/automaton_endpoint.xml 2>/dev/null | tr -d '\r')
+  echo "$guardado" > "$SAIDA/endpoint_guardado.xml" 2>/dev/null || true
+
+  if echo "$guardado" | grep -q "10.0.2.2\|localhost\|127.0.0.1"; then
+    nok "a app está a falar com um endereço de máquina local, não com produção"
+  else
+    ok "a app não está apontada a um alias de emulador"
+  fi
+
+  # A prova de fora: o próprio runner faz o pedido ao endereço que o APK leva.
+  codigo=$(curl -s -o /tmp/health_externo.json -w "%{http_code}" \
+    --max-time 30 "$URL_ESPERADA/health" || echo 000)
+  if [ "$codigo" = "200" ]; then
+    estado=$(python3 -c "import json;print(json.load(open('/tmp/health_externo.json')).get('status','?'))" 2>/dev/null || echo '?')
+    ok "o endereço do APK responde em HTTPS: /health 200 (status=$estado)"
+  else
+    nok "o endereço do APK não respondeu: /health HTTP $codigo"
+  fi
+
+  # E a app, a partir da rede do emulador, tem de conseguir o mesmo.
+  #
+  # Não se usa `curl` dentro do emulador: a imagem do Android não o traz, e uma
+  # verificação que depende de um binário ausente falha sempre pelo motivo
+  # errado. O que existe é o próprio OkHttp da app — e o logcat diz por onde
+  # ela andou. Procura-se o anfitrião público nos registos da app.
+  anfitriao=$(printf '%s' "$URL_ESPERADA" | sed -E 's#^https?://##; s#/.*$##')
+  if adb logcat -d 2>/dev/null | grep -qi "$anfitriao"; then
+    ok "a app contactou $anfitriao (endereço público, visível no logcat)"
+  else
+    # Não é falha por omissão: o logcat pode estar filtrado e a app pode ter
+    # funcionado. Diz-se o que se sabe, em vez de inventar um veredicto.
+    registar "nota: o logcat não mostra $anfitriao — sem prova de que a app o contactou"
+  fi
+fi
+
 # O backend escreve o seu próprio log; se o ficheiro existir, confirma-se que
 # recebeu pedidos da app.
 if [ -f /tmp/backend.log ]; then
