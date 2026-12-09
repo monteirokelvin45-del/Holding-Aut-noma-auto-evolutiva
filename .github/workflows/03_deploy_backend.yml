@@ -182,15 +182,31 @@ jobs:
           # sobre o vivo.
           TOKEN_SEGREDO: ${{ secrets.AUTOMATON_API_TOKEN }}
           REPO: ${{ github.repository }}
+          # O recuo lê uma API pública (a branch estado-servidor é pública). Sem
+          # credencial o GitHub limita a 60 pedidos por hora POR ENDEREÇO IP, e
+          # os runners partilham IPs: o pedido recebe 403, o `|| true` engole-o e
+          # o passo acusa «falta o secret». Aconteceu no run 48410166850 — o
+          # mesmo código tinha passado 30 minutos antes, com o token vazio nos
+          # dois casos. O defeito não era o token: era o recuo a falhar em
+          # silêncio. Com `GH_TOKEN` o limite é o da instalação, não o do IP.
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -uo pipefail
           TOKEN_PUBLICO="${TOKEN_SEGREDO:-}"
           if [ -z "$TOKEN_PUBLICO" ]; then
-            TOKEN_PUBLICO=$(curl -sf --max-time 20 \
+            BRUTO=$(curl -s --max-time 20 \
               -H "Accept: application/vnd.github.raw+json" \
-              "https://api.github.com/repos/$REPO/contents/ligacao.json?ref=estado-servidor" \
-              2>/dev/null | python3 -c 'import json,sys;print(json.load(sys.stdin).get("token_publico",""))' 2>/dev/null || true)
-            [ -n "$TOKEN_PUBLICO" ] && echo "token lido de ligacao.json (o mesmo que o APK usa)"
+              -H "Authorization: Bearer ${GH_TOKEN:-}" \
+              "https://api.github.com/repos/$REPO/contents/ligacao.json?ref=estado-servidor" 2>/dev/null || true)
+            TOKEN_PUBLICO=$(printf '%s' "$BRUTO" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("token_publico","") or "")' 2>/dev/null || true)
+            if [ -n "$TOKEN_PUBLICO" ]; then
+              echo "token lido de ligacao.json (o mesmo que o APK usa)"
+            else
+              # Dizer PORQUE falhou, em vez de deixar a mensagem seguinte a
+              # culpar o secret. Um recuo que falha calado manda procurar o
+              # defeito no sítio errado.
+              echo "::warning::Não consegui ler ligacao.json. Resposta: $(printf '%s' "$BRUTO" | head -c 200)"
+            fi
           fi
           export TOKEN_PUBLICO
           # Sem o segredo não há «token real» para provar. Falhar com a razão
