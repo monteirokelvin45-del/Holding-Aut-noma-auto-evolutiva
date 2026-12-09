@@ -537,10 +537,21 @@ PYC
     registar_barra
     falhou "não estou no ecrã da Diretoria — o toque não abriu a aba"
   fi
+  # `tem_modelo` NÃO está na raiz de `/agents` — está dentro de `bridge`)
+  # (backend/core/crew_bridge.py:435, `"bridge": crew_bridge.availability()`).
+  # Lido na raiz dá sempre `None`, o teste concluía «sem modelo» num servidor
+  # que tinha três, e acusava a app de mentir quando era a app que estava certa.
+  # Run 48391027929: a API dizia `nao` e o ecrã dizia «ONLINE · MODELOS 3».
+  # Aceita-se a raiz por compatibilidade com servidores antigos, mas o valor
+  # que conta é o de `bridge`.
   TEM_MODELO=$(api /agents | python3 -c "
 import json,sys
 d=json.load(sys.stdin)
-print('sim' if d.get('tem_modelo') else 'nao')
+b=d.get('bridge') or {}
+v=b.get('tem_modelo')
+if v is None:
+    v=d.get('tem_modelo')
+print('sim' if v else 'nao')
 " 2>/dev/null || echo "?")
   registar "  backend diz tem_modelo: $TEM_MODELO"
   # ------------------------------------------------------------------
@@ -610,20 +621,26 @@ print(len(a))
   # `&#40;`/`&#41;` — procurar o carácter literal nunca encontra nada, e a
   # falha lê-se como «a app não conta os agentes». Medido no run
   # 46662004880: o ecrã tinha «AGENTES|7|A REVER|0», não o título.
+  # Duas formas legítimas: o título do cartão «AGENTES DE IA (7)» e o bloco
+  # do RH «AGENTES|7|A REVER|0». O teste só conhecia a primeira; o ecrã deste
+  # run tinha a segunda, e a falha lia-se como «a app não conta os agentes»
+  # quando o ecrã dizia «AGENTES 7» (textos_diretoria.txt, linhas 3-6).
   if echo "$ECRA" | grep -qE "AGENTES DE IA (\(|&#40;)[0-9]+"; then
     CONTAGEM=$(echo "$ECRA" | grep -oE "AGENTES DE IA (\(|&#40;)[0-9]+" | grep -oE "[0-9]+$" | head -1)
-    if [ -n "$N_AG" ] && [ -n "$CONTAGEM" ] && [ "$CONTAGEM" = "$N_AG" ]; then
-      passou "a app mostra $CONTAGEM agentes, igual à API"
-    elif [ -n "$CONTAGEM" ]; then
-      # Contagens diferentes não são necessariamente um bug: o APK pode
-      # mostrar os que têm motor associado e a API listar todos. O que não
-      # se aceita é dizer «passou» sem comparar.
-      falhou "a app diz $CONTAGEM agentes e a API diz $N_AG"
-    else
-      passou "a app mostra contagem de agentes (não consegui comparar com a API)"
-    fi
+  elif echo "$ECRA" | grep -qE "AGENTES[|][0-9]+"; then
+    CONTAGEM=$(echo "$ECRA" | grep -oE "AGENTES[|][0-9]+" | grep -oE "[0-9]+$" | head -1)
   else
+    CONTAGEM=""
+  fi
+  if [ -z "${CONTAGEM:-}" ]; then
     falhou "a app não mostra a contagem de agentes"
+  elif [ -n "$N_AG" ] && [ "$CONTAGEM" = "$N_AG" ]; then
+    passou "a app mostra $CONTAGEM agentes, igual à API"
+  else
+    # Contagens diferentes não são necessariamente um bug: o APK pode
+    # mostrar os que têm motor associado e a API listar todos. O que não
+    # se aceita é dizer «passou» sem comparar.
+    falhou "a app diz $CONTAGEM agentes e a API diz $N_AG"
   fi
 else
   falhou "não consegui abrir «Diretoria»"
