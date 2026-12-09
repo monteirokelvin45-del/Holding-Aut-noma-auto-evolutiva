@@ -1,7 +1,7 @@
 # Ligação ao APK
 
-Endereço: https://sally-assignment-goto-projectors.trycloudflare.com
+Endereço: https://themselves-hip-mat-drink.trycloudflare.com
 
-Token: LRMaIEIifoGDw5LNouhfy7n8dIzySrMlyIurglUItiw
+Token: apk-token-publico
 
-Válido até: 16:05Z
+Válido até: 20:45Z
