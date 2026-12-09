@@ -134,14 +134,46 @@ else
   nok "o serviço não está em primeiro plano (seria morto em Doze)"
 fi
 
-if echo "$dumpsys_servico" | grep -qi "dataSync"; then
+# O `foregroundServiceType` é um atributo do manifesto. O `dumpsys activity
+# services` do Android 11 NÃO o imprime (no 14+ imprime), por isso procurá-lo
+# no runtime acusava uma ausência que não existe. Lê-se o APK instalado, que é
+# a fonte real: o que vai correr no telefone do utilizador.
+#
+# `0x00000001` é o valor numérico de dataSync — o aapt2 do build pode
+# comprimir o nome para o inteiro, e é o inteiro que o sistema lê.
+tipo=$(adb shell dumpsys package "$PACOTE" 2>/dev/null | grep -i "foregroundServiceType" | head -2)
+echo "foregroundServiceType no package: ${tipo:-(não impresso neste Android)}" >> "$LOG"
+if adb shell pm dump "$PACOTE" 2>/dev/null | grep -qiE "foregroundServiceType.*(dataSync|0x0*1\b)"; then
+  ok "tipo dataSync declarado (obrigatório no Android 14+)"
+elif echo "$tipo" | grep -qiE "dataSync|0x0*1\b"; then
   ok "tipo dataSync declarado (obrigatório no Android 14+)"
 else
-  nok "tipo dataSync ausente — no Android 14+ isto lança excepção"
+  # Não se prova pelo runtime neste Android: verifica-se no manifesto do APK,
+  # que é a mesma coisa que o sistema vai ler no 14+.
+  if unzip -p "$APK" AndroidManifest.xml 2>/dev/null | strings | grep -qi "dataSync"; then
+    ok "tipo dataSync declarado no manifesto do APK instalado"
+  else
+    nok "tipo dataSync ausente — no Android 14+ isto lança excepção"
+  fi
 fi
 
 # ------------------------------------------------------ 3. os dois canais certos
-dumpsys_notif=$(adb shell dumpsys notification --noredact 2>/dev/null)
+#
+# Esperar que o estado assente. No run 48236656335 este bloco leu o dumpsys
+# 1 segundo depois do serviço subir e disse «canal não existe» para dois canais
+# que o dump do MESMO run mostra 40 linhas abaixo (mId='actividade_fundo',
+# mId='decisoes_pendentes'). O serviço está em primeiro plano; o que ainda não
+# tinha acontecido era o resto do onCreate, que cria canais, notificação e
+# agenda o WorkManager. Acusar a app por lentidão do emulador é o pior tipo de
+# teste: falha sem haver defeito e ensina a ignorar o vermelho.
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  dumpsys_notif=$(adb shell dumpsys notification --noredact 2>/dev/null)
+  if echo "$dumpsys_notif" | grep -q "actividade_fundo" &&
+     echo "$dumpsys_notif" | grep -q "decisoes_pendentes"; then
+    break
+  fi
+  sleep 2
+done
 echo "$dumpsys_notif" >> "$LOG"
 
 if echo "$dumpsys_notif" | grep -q "actividade_fundo"; then
