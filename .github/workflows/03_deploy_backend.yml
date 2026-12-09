@@ -138,13 +138,6 @@ jobs:
                 echo
                 echo '\`\`\`'
               } >> "$GITHUB_STEP_SUMMARY"
-              # O `::notice::` vem DEPOIS do grupo e não antes: o `>>` aplica-se
-              # a todos os comandos do grupo, e um `echo` de anotação lá dentro
-              # vai parar ao ficheiro do resumo em vez de chegar ao Actions. Foi
-              # por isso que a anotação do /health não apareceu em dois runs
-              # seguidos, com o passo verde — um verde sem prova é o que se
-              # quer evitar.
-              echo "::notice::/health HTTP 200 (tentativa $i) · status=$estado · versao=$versao · token_exigido=$exigido"
               exit 0
             fi
             echo "tentativa $i: ainda não responde (deploy/cold start)…"
@@ -196,6 +189,7 @@ jobs:
             echo "| \`GET /auth/verificar\` com o token do APK | **$com** | 200 |"
           } >> "$GITHUB_STEP_SUMMARY"
           echo "::notice::/auth/verificar: sem token HTTP $sem (401 esperado); com o token do APK HTTP $com (200 esperado)."
+
           falhas=0
           # A impressão que o /health publica e a que o /auth/verificar devolve
           # têm de ser a mesma. Isto prova que o token do APK é o token do
@@ -205,6 +199,23 @@ jobs:
           impressao_auth=$(python3 -c "import json;print(json.load(open('/tmp/auth.json')).get('token_impressao',''))" 2>/dev/null || true)
           echo "/health diz token_exigido=$impressao_health"
           echo "/auth/verificar diz token_impressao=$impressao_auth"
+
+          # O /health é reportado AQUI e não no passo que o obtém.
+          #
+          # No passo 7 a anotação nunca chegou ao Actions, mesmo depois de o
+          # `::notice::` sair de dentro do grupo redireccionado: dois runs com o
+          # passo verde e a API com 2 anotações, esta de fora. Não sei porquê, e
+          # inventar uma explicação seria pior do que dizer que não sei. O que
+          # sei é que neste passo as anotações chegam sempre — e o `/tmp` é o
+          # mesmo runner, portanto o ficheiro que o passo 7 escreveu está cá.
+          if [ -s /tmp/health.json ]; then
+            h_estado=$(python3 -c "import json;print(json.load(open('/tmp/health.json')).get('status','?'))" 2>/dev/null || echo '?')
+            h_versao=$(python3 -c "import json;print(json.load(open('/tmp/health.json')).get('version','?'))" 2>/dev/null || echo '?')
+            h_ws=$(python3 -c "import json;print(json.load(open('/tmp/health.json')).get('websocket_disponivel','?'))" 2>/dev/null || echo '?')
+            echo "::notice::/health HTTP 200 · status=$h_estado · versao=$h_versao · websocket=$h_ws · token_exigido=$impressao_health"
+          else
+            echo "::warning::/tmp/health.json não existe — o passo 7 não chegou a obter /health."
+          fi
           if [ -n "$impressao_health" ]; then
             [ "$impressao_health" = "$impressao_auth" ] \
               || { echo "::error::A impressão do /health ($impressao_health) e a do /auth/verificar ($impressao_auth) não coincidem."; falhas=1; }
