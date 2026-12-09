@@ -29,6 +29,17 @@ on:
       - "scripts/smoke_host.py"
       - ".github/workflows/03_deploy_backend.yml"
   workflow_dispatch:
+    inputs:
+      url:
+        description: "URL a testar (vazio = AUTOMATON_BASE_URL). Aceita o túnel efémero."
+        type: string
+        required: false
+        default: ""
+      so_testar:
+        description: "Saltar o deploy hook e só testar o host (para provar uma URL já viva)"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -53,17 +64,35 @@ jobs:
         run: python -m pip install --quiet "httpx==0.28.1"
 
       - name: Confirmar que os segredos existem
+        id: prep
         env:
           HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
-          URL: ${{ secrets.AUTOMATON_BASE_URL }}
+          URL_SEGREDO: ${{ secrets.AUTOMATON_BASE_URL }}
+          URL_INPUT: ${{ github.event.inputs.url }}
+          SO_TESTAR: ${{ github.event.inputs.so_testar }}
         run: |
           set -euo pipefail
+          # A URL do input ganha ao segredo: é o que permite provar um host que
+          # ainda não está nos segredos — por exemplo o túnel efémero, enquanto
+          # o Render não estiver ligado. Sem isto, «testar a URL real» só era
+          # possível depois de a conta Render existir, o que inverte a ordem
+          # certa: primeiro prova-se, depois escreve-se nos segredos.
+          URL="${URL_INPUT:-${URL_SEGREDO:-}}"
           falta=0
-          [ -n "${HOOK:-}" ] || { echo "::error::Falta o secret RENDER_DEPLOY_HOOK (Render → Settings → Deploy Hook)."; falta=1; }
-          [ -n "${URL:-}" ]  || { echo "::error::Falta o secret AUTOMATON_BASE_URL (URL pública do serviço)."; falta=1; }
+          if [ -z "${URL:-}" ]; then
+            echo "::error::Sem URL: nem input, nem secret AUTOMATON_BASE_URL."
+            falta=1
+          fi
+          # O hook só é obrigatório quando se vai mesmo fazer deploy.
+          if [ "${SO_TESTAR:-false}" != "true" ] && [ -z "${HOOK:-}" ]; then
+            echo "::error::Falta o secret RENDER_DEPLOY_HOOK (Render → Settings → Deploy Hook). Só não é preciso com 'so_testar' ligado."
+            falta=1
+          fi
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
           exit "$falta"
 
       - name: Disparar o deploy
+        if: ${{ github.event.inputs.so_testar != 'true' }}
         env:
           HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
         run: |
@@ -76,7 +105,7 @@ jobs:
 
       - name: Esperar o host acordar (até 8 min)
         env:
-          URL: ${{ secrets.AUTOMATON_BASE_URL }}
+          URL: ${{ steps.prep.outputs.url }}
         run: |
           set -uo pipefail
           for i in $(seq 1 32); do
@@ -93,12 +122,38 @@ jobs:
 
       - name: Smoke real (health, cérebro, auth, Supabase)
         env:
-          AUTOMATON_BASE_URL: ${{ secrets.AUTOMATON_BASE_URL }}
+          AUTOMATON_BASE_URL: ${{ steps.prep.outputs.url }}
+          # O segredo é o token «de dono». O APK usa o token público que o
+          # servidor publica no `ligacao.json`, que é outro — e é ESSE que
+          # decide se o APK instalado funciona. Testar só o primeiro provava
+          # metade: o host responde e a app continua a levar 401.
           AUTOMATON_API_TOKEN: ${{ secrets.AUTOMATON_API_TOKEN }}
+          TOKEN_PUBLICO: apk-token-publico
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
         run: |
           python scripts/smoke_host.py --json smoke.json
+
+      - name: Provar o token do APK (/auth/verificar com ‘apk-token-publico’)
+        env:
+          URL: ${{ steps.prep.outputs.url }}
+          TOKEN_PUBLICO: apk-token-publico
+        run: |
+          set -uo pipefail
+          # Sem token tem de dar 401; com o token do APK tem de dar 200.
+          # É esta a pergunta que interessa ao utilizador: o APK que eu
+          # instalei fala com o servidor?
+          sem=$(curl -s -o /dev/null -w "%{http_code}" --max-time 30 "$URL/auth/verificar")
+          echo "sem token -> HTTP $sem (esperado 401)"
+          com=$(curl -s -o /tmp/auth.json -w "%{http_code}" --max-time 30 \
+            -H "X-Automaton-Token: $TOKEN_PUBLICO" "$URL/auth/verificar")
+          echo "com token do APK -> HTTP $com (esperado 200)"
+          head -c 300 /tmp/auth.json 2>/dev/null || true
+          echo
+          falhas=0
+          [ "$sem" = "401" ] || { echo "::error::/auth/verificar devia dar 401 sem token e deu $sem."; falhas=1; }
+          [ "$com" = "200" ] || { echo "::error::O token do APK não foi aceite ($com). O APK instalado não conseguiria falar com este host."; falhas=1; }
+          exit "$falhas"
 
       - name: Guardar a prova
         if: always()
