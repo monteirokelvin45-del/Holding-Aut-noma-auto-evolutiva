@@ -58,6 +58,7 @@ sleep 12
 PID="$(adb shell pidof "$PACOTE" | tr -d '\r')"
 if [ -n "$PID" ]; then ok "processo vivo (pid $PID)"; else nok "app não está a correr"; fi
 
+
 # ------------------------------------------------- 2b. sobrevive ao arranque?
 #
 # O `pidof` acima prova que estava vivo aos 12 s. Não prova que CONTINUA vivo.
@@ -129,6 +130,65 @@ for m in re.finditer(r"text=\"([^\"]+)\"", xml):
     print(m.group(1))
 '
 }
+
+# ------------------------------------- 2b. fechar o diálogo do serviço
+# No primeiro arranque a app pergunta «Manter a holding ligada?». O diálogo é
+# modal e tapa a NavigationBar: sem o fechar, as cinco abas falham com «não
+# encontrei a aba» — sintoma de layout, causa de fluxo. Medido no run
+# 48232450685: as abas 02-05 falharam todas, e o XML do ecrã mostrava o botão
+# do diálogo por cima.
+#
+# O tema Material escreve o texto do botão em MAIÚSCULAS («SIM, MANTER
+# LIGADA»), apesar de o código dizer «Sim, manter ligada». Compara-se sem
+# distinguir maiúsculas: é o texto do utilizador que manda, não a grafia.
+fechar_dialogo_do_servico() {
+  adb shell uiautomator dump /sdcard/ui_smoke.xml >/dev/null 2>&1
+  adb pull /sdcard/ui_smoke.xml /tmp/ui_smoke.xml >/dev/null 2>&1
+  local coords
+  coords=$(python3 -c '
+import re, sys
+from xml.etree import ElementTree as ET
+
+try:
+    raiz = ET.parse("/tmp/ui_smoke.xml").getroot()
+except Exception:
+    raise SystemExit(0)
+
+# O botão pode ser button1 (positivo) ou trazer o texto. Procura-se primeiro
+# pelo texto, porque é o que o utilizador vê; button1 é a rede de segurança.
+def centro(no):
+    m = re.findall(r"[0-9]+", no.get("bounds", ""))
+    if len(m) != 4:
+        return None
+    x1, y1, x2, y2 = map(int, m)
+    return (x1 + x2) // 2, (y1 + y2) // 2
+
+for no in raiz.iter("node"):
+    if "manter ligada" in (no.get("text") or "").lower():
+        c = centro(no)
+        if c:
+            print(*c)
+            raise SystemExit(0)
+for no in raiz.iter("node"):
+    if no.get("resource-id") == "android:id/button1":
+        c = centro(no)
+        if c:
+            print(*c)
+            raise SystemExit(0)
+' 2>/dev/null)
+  if [ -n "$coords" ]; then
+    # shellcheck disable=SC2086
+    adb shell input tap $coords >> "$LOG" 2>&1
+    sleep 3
+    ok "diálogo do serviço fechado com «Sim, manter ligada»"
+    return 0
+  fi
+  return 1
+}
+
+if grep -qi "manter ligada" <<< "$(textos_do_ecra)"; then
+  fechar_dialogo_do_servico || nok "diálogo apareceu mas não consegui tocar em «Sim»"
+fi
 
 tocar_texto() {  # $1 = etiqueta da aba, $2 = nome do screenshot
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
