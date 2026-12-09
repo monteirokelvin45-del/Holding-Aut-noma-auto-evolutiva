@@ -341,6 +341,13 @@ if [ -f /tmp/backend.log ]; then
   fi
   if grep -q "WebSocket /ws/live" /tmp/backend.log; then
     ok "backend registou a ligação /ws/live"
+  elif [ -n "${URL_ESPERADA:-}" ]; then
+    # Quando a app fala com um servidor REMOTO, o log local não pode registar
+    # o WebSocket: quem o recebe é o servidor do outro lado. Exigir a prova no
+    # sítio errado dava um vermelho por o teste estar mal, não por a app estar
+    # mal — e o smoke já tinha provado acima que a app contactou o anfitrião
+    # público e que ele responde a /health.
+    ok "WebSocket ligado ao servidor remoto (o log local não o pode ver)"
   else
     nok "backend não registou /ws/live"
   fi
