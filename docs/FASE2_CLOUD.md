@@ -45,7 +45,58 @@ Limites honestos do que vai ter:
    - `service_role` key (em **Project API keys**; tem um aviso "secret" — é
      suposto: só o backend a usa, nunca o APK)
 
-> ## Estado real deste passo (medido em 2026-12-09)
+> ## Estado real deste passo (medido em 2026-12-09, 21h UTC)
+>
+> **A conta do Render existe e o repositório está ligado. O serviço, não.**
+>
+> A prova, e não a suposição: testei `https://automaton-holding.onrender.com`
+> (o nome do `render.yaml`) com o passo 7 do `03_deploy_backend.yml`, que espera
+> 8 minutos por um cold start. Respondeu:
+>
+> ```
+> O host não respondeu a /health em 8 minutos.
+> ```
+>
+> Testei também `automaton-holding-1`, `-api` e `-backend` (o Render
+> acrescenta sufixo quando o nome está ocupado). Os quatro falharam.
+>
+> E os segredos continuam ausentes — anotações literais do run 48375363690:
+>
+> ```
+> Falta o secret RENDER_DEPLOY_HOOK (Render → Settings → Deploy Hook).
+> Sem URL: nem input, nem secret AUTOMATON_BASE_URL.
+> ```
+>
+> ### O que falta, e são dois cliques
+>
+> No dashboard do Render (não no GitHub): o Blueprint pode ter sido criado sem
+> **Apply**, ou o serviço ficou num estado que não chegou a *Live*. Confirma em
+> **Dashboard → automaton-holding → Events**: tem de dizer `Live`, e o URL
+> aparece no topo.
+>
+> Depois, no GitHub: **Settings → Secrets and variables → Actions**, criar
+> `AUTOMATON_BASE_URL` (o URL do topo) e `RENDER_DEPLOY_HOOK` (Render →
+> serviço → **Settings → Deploy Hook**).
+>
+> **Não consigo fazer nenhum destes passos.** O token do `gh` deste ambiente
+> recebe **403** em `/actions/secrets/public-key` — é uma limitação de
+> permissões, não uma escolha. E o Render exige sessão autenticada.
+>
+> ### Enquanto isso, o backend está no ar e com fecho
+>
+> O túnel do Actions serve o backend com um token de 256 bits por arranque, e a
+> app descobre-o sozinha. Prova do run 48404300789:
+>
+> ```
+> /health HTTP 200 · status=ok · websocket=True · token_exigido=32021c53150b
+> /auth/verificar: sem token HTTP 401 · com o token do APK HTTP 200
+> /api/brain/sondar: 1 de 4 provedores vivos
+> ```
+>
+> A diferença face ao Render: o endereço muda a cada poucas horas, e a primeira
+> ligação depois de uma mudança pode levar alguns segundos.
+
+> ## Estado anterior (mantido como registo) deste passo (medido em 2026-12-09)
 >
 > **O Render ainda não está ligado.** O workflow `03_deploy_backend.yml` corre
 > e falha de forma explícita, com estas duas anotações:
