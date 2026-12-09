@@ -114,8 +114,21 @@ jobs:
               echo "host respondeu na tentativa $i (HTTP 200)"
               cat /tmp/health.json
               # A prova legível: /health 200 e o que ele diz.
-              corpo=$(head -c 200 /tmp/health.json | tr -d '\n')
-              echo "::notice::/health HTTP 200 na tentativa $i · $corpo"
+              # A primeira versão punha o JSON inteiro na anotação. Não
+              # chegou: o `::notice::` com uma linha de JSON num passo que
+              # também escreve no resumo foi descartado — a anotação não
+              # apareceu na API (2 no total, esta de fora). Uma anotação é o
+              # sítio errado para JSON; para isso há o resumo. Aqui vão só os
+              # dois factos que se lêem de fora: código e estado.
+              estado=$(python3 -c "import json;print(json.load(open('/tmp/health.json')).get('status','?'))" 2>/dev/null || echo '?')
+              versao=$(python3 -c "import json;print(json.load(open('/tmp/health.json')).get('version','?'))" 2>/dev/null || echo '?')
+              # `/health` publica `token_exigido` — a impressão (sha256
+              # truncada) do token que o servidor espera. É pública de
+              # propósito: permite comparar sem revelar. Com ela prova-se que o
+              # token que o APK usa é o MESMO que o servidor exige, e não
+              # apenas que houve um 200.
+              exigido=$(python3 -c "import json;print(json.load(open('/tmp/health.json')).get('token_exigido',''))" 2>/dev/null || echo '')
+              echo "::notice::/health HTTP 200 (tentativa $i) · status=$estado · versao=$versao · token_exigido=$exigido"
               {
                 echo "### /health contra \`$URL\`"
                 echo
@@ -178,6 +191,19 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           echo "::notice::/auth/verificar: sem token HTTP $sem (401 esperado); com o token do APK HTTP $com (200 esperado)."
           falhas=0
+          # A impressão que o /health publica e a que o /auth/verificar devolve
+          # têm de ser a mesma. Isto prova que o token do APK é o token do
+          # servidor — os códigos sozinhos provavam só que «algum» token serve.
+          impressao_health=$(curl -s --max-time 30 "$URL/health" \
+            | python3 -c "import json,sys;print(json.load(sys.stdin).get('token_exigido',''))" 2>/dev/null || true)
+          impressao_auth=$(python3 -c "import json;print(json.load(open('/tmp/auth.json')).get('token_impressao',''))" 2>/dev/null || true)
+          echo "/health diz token_exigido=$impressao_health"
+          echo "/auth/verificar diz token_impressao=$impressao_auth"
+          if [ -n "$impressao_health" ]; then
+            [ "$impressao_health" = "$impressao_auth" ] \
+              || { echo "::error::A impressão do /health ($impressao_health) e a do /auth/verificar ($impressao_auth) não coincidem."; falhas=1; }
+          fi
+
           [ "$sem" = "401" ] || { echo "::error::/auth/verificar devia dar 401 sem token e deu $sem."; falhas=1; }
           [ "$com" = "200" ] || { echo "::error::O token do APK não foi aceite ($com). O APK instalado não conseguiria falar com este host."; falhas=1; }
           exit "$falhas"
