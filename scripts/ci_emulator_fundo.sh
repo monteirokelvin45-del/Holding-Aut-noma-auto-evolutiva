@@ -135,71 +135,98 @@ else
 fi
 
 # O `foregroundServiceType` é um atributo do manifesto. O `dumpsys activity
-# services` do Android 11 NÃO o imprime (no 14+ imprime), por isso procurá-lo
-# no runtime acusava uma ausência que não existe. Lê-se o APK instalado, que é
-# a fonte real: o que vai correr no telefone do utilizador.
+# services` do Android 11 NÃO o imprime (o 14+ imprime), por isso procurá-lo no
+# runtime acusa uma ausência que não existe.
 #
-# `0x00000001` é o valor numérico de dataSync — o aapt2 do build pode
-# comprimir o nome para o inteiro, e é o inteiro que o sistema lê.
-tipo=$(adb shell dumpsys package "$PACOTE" 2>/dev/null | grep -i "foregroundServiceType" | head -2)
-echo "foregroundServiceType no package: ${tipo:-(não impresso neste Android)}" >> "$LOG"
-if adb shell pm dump "$PACOTE" 2>/dev/null | grep -qiE "foregroundServiceType.*(dataSync|0x0*1\b)"; then
-  ok "tipo dataSync declarado (obrigatório no Android 14+)"
-elif echo "$tipo" | grep -qiE "dataSync|0x0*1\b"; then
-  ok "tipo dataSync declarado (obrigatório no Android 14+)"
-else
-  # Não se prova pelo runtime neste Android: verifica-se no manifesto do APK,
-  # que é a mesma coisa que o sistema vai ler no 14+.
-  if unzip -p "$APK" AndroidManifest.xml 2>/dev/null | strings | grep -qi "dataSync"; then
-    ok "tipo dataSync declarado no manifesto do APK instalado"
-  else
-    nok "tipo dataSync ausente — no Android 14+ isto lança excepção"
+# O APK não vem por parâmetro a este script — e a versão anterior usava `$APK`,
+# que aqui é vazio: o `unzip` falhava e o teste dizia «ausente» para sempre.
+# A fonte certa é o APK que está INSTALADO neste aparelho, que é exactamente o
+# que o sistema vai ler no Android 14+.
+apk_instalado=$(adb shell pm path "$PACOTE" 2>/dev/null | sed -n 's/^package://p' | tr -d '\r' | head -1)
+echo "apk instalado: ${apk_instalado:-(não encontrado)}" >> "$LOG"
+
+tipo=""
+if [ -n "$apk_instalado" ]; then
+  adb pull "$apk_instalado" "$SAIDA/apk_instalado.apk" >/dev/null 2>&1
+  if [ -f "$SAIDA/apk_instalado.apk" ]; then
+    # `strings` sobre o AndroidManifest.xml binário encontra o nome do tipo;
+    # o aapt2 pode comprimi-lo para o inteiro, e `0x00000001` é dataSync.
+    tipo=$(strings "$SAIDA/apk_instalado.apk" 2>/dev/null | grep -m1 -i "dataSync")
+    if [ -z "$tipo" ]; then
+      # O manifesto binário pode não deixar o texto legível: usa-se o aapt2 do
+      # build-tools, que descodifica o formato.
+      for aapt in "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/*/aapt2; do
+        [ -x "$aapt" ] || continue
+        tipo=$("$aapt" dump xmltree --file AndroidManifest.xml "$SAIDA/apk_instalado.apk" 2>/dev/null \
+          | grep -m1 -i "foregroundServiceType")
+        [ -n "$tipo" ] && break
+      done
+    fi
   fi
+fi
+echo "foregroundServiceType: ${tipo:-(não lido)}" >> "$LOG"
+
+if echo "$tipo" | grep -qiE "dataSync|0x0*1\b"; then
+  ok "tipo dataSync declarado no APK instalado (obrigatório no Android 14+)"
+elif echo "$dumpsys_servico" | grep -qi "dataSync"; then
+  ok "tipo dataSync declarado (o sistema reporta-o neste Android)"
+else
+  nok "tipo dataSync ausente — no Android 14+ isto lança excepção"
 fi
 
 # ------------------------------------------------------ 3. os dois canais certos
 #
-# Esperar que o estado assente. No run 48236656335 este bloco leu o dumpsys
-# 1 segundo depois do serviço subir e disse «canal não existe» para dois canais
-# que o dump do MESMO run mostra 40 linhas abaixo (mId='actividade_fundo',
-# mId='decisoes_pendentes'). O serviço está em primeiro plano; o que ainda não
-# tinha acontecido era o resto do onCreate, que cria canais, notificação e
-# agenda o WorkManager. Acusar a app por lentidão do emulador é o pior tipo de
-# teste: falha sem haver defeito e ensina a ignorar o vermelho.
-for _ in 1 2 3 4 5 6 7 8 9 10; do
-  dumpsys_notif=$(adb shell dumpsys notification --noredact 2>/dev/null)
-  if echo "$dumpsys_notif" | grep -q "actividade_fundo" &&
-     echo "$dumpsys_notif" | grep -q "decisoes_pendentes"; then
-    break
+# Lê-se o dump num FICHEIRO e verifica-se o ficheiro. A versão anterior
+# guardava-o numa variável de shell e — em dois runs seguidos — imprimia o
+# dump completo no registo e ao mesmo tempo dizia «canal não existe» para
+# canais que ali estavam escritos (`mId='actividade_fundo'`,
+# `mId='decisoes_pendentes'`). Passar texto grande por uma variável e
+# reutilizá-la quatro vezes é frágil de uma maneira que não se vê a olhar para
+# o código: um valor vazio a meio parece exactamente igual a um canal ausente.
+#
+# O ficheiro torna cada verificação independente e deixa a prova no log.
+verificar_notificacoes() {
+  dumpsys notification --noredact > "$SAIDA/dumpsys_notificacoes.txt" 2>&1 ||     adb shell dumpsys notification --noredact > "$SAIDA/dumpsys_notificacoes.txt" 2>&1
+  cat "$SAIDA/dumpsys_notificacoes.txt" >> "$LOG"
+
+  # Esperar que o estado assente: o serviço está em primeiro plano antes de o
+  # resto do onCreate criar canais e notificação. Acusar isto seria acusar a
+  # app por o emulador ser lento.
+  local canal_fundo=0 canal_decisoes=0
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    canal_fundo=$(grep -c "actividade_fundo" "$SAIDA/dumpsys_notificacoes.txt" 2>/dev/null || echo 0)
+    canal_decisoes=$(grep -c "decisoes_pendentes" "$SAIDA/dumpsys_notificacoes.txt" 2>/dev/null || echo 0)
+    [ "${canal_fundo:-0}" -ge 1 ] && [ "${canal_decisoes:-0}" -ge 1 ] && break
+    sleep 2
+    dumpsys notification --noredact > "$SAIDA/dumpsys_notificacoes.txt" 2>&1 ||       adb shell dumpsys notification --noredact > "$SAIDA/dumpsys_notificacoes.txt" 2>&1
+  done
+  cat "$SAIDA/dumpsys_notificacoes.txt" >> "$LOG"
+
+  if [ "${canal_fundo:-0}" -ge 1 ]; then
+    ok "canal «Actividade em fundo» existe"
+    # A importância 2 é IMPORTANCE_LOW: silencioso. Em 3+ passa a apitar.
+    if grep -q "mId='actividade_fundo'.*mImportance=2" "$SAIDA/dumpsys_notificacoes.txt"; then
+      ok "canal de fundo é IMPORTANCE_LOW (silencioso)"
+    elif grep -q "mId='actividade_fundo'.*mImportance=[3-9]" "$SAIDA/dumpsys_notificacoes.txt"; then
+      nok "canal de fundo NÃO é silencioso (importância alta demais)"
+    fi
+  else
+    nok "canal «Actividade em fundo» não existe"
   fi
-  sleep 2
-done
-echo "$dumpsys_notif" >> "$LOG"
 
-if echo "$dumpsys_notif" | grep -q "actividade_fundo"; then
-  ok "canal «Actividade em fundo» existe"
-  # A importância 2 é IMPORTANCE_LOW. Se estiver em 3+ o canal deixou de ser
-  # silencioso e passa a apitar por nada.
-  if echo "$dumpsys_notif" | grep -A3 "actividade_fundo" | grep -qE "importance=2|mImportance=2"; then
-    ok "canal de fundo é IMPORTANCE_LOW (silencioso)"
-  elif echo "$dumpsys_notif" | grep -A3 "actividade_fundo" | grep -qE "importance=[3-9]|mImportance=[3-9]"; then
-    nok "canal de fundo NÃO é silencioso (importância alta demais)"
+  if [ "${canal_decisoes:-0}" -ge 1 ]; then
+    ok "canal «Decisões pendentes» existe"
+  else
+    nok "canal «Decisões pendentes» não existe"
   fi
-else
-  nok "canal «Actividade em fundo» não existe"
-fi
 
-if echo "$dumpsys_notif" | grep -q "decisoes_pendentes"; then
-  ok "canal «Decisões pendentes» existe"
-else
-  nok "canal «Decisões pendentes» não existe"
-fi
-
-if echo "$dumpsys_notif" | grep -q "Automaton Holding activa"; then
-  ok "notificação persistente «Automaton Holding activa» presente"
-else
-  nok "notificação persistente ausente — o serviço é invisível"
-fi
+  if grep -q "Automaton Holding activa" "$SAIDA/dumpsys_notificacoes.txt"; then
+    ok "notificação persistente «Automaton Holding activa» presente"
+  else
+    nok "notificação persistente ausente — o serviço é invisível"
+  fi
+}
+verificar_notificacoes
 
 # ------------------------------------------------- 4. WorkManager está agendado
 jobs=$(adb shell dumpsys jobscheduler 2>/dev/null | grep -c "holding-sincronizacao" || true)
