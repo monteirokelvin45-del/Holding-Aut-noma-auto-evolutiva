@@ -1,7 +1,7 @@
 # Ligação ao APK
 
-Endereço: https://seeing-charter-russell-unions.trycloudflare.com
+Endereço: https://recognised-interaction-leader-pub.trycloudflare.com
 
-Token: y9tEXe73BNt_iINaPnYXAlIshGqBrYUphwGWRBpEwPs
+Token: 2LcetWIXCX_-LqKWHIMkQIZ2h40iTK8OfZ01q-0M6Bk
 
-Válido até: 20:48Z
+Válido até: 21:48Z
