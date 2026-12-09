@@ -381,6 +381,14 @@ jobs:
           # sem crash) mas não falava com ninguém — «sem endereço configurado»,
           # abas vazias, WebSocket morto. Um teste que corre contra uma app sem
           # servidor não prova nada sobre a app; prova que ela abre.
+          #
+          # ATENÇÃO ao efeito colateral, que já aconteceu: o APK de um run de
+          # emulador fica com `http://10.0.2.2:8000` gravado, e um endereço
+          # gravado não se muda em runtime. Se esse APK for publicado como
+          # entrega, o utilizador recebe um endereço que só existe dentro de um
+          # emulador. É por isso que o passo da release agora NÃO publica
+          # builds de emulador sem `base_url` explícito — as duas regras andam
+          # juntas, e separá-las foi o que produziu o defeito.
           if [ -z "$BASE_URL" ] && [ "$EMULADOR" = "true" ]; then
             BASE_URL="http://10.0.2.2:8000"
             echo "endereço do emulador aplicado ao APK: $BASE_URL"
@@ -404,6 +412,9 @@ jobs:
             # (10.0.2.2:8000) que o build.gradle.kts já usa por omissão.
             # O release NÃO é tentado: um APK de produção a apontar para o
             # emulador seria inútil e passaria despercebido.
+            # Vazio = «não há endereço real». A release lê isto e não publica:
+            # um APK de emulador tem `10.0.2.2` gravado, e um endereço gravado
+            # não se muda em runtime.
             echo "url=" >> "$GITHUB_OUTPUT"
             echo "::warning::Sem AUTOMATON_BASE_URL. Debug aponta para 10.0.2.2:8000; release vai ser saltado."
           else
@@ -725,7 +736,16 @@ jobs:
         # E as releases são criadas AQUI, não por uma tag escrita à mão: uma tag
         # manual aponta para um commit cujo APK pode não existir, e a release
         # passaria a prometer um ficheiro que ninguém compilou.
-        if: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
+        # Um run de emulador compila com `10.0.2.2:8000` (o alias do anfitrião
+        # dentro do emulador). Publicar isso como entrega dava ao utilizador um
+        # APK que não fala com ninguém — e foi o que aconteceu: os runs de teste
+        # desta sessão criaram releases com esse endereço gravado, e a «latest»
+        # passou a servir um APK inútil.
+        #
+        # A guarda olha o endereço REAL gravado no APK (`steps.backend.outputs.url`),
+        # não os inputs: um `-f emulador=true -f base_url=https://...` publica
+        # (o endereço é real), e um `-f emulador=true` sozinho não publica nada.
+        if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (inputs.emulador != true || steps.backend.outputs.url != 'http://10.0.2.2:8000') }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
