@@ -128,7 +128,6 @@ jobs:
               # token que o APK usa é o MESMO que o servidor exige, e não
               # apenas que houve um 200.
               exigido=$(python3 -c "import json;print(json.load(open('/tmp/health.json')).get('token_exigido',''))" 2>/dev/null || echo '')
-              echo "::notice::/health HTTP 200 (tentativa $i) · status=$estado · versao=$versao · token_exigido=$exigido"
               {
                 echo "### /health contra \`$URL\`"
                 echo
@@ -139,6 +138,13 @@ jobs:
                 echo
                 echo '\`\`\`'
               } >> "$GITHUB_STEP_SUMMARY"
+              # O `::notice::` vem DEPOIS do grupo e não antes: o `>>` aplica-se
+              # a todos os comandos do grupo, e um `echo` de anotação lá dentro
+              # vai parar ao ficheiro do resumo em vez de chegar ao Actions. Foi
+              # por isso que a anotação do /health não apareceu em dois runs
+              # seguidos, com o passo verde — um verde sem prova é o que se
+              # quer evitar.
+              echo "::notice::/health HTTP 200 (tentativa $i) · status=$estado · versao=$versao · token_exigido=$exigido"
               exit 0
             fi
             echo "tentativa $i: ainda não responde (deploy/cold start)…"
