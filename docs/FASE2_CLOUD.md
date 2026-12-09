@@ -45,6 +45,52 @@ Limites honestos do que vai ter:
    - `service_role` key (em **Project API keys**; tem um aviso "secret" — é
      suposto: só o backend a usa, nunca o APK)
 
+> ## Estado real deste passo (medido em 2026-12-09)
+>
+> **O Render ainda não está ligado.** O workflow `03_deploy_backend.yml` corre
+> e falha de forma explícita, com estas duas anotações:
+>
+> ```
+> Falta o secret RENDER_DEPLOY_HOOK (Render → Settings → Deploy Hook).
+> Falta o secret AUTOMATON_BASE_URL (URL pública do serviço).
+> ```
+>
+> Enquanto isso, o backend vive no túnel temporário do GitHub Actions, que se
+> renova sozinho e é **descoberto pela app** (ela lê o endereço publicado e o
+> token que vem com ele). Por isso o APK funciona hoje sem o Render — mas o
+> endereço muda e a primeira ligação depois de uma mudança pode demorar.
+>
+> **O que só o dono da conta pode fazer** (não há API nem token que o faça por
+> ti — o `gh` devolve 403 nos segredos):
+>
+> 1. `render.com` → **New → Blueprint** → escolher este repositório → **Apply**
+>    (o `render.yaml` já tem build, start, `healthCheckPath: /health` e plano
+>    free).
+> 2. Preencher `API_ACCESS_TOKEN`, `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`,
+>    `AUTOMATON_BASE_URL` no dashboard do Render.
+> 3. Render → serviço → **Settings → Deploy Hook** → copiar o URL.
+> 4. GitHub → **Settings → Secrets and variables → Actions** → criar
+>    `RENDER_DEPLOY_HOOK` e `AUTOMATON_BASE_URL`.
+>
+> **Como provar quando estiver feito** — sem esperar pelo deploy:
+>
+> ```bash
+> gh workflow run "Deploy backend (host fixo)" --ref main \
+>   -f url="https://automaton-holding.onrender.com" -f so_testar=true
+> ```
+>
+> O run tem de mostrar, no resumo:
+>
+> | Pedido | HTTP | Esperado |
+> |---|---|---|
+> | `GET /health` | 200 | 200 |
+> | `GET /auth/verificar` sem token | 401 | 401 |
+> | `GET /auth/verificar` com o token do APK | 200 | 200 |
+>
+> Se o do meio der 200, o `API_ACCESS_TOKEN` **não** está configurado no Render
+> e as rotas de escrita estão abertas: corrige isso antes de dar o passo por
+> bom. Se o último der 401, o token do APK não é o mesmo que está no Render.
+
 ## Passo 2 — Render (o servidor)
 
 1. `render.com` → **Get Started** → **GitHub** → autorize.

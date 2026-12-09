@@ -109,9 +109,23 @@ jobs:
         run: |
           set -uo pipefail
           for i in $(seq 1 32); do
-            if curl -fsS --max-time 90 "$URL/health" -o /tmp/health.json; then
-              echo "host respondeu na tentativa $i"
+            codigo=$(curl -s -o /tmp/health.json -w "%{http_code}" --max-time 90 "$URL/health" || echo 000)
+            if [ "$codigo" = "200" ]; then
+              echo "host respondeu na tentativa $i (HTTP 200)"
               cat /tmp/health.json
+              # A prova legível: /health 200 e o que ele diz.
+              corpo=$(head -c 200 /tmp/health.json | tr -d '\n')
+              echo "::notice::/health HTTP 200 na tentativa $i · $corpo"
+              {
+                echo "### /health contra \`$URL\`"
+                echo
+                echo "**HTTP 200** na tentativa $i (cold start do Render incluído)."
+                echo
+                echo '\`\`\`json'
+                head -c 600 /tmp/health.json
+                echo
+                echo '\`\`\`'
+              } >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
             echo "tentativa $i: ainda não responde (deploy/cold start)…"
@@ -150,6 +164,19 @@ jobs:
           echo "com token do APK -> HTTP $com (esperado 200)"
           head -c 300 /tmp/auth.json 2>/dev/null || true
           echo
+          # A prova vai também para o resumo e para uma anotação. Sem isto, o
+          # resultado só existia dentro do log — e um log não se lê de fora do
+          # GitHub, nem fica depois de a retenção o apagar. «Verde» não é prova:
+          # 401 e 200 são.
+          {
+            echo "### Token do APK contra \`$URL\`"
+            echo
+            echo "| Pedido | HTTP | Esperado |"
+            echo "|---|---|---|"
+            echo "| \`GET /auth/verificar\` sem token | **$sem** | 401 |"
+            echo "| \`GET /auth/verificar\` com o token do APK | **$com** | 200 |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice::/auth/verificar: sem token HTTP $sem (401 esperado); com o token do APK HTTP $com (200 esperado)."
           falhas=0
           [ "$sem" = "401" ] || { echo "::error::/auth/verificar devia dar 401 sem token e deu $sem."; falhas=1; }
           [ "$com" = "200" ] || { echo "::error::O token do APK não foi aceite ($com). O APK instalado não conseguiria falar com este host."; falhas=1; }
