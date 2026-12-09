@@ -1,7 +1,7 @@
 # Ligação ao APK
 
-Endereço: https://graduates-manga-quantity-sky.trycloudflare.com
+Endereço: https://themselves-hip-mat-drink.trycloudflare.com
 
 Token: apk-token-publico
 
-Válido até: 08:17Z
+Válido até: 16:45Z
