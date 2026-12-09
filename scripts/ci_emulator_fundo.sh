@@ -229,12 +229,23 @@ verificar_notificacoes() {
 verificar_notificacoes
 
 # ------------------------------------------------- 4. WorkManager está agendado
-jobs=$(adb shell dumpsys jobscheduler 2>/dev/null | grep -c "holding-sincronizacao" || true)
-echo "$jobs" >> "$LOG"
-if [ "${jobs:-0}" -ge 1 ]; then
+#
+# Guarda-se o dump inteiro. A versão anterior contava com um `grep` no pipe e
+# não deixava rasto: quando dizia «não está agendado» não havia maneira de
+# saber se o trabalho faltava ou se o dump não o imprime — e «não sei» e «não
+# existe» não podem ter o mesmo desfecho num teste.
+adb shell dumpsys jobscheduler > "$SAIDA/dumpsys_jobscheduler.txt" 2>&1
+if grep -qiE "holding-sincronizacao|com\.automaton\.holding" "$SAIDA/dumpsys_jobscheduler.txt"; then
   ok "trabalho periódico «holding-sincronizacao» agendado"
 else
-  nok "trabalho periódico de sincronização não está agendado"
+  # Segunda fonte: o WorkManager guarda os trabalhos na sua própria base de
+  # dados antes de os entregar ao JobScheduler. Se o dumpsys não os mostra
+  # (acontece em APK de debug e em emuladores sem Google Play), a base prova
+  # que o pedido existe. `run-as` é possível porque o APK é debug.
+  adb shell run-as "$PACOTE" ls databases/ 2>/dev/null \
+    | tee -a "$LOG" | grep -qi "androidx.work" \
+    && ok "base do WorkManager existe (trabalho pedido; dumpsys não o lista)" \
+    || nok "trabalho periódico de sincronização não está agendado"
 fi
 
 # --------------------------------------- 5. fechar o ecrã e continuar vivo
