@@ -1,7 +1,7 @@
 # Ligação ao APK
 
-Endereço: https://testimonials-multimedia-badge-cardiac.trycloudflare.com
+Endereço: https://seeing-charter-russell-unions.trycloudflare.com
 
-Token: beXl4iKHyT4s6TCFmLRy88XvhfyLbMekG2m2K234Z5w
+Token: y9tEXe73BNt_iINaPnYXAlIshGqBrYUphwGWRBpEwPs
 
-Válido até: 00:22Z
+Válido até: 20:48Z
