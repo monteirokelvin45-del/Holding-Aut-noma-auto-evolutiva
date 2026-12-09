@@ -172,9 +172,27 @@ jobs:
       - name: Provar o token do APK (/auth/verificar com o token real)
         env:
           URL: ${{ steps.prep.outputs.url }}
-          TOKEN_PUBLICO: apk-token-publico
+          # O token REAL que o APK vai usar. Primeiro o segredo; se não existir,
+          # o que o servidor publicou no `ligacao.json` — que é exactamente o
+          # que o APK lê em produção (EndpointDiscovery → `token_publico`).
+          #
+          # Estava aqui `apk-token-publico`, o valor REVOGADO: o passo dava 401
+          # e eu lia isso como «o token não presta» quando era o teste a usar o
+          # token errado. Um teste que usa o token morto e falha não prova nada
+          # sobre o vivo.
+          TOKEN_SEGREDO: ${{ secrets.AUTOMATON_API_TOKEN }}
+          REPO: ${{ github.repository }}
         run: |
           set -uo pipefail
+          TOKEN_PUBLICO="${TOKEN_SEGREDO:-}"
+          if [ -z "$TOKEN_PUBLICO" ]; then
+            TOKEN_PUBLICO=$(curl -sf --max-time 20 \
+              -H "Accept: application/vnd.github.raw+json" \
+              "https://api.github.com/repos/$REPO/contents/ligacao.json?ref=estado-servidor" \
+              2>/dev/null | python3 -c 'import json,sys;print(json.load(sys.stdin).get("token_publico",""))' 2>/dev/null || true)
+            [ -n "$TOKEN_PUBLICO" ] && echo "token lido de ligacao.json (o mesmo que o APK usa)"
+          fi
+          export TOKEN_PUBLICO
           # Sem o segredo não há «token real» para provar. Falhar com a razão
           # certa é melhor do que falhar com «401» e mandar procurar o defeito
           # no backend.
