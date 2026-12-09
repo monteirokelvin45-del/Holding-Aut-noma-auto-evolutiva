@@ -1,7 +1,7 @@
 # Ligação ao APK
 
-Endereço: https://instrument-dollar-hosting-studied.trycloudflare.com
+Endereço: https://fork-capabilities-conventions-ingredients.trycloudflare.com
 
 Token: apk-token-publico
 
-Válido até: 05:55Z
+Válido até: 06:56Z
