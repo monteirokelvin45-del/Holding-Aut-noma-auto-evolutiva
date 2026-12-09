@@ -116,7 +116,19 @@ mkdir -p vault_data
 echo "cofre: $(ls vault_data/*.json 2>/dev/null | wc -l) ficheiro(s)"
 
 # ---------------------------------------------------------------- 3. backend
-echo "a arrancar o backend em 127.0.0.1:$PORTA ..."
+#
+# O token TEM de entrar no ambiente do backend. Defeito medido em 2026-12-09
+# (run 48396481492): o script gerava o token efémero, publicava-o no
+# `ligacao.json` e arrancava o `uvicorn` sem o exportar — o backend lia
+# `API_ACCESS_TOKEN` vazio, portanto `/health` dizia `token_exigido=` e
+# `/auth/verificar` SEM token respondia 200. Ou seja: as rotas de escrita
+# estavam abertas a quem aparecesse, no servidor público, enquanto o
+# `ligacao.json` anunciava um token que ninguém exigia.
+#
+# Um token publicado e não aplicado é pior do que nenhum: dá a ilusão de
+# controlo a quem lê o ficheiro.
+export API_ACCESS_TOKEN="$TOKEN"
+echo "a arrancar o backend em 127.0.0.1:$PORTA (token ${#TOKEN} caracteres) ..."
 python3 -m uvicorn backend.main:app \
   --host 127.0.0.1 --port "$PORTA" --log-level info \
   > /tmp/backend_publico.log 2>&1 &
@@ -259,6 +271,9 @@ fi
 # um servidor que recusa tudo o que escreve — o mesmo defeito de 2026-12-08, com
 # outra causa. Sem token, publica-se vazio: a app fica em modo de leitura e o
 # `ligacao.json` diz porquê, em vez de mentir.
+# O que se publica é EXACTAMENTE o que o backend está a exigir. Não há aqui
+# segundo recuo: se `TOKEN` e `API_ACCESS_TOKEN` divergirem, o `ligacao.json`
+# anuncia um token que o servidor recusa — o defeito de 2026-12-08 outra vez.
 TOKEN_ENTREGA="${API_ACCESS_TOKEN:-${TOKEN:-}}"
 if [ -z "$TOKEN_ENTREGA" ]; then
   echo "AVISO: sem API_ACCESS_TOKEN. As escritas do APK vão dar 401." >&2
@@ -266,6 +281,24 @@ fi
 if [ "$TOKEN_ENTREGA" = "apk-token-publico" ]; then
   echo "ERRO: API_ACCESS_TOKEN é o token REVOGADO (esteve num ficheiro público)." >&2
   echo "      Substituir por um token forte; ver docs/FASE2_CLOUD.md." >&2
+  exit 1
+fi
+
+# ------------------------------------------ 5a. provar que há fecho, não só chave
+# Um token que o servidor aceita não prova que ele exija alguma coisa: um
+# servidor com `API_ACCESS_TOKEN` vazio aceita QUALQUER token, incluindo
+# nenhum. Foi exactamente o que aconteceu no run 48396481492 — o `/health`
+# dizia `token_exigido=` (vazio) e `/auth/verificar` sem token dava 200, com o
+# servidor exposto em público.
+#
+# A prova é o outro sentido: SEM token tem de dar 401. Se der 200, o fecho não
+# existe e não se publica nada.
+SEM_TOKEN=$(curl -s -o /dev/null -w "%{http_code}" --max-time 20 \
+  "http://127.0.0.1:$PORTA/auth/verificar" 2>/dev/null || echo 000)
+echo "prova de fecho: /auth/verificar sem token -> HTTP $SEM_TOKEN (esperado 401)"
+if [ "$SEM_TOKEN" != "401" ]; then
+  echo "ERRO: o servidor aceita pedidos SEM token (HTTP $SEM_TOKEN)." >&2
+  echo "      As rotas de escrita estão abertas. Não se publica este servidor." >&2
   exit 1
 fi
 
