@@ -38,8 +38,8 @@ import com.automaton.holding.R
  *
  * ## O consentimento
  *
- * `devePerguntar` / `marcarPerguntado`: no primeiro arranque a app pergunta
- * ao Presidente se quer a holding sempre ligada. Arrancar um serviço
+ * `devePerguntar` / `marcarResposta`: no primeiro arranque a app pergunta
+ * ao Presidente se quer a holding sempre ligada, e guarda a resposta. Arrancar um serviço
  * persistente sem perguntar seria tomar uma decisão que não é nossa — e um
  * utilizador que não sabe porque tem uma notificação permanente desinstala.
  */
@@ -144,8 +144,16 @@ class ServicoDaHolding : Service() {
         private const val TAG = "HoldingServico"
         private const val PREFS = "holding_fundo"
         private const val CHAVE_PERGUNTADO = "servico_perguntado"
+        private const val CHAVE_CONSENTIU = "servico_consentido"
 
         fun arrancar(context: Context) {
+            // Recusa registada = não se arranca, venha o pedido de onde vier.
+            // Um serviço persistente que o dono recusou é a definição de
+            // abuso, mesmo que o código o peça por engano.
+            if (!devePerguntar(context) && !consentiu(context)) {
+                Log.i(TAG, "Serviço não arranca: o Presidente recusou.")
+                return
+            }
             val intencao = Intent(context, ServicoDaHolding::class.java)
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -164,13 +172,41 @@ class ServicoDaHolding : Service() {
             context.stopService(Intent(context, ServicoDaHolding::class.java))
         }
 
+        /**
+         * O Presidente já respondeu à pergunta do serviço?
+         *
+         * `false` significa «ainda não perguntámos», e é isso que
+         * `devePerguntar` devolve. Distinguir «não perguntado» de «disse não»
+         * exige uma segunda chave — e a diferença importa:
+         *
+         *  - **não perguntado** → não arrancar nada; perguntar no arranque;
+         *  - **disse não** → não arrancar NUNCA, nem no boot nem depois de
+         *    uma actualização. Uma recusa não expira.
+         *
+         * Sem esta distinção, `MY_PACKAGE_REPLACED` (que dispara a cada
+         * instalação) combinado com `!devePerguntar` arrancava o serviço a
+         * quem tinha dito «Não» — bastava actualizar a app. O teste do
+         * emulador faz `pm clear` seguido de instalação; era exactamente
+         * esta a sequência que o disparava.
+         */
+        fun consentiu(context: Context): Boolean {
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            return prefs.getBoolean(CHAVE_PERGUNTADO, false) &&
+                prefs.getBoolean(CHAVE_CONSENTIU, false)
+        }
+
+        fun marcarResposta(context: Context, consentiu: Boolean) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(CHAVE_PERGUNTADO, true)
+                .putBoolean(CHAVE_CONSENTIU, consentiu)
+                .apply()
+        }
+
         fun devePerguntar(context: Context): Boolean =
             !context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .getBoolean(CHAVE_PERGUNTADO, false)
 
-        fun marcarPerguntado(context: Context) {
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .edit().putBoolean(CHAVE_PERGUNTADO, true).apply()
-        }
+
     }
 }

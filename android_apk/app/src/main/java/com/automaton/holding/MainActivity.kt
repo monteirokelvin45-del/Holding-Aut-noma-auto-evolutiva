@@ -227,6 +227,24 @@ class MainActivity : FragmentActivity() {
             ServicoDaHolding.arrancar(this)
             return
         }
+        // O diálogo NÃO pode ser mostrado aqui: estamos dentro de `onCreate`,
+        // antes de a janela da Activity existir. Foi o que aconteceu no
+        // emulador (run 48224702343, Android 11):
+        //
+        //   WindowLeaked: Activity ... has leaked window DecorView
+        //     at android.app.AlertDialog$Builder.show(AlertDialog.java:1131)
+        //
+        // O diálogo não apareceu, a app ficou viva mas sem desenhar as abas,
+        // e as cinco passagens do smoke falharam por «não encontrei a aba» —
+        // um sintoma que parecia de layout e era de ordem de arranque.
+        //
+        // `decorView.post` corre depois de o primeiro frame estar montado e a
+        // janela existir. É a diferença entre perguntar e bloquear o arranque.
+        window.decorView.post { mostrarDialogoDeConsentimento() }
+    }
+
+    private fun mostrarDialogoDeConsentimento() {
+        if (isFinishing || isDestroyed) return
         android.app.AlertDialog.Builder(this)
             .setTitle("Manter a holding ligada?")
             .setMessage(
@@ -236,7 +254,7 @@ class MainActivity : FragmentActivity() {
                     "Sem isto, só recebe decisões quando abrir a app."
             )
             .setPositiveButton("Sim, manter ligada") { _, _ ->
-                ServicoDaHolding.marcarPerguntado(this)
+                ServicoDaHolding.marcarResposta(this, consentiu = true)
                 pedirPermissaoDeNotificacoes()
                 ServicoDaHolding.arrancar(this)
                 // O token só é enviado depois do «sim»: um identificador de
@@ -247,7 +265,7 @@ class MainActivity : FragmentActivity() {
             .setNegativeButton("Não") { _, _ ->
                 // A escolha fica registada: perguntar de novo a cada arranque
                 // seria insistir, e insistir é como se perde um utilizador.
-                ServicoDaHolding.marcarPerguntado(this)
+                ServicoDaHolding.marcarResposta(this, consentiu = false)
             }
             .show()
     }
