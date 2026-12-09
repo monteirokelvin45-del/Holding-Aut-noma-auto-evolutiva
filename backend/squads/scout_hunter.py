@@ -89,6 +89,26 @@ SOURCE_LABELS = {
     "tiktok_creative": "TikTok Creative Center",
 }
 
+#: Marcas de que um alvo é trabalho para programadores, não um produto para
+#: o mercado desta holding.
+#:
+#: Medido em produção (2026-12-08): as duas campanhas de validação em curso
+#: chamavam-se «Versão paga/prática de: [BOUNTY $200] WORKFLOW: n8n + Claude
+#: Code» e «[BOUNTY $150] AGENT: Claude Code sub-agent…». Isto é um *pedido
+#: de trabalho* num fórum de developers — não é uma oportunidade para lojas
+#: de Maputo nem para quem procura um guia de tesouraria. Vender isso exigiria
+#: um cliente que fosse ele próprio programador, e o produto que a holding
+#: sabe fazer (vídeo, guia, template) não serve esse cliente.
+#:
+#: Um alvo marcado aqui não vira campanha: é descartado com o motivo escrito.
+#: Descartar é melhor do que produzir para um mercado que não existe.
+ALVO_DE_PROGRAMADOR = (
+    "bounty", "[bounty", "$bounty", "pull request", "[pr]", "open source",
+    "open-source", "kubernetes", "docker", "terraform", "rust crate",
+    "npm package", "cli tool", "sdk", "api wrapper", "sub-agent", "subagent",
+    "claude code", "codex", "copilot", "llm agent framework",
+)
+
 SUBREDDITS = {
     "reddit_sideproject": "SideProject",
     "reddit_entrepreneur": "Entrepreneur",
@@ -407,6 +427,15 @@ class ScoutHunter(BaseSquad):
             if token in lowered:
                 return niche
         return "geral"
+
+    @staticmethod
+    def e_alvo_de_programador(texto: str) -> bool:
+        """O alvo é trabalho para developers, não produto para este mercado.
+
+        Ver `ALVO_DE_PROGRAMADOR` para a origem da lista e o que foi medido.
+        """
+        lowered = (texto or "").lower()
+        return any(marca in lowered for marca in ALVO_DE_PROGRAMADOR)
 
     @staticmethod
     def _guess_squad(text: str) -> str:
@@ -770,6 +799,19 @@ class ScoutHunter(BaseSquad):
                 data = data2
                 response = response2
             else:
+                # Sem o LLM, o único texto disponível é o título cru do
+                # alvo. Copiá-lo foi o que produziu campanhas chamadas
+                # «[BOUNTY $200] WORKFLOW: n8n + Claude Code». Um alvo que só
+                # se sabe descrever copiando o título não está pronto para
+                # virar produto: descarta-se e o motivo fica escrito.
+                if self.e_alvo_de_programador(
+                    f"{target['title']} {target.get('niche', '')}"
+                ):
+                    log.info(
+                        "Alvo descartado (trabalho para developers, não produto): %s",
+                        str(target["title"])[:90],
+                    )
+                    return None
                 return {
                     "opportunity_id": opportunity_id,
                     "squad_type": target["squad_type"],
