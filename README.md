@@ -1,7 +1,7 @@
 # Ligação ao APK
 
-Endereço: https://recognised-interaction-leader-pub.trycloudflare.com
+Endereço: https://compatibility-cookbook-coral-asp.trycloudflare.com
 
-Token: 2LcetWIXCX_-LqKWHIMkQIZ2h40iTK8OfZ01q-0M6Bk
+Token: XUvDwSqRfCDKZDqVn0i-elLB1nbWa8bCA6P4HoxEKf8
 
-Válido até: 22:25Z
+Válido até: 22:30Z
