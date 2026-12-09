@@ -29,6 +29,19 @@ DESTINO_ESTADO="${2:-}"
 PORTA="${PORT:-8000}"
 TOKEN="${API_ACCESS_TOKEN:-}"
 
+# Sem segredo, GERA-SE um token forte efémero em vez de recuar para um valor
+# público. O recuo antigo (`apk-token-publico`) está revogado e o servidor
+# recusar-se-ia a si próprio; e um servidor sem token nenhum abre as rotas de
+# escrita a quem aparecer — que é pior do que um token que muda a cada arranque.
+#
+# O token gerado é publicado no `ligacao.json`, e é aí que o APK o vai buscar.
+# Não é um segredo partilhado: é um segredo por servidor, provado antes de ser
+# publicado (ver passo 5b). `secrets.token_urlsafe(32)` = 256 bits.
+if [ -z "$TOKEN" ]; then
+  TOKEN=$(python3 -c 'import secrets;print(secrets.token_urlsafe(32))')
+  echo "AVISO: API_ACCESS_TOKEN não definido; token efémero gerado (o APK lê-o do ligacao.json)." >&2
+fi
+
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$RAIZ" || exit 1
 
