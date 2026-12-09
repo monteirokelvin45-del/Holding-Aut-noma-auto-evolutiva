@@ -1,0 +1,8 @@
+{
+  "ok": true,
+  "resultado": "serve",
+  "url": "https://testimonials-multimedia-badge-cardiac.trycloudflare.com",
+  "quando": "2026-12-09T19:09:04Z",
+  "run": "48382317699",
+  "rotas": "url: https://testimonials-multimedia-badge-cardiac.trycloudflare.com\ntoken: (enviado)\n\n  /health            -> 200  {\"status\":\"ok\",\"service\":\"automaton-holding-api\",\"version\":\"1.0.0\",\"env\":\"production\",\"websocket_disponivel\":t\n  /system/status     -> 200  {\"kill_switch\":{\"engaged\":false,\"reason\":\"estado_inicial\",\"engaged_by\":\"system\",\"engaged_at\":null,\"released_at\n  /treasury          -> 200  {\"snapshot\":{\"phase\":1,\"phase_meta\":{\"name\":\"Lancamento\",\"min_usd\":0.0,\"max_usd\":1500.0,\"split\":{\"owner_pocket\n  /approvals         -> 200  {\"items\":[],\"deck\":{\"pending_count\":0,\"critical_count\":0,\"total_pending_usd\":0,\"critical\":[],\"batches\":{},\"gen\n  /timeline/fases    -> 404  {\"detail\":\"Not Found\"}\n  /agents            -> 200  {\"validation\":{\"ok\":true,\"agents\":17,\"tasks\":21,\"errors\":[],\"tiers\":[\"fast\",\"local\",\"long_context\",\"reasoning\"\n  /governance        -> 200  {\"hr\":{\"agents\":[{\"id\":\"cfo_treasury\",\"calls\":0,\"success_rate\":null,\"avg_judge_score\":null,\"cost_usd\":0.0,\"tok\n\n/api/timeline/fases -> 200\n\n  --- escrita (o que o botão «Ciclo» faz) ---\n  POST /cycle/run -> 000000 \n\nRESULTADO: serve (5 rotas de dados com 200, escrita aceite)\n"
+}
