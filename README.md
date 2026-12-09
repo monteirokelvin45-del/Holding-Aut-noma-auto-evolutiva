@@ -1,7 +1,7 @@
 # Ligação ao APK
 
-Endereço: https://sally-assignment-goto-projectors.trycloudflare.com
+Endereço: https://wolf-stories-wheel-launches.trycloudflare.com
 
-Token: LRMaIEIifoGDw5LNouhfy7n8dIzySrMlyIurglUItiw
+Token: 
 
 Válido até: 15:25Z
