@@ -135,26 +135,67 @@ if ! command -v cloudflared >/dev/null 2>&1; then
 fi
 cloudflared --version 2>&1 | head -1
 
-echo "a abrir o túnel..."
-cloudflared tunnel --url "http://127.0.0.1:$PORTA" --no-autoupdate \
-  > /tmp/tunel.log 2>&1 &
-TUNEL_PID=$!
-
+# ---------------------------------------------------------------- 4. túnel
+#
+# COM RETENTATIVAS, e é a correcção que interessa.
+#
+# O quick tunnel do Cloudflare é gratuito e partilhado: quando está saturado
+# responde `429 Too Many Requests` ao pedido de criação. Aconteceu a
+# 2026-12-08 (run 48187011899): «provisioning failed with status 429».
+#
+# A versão anterior tentava UMA vez e desistia. Resultado em cadeia: sem
+# `ligacao.json`, o build do APK falhou por «nunca houve endereço nenhum
+# publicado», e a app ficava entregue sem ponto de partida nenhum. Um
+# rate-limit de segundos derrubou a entrega toda.
+#
+# Um 429 é a Cloudflare a dizer «agora não» — não «nunca». Tenta-se de novo
+# com espera crescente. Cada tentativa é um processo novo: o `cloudflared`
+# que já desistiu não se reanima.
+TENTATIVAS_TUNEL=5
 URL_PUBLICO=""
-for _ in $(seq 1 60); do
-  URL_PUBLICO=$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' /tmp/tunel.log 2>/dev/null | head -1 || true)
+for tentativa in $(seq 1 "$TENTATIVAS_TUNEL"); do
+  echo "a abrir o túnel (tentativa $tentativa/$TENTATIVAS_TUNEL)..."
+  : > /tmp/tunel.log
+  cloudflared tunnel --url "http://127.0.0.1:$PORTA" --no-autoupdate \
+    > /tmp/tunel.log 2>&1 &
+  TUNEL_PID=$!
+
+  for _ in $(seq 1 60); do
+    URL_PUBLICO=$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' /tmp/tunel.log 2>/dev/null | head -1 || true)
+    [ -n "$URL_PUBLICO" ] && break
+    # Um 429 é definitivo para ESTA tentativa: não vale a pena esperar 60 s
+    # por um URL que já foi recusado. Liberta-se e espera-se o intervalo.
+    grep -q "429" /tmp/tunel.log 2>/dev/null && break
+    sleep 1
+  done
+
   [ -n "$URL_PUBLICO" ] && break
-  sleep 1
+
+  kill "$TUNEL_PID" 2>/dev/null
+  wait "$TUNEL_PID" 2>/dev/null
+  if grep -q "429" /tmp/tunel.log 2>/dev/null; then
+    # Espera crescente (5, 10, 20, 40 s). O limite da Cloudflare conta por
+    # janela; bater de imediato só gasta tentativas.
+    ESPERA=$((5 * (2 ** (tentativa - 1))))
+    echo "::warning::Cloudflare recusou o túnel (429). A tentar de novo em ${ESPERA}s."
+    [ "$tentativa" -lt "$TENTATIVAS_TUNEL" ] && sleep "$ESPERA"
+  else
+    echo "túnel sem URL nesta tentativa. Log:"
+    tail -10 /tmp/tunel.log
+    [ "$tentativa" -lt "$TENTATIVAS_TUNEL" ] && sleep 5
+  fi
 done
 
 if [ -z "$URL_PUBLICO" ]; then
-  echo "ERRO: o túnel não anunciou um URL em 60 s. Log:"
+  echo "ERRO: o túnel não anunciou um URL em $TENTATIVAS_TUNEL tentativas. Log:"
   tail -20 /tmp/tunel.log
-  ULTIMA=$(grep -iE "error|erro|failed|denied" /tmp/tunel.log | tail -1 || true)
-  kill "$BACKEND_PID" "$TUNEL_PID" 2>/dev/null
-  publicar_falha "túnel sem URL em 60 s: ${ULTIMA:-log vazio}"
+  ULTIMA=$(grep -iE "error|erro|failed|denied|429" /tmp/tunel.log | tail -1 || true)
+  kill "$BACKEND_PID" 2>/dev/null
+  # Dizer o que se pode fazer: um 429 persistente não é um bug do projecto.
+  publicar_falha "túnel sem URL após $TENTATIVAS_TUNEL tentativas: ${ULTIMA:-log vazio}"
   exit 1
 fi
+echo "túnel aberto: $URL_PUBLICO"
 
 # ---------------------------------------------------------------- 5. provar
 # PROVAR, e não desistir. Antes isto dava até 60 s e depois SEGUIA NA MESMA,
