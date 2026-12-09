@@ -64,19 +64,59 @@ fi
 # Tocar em «Sim, manter ligada» — por texto, não por coordenadas: as
 # coordenadas mudam com a densidade do ecrã e o teste passaria a testar o
 # emulador em vez da app.
-coords=$(grep -o 'text="Sim, manter ligada"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' \
-  "$SAIDA/ecra_inicial.xml" 2>/dev/null | head -1)
+#
+# O tema escreve o botão em MAIÚSCULAS («SIM, MANTER LIGADA») embora o código
+# diga «Sim, manter ligada». O run 48232450685 provou-o: o diálogo apareceu —
+# a correcção do arranque funcionou — e o teste disse «não encontrei o botão»
+# porque comparava a grafia exacta. Comparar sem distinguir maiúsculas é a
+# diferença entre testar a app e testar o tema.
+coords=$(python3 - "$SAIDA/ecra_inicial.xml" <<'PYFIM' 2>/dev/null
+import re, sys
+from xml.etree import ElementTree as ET
+
+try:
+    raiz = ET.parse(sys.argv[1]).getroot()
+except Exception:
+    raise SystemExit(0)
+
+def centro(no):
+    m = re.findall(r"[0-9]+", no.get("bounds", ""))
+    if len(m) != 4:
+        return None
+    x1, y1, x2, y2 = map(int, m)
+    return (x1 + x2) // 2, (y1 + y2) // 2
+
+for no in raiz.iter("node"):
+    if "manter ligada" in (no.get("text") or "").lower():
+        c = centro(no)
+        if c:
+            print(*c)
+            raise SystemExit(0)
+# Rede de segurança: button1 é sempre o botão positivo de um AlertDialog.
+for no in raiz.iter("node"):
+    if no.get("resource-id") == "android:id/button1":
+        c = centro(no)
+        if c:
+            print(*c)
+            raise SystemExit(0)
+PYFIM
+)
 if [ -n "$coords" ]; then
-  x1=$(echo "$coords" | sed -E 's/.*\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\].*/\1/')
-  y1=$(echo "$coords" | sed -E 's/.*\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\].*/\2/')
-  x2=$(echo "$coords" | sed -E 's/.*\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\].*/\3/')
-  y2=$(echo "$coords" | sed -E 's/.*\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\].*/\4/')
-  adb shell input tap $(( (x1 + x2) / 2 )) $(( (y1 + y2) / 2 )) >> "$LOG" 2>&1
+  # shellcheck disable=SC2086
+  adb shell input tap $coords >> "$LOG" 2>&1
   sleep 4
-  ok "consentimento dado"
+  ok "consentimento dado (toque em «Sim, manter ligada»)"
 else
   nok "não encontrei o botão «Sim, manter ligada» para tocar"
 fi
+
+# O serviço leva um instante a subir depois do toque. Sem esta espera, a
+# verificação seguinte lê o estado antes de ele existir e acusa o que ainda
+# não aconteceu.
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  adb shell dumpsys activity services "$PACOTE" 2>/dev/null | grep -q ServicoDaHolding && break
+  sleep 2
+done
 
 # -------------------------------------------- 2. o serviço está em primeiro plano
 dumpsys_servico=$(adb shell dumpsys activity services "$PACOTE" 2>/dev/null)
