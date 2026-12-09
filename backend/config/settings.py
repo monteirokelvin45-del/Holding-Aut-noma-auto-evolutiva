@@ -554,7 +554,13 @@ def _build_settings() -> Settings:
         secret_key=env_str("SECRET_KEY", "insecure-development-key-change-me"),
         api_access_token=env_str("API_ACCESS_TOKEN", ""),
         ws_heartbeat_seconds=env_float("WS_HEARTBEAT_SECONDS", 25.0, minimum=0.1),
-        cors_origins=env_list("CORS_ORIGINS", ["*"]),
+        # Vazio por omissão, não `*`: o backend não tem consumidor de browser
+        # (verificado — `docs/index.html` não faz `fetch`). O APK e os
+        # workflows não precisam de CORS. Um wildcard por omissão num serviço
+        # com escritas autenticadas autoriza qualquer página aberta no
+        # telefone a ler as respostas; vazio autoriza ninguém, e um painel
+        # futuro entra por `CORS_ORIGINS` sem se tocar no código.
+        cors_origins=env_list("CORS_ORIGINS", []),
         vault_dir=vault_dir,
         daily_spend_cap_usd=env_float("DAILY_SPEND_CAP_USD", 0.0, minimum=0.0),
         per_agent_daily_cap_usd=env_float("PER_AGENT_DAILY_CAP_USD", 0.0, minimum=0.0),

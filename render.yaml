@@ -37,6 +37,10 @@ services:
       - key: VAULT_DIR
         value: /tmp/vault_data
       # Segredos: preencher no dashboard (sync: false = não vem do repo).
+      #
+      # `API_ACCESS_TOKEN` é o token FORTE (256 bits) do PR A. O antigo
+      # `apk-token-publico` está revogado no código (`TOKENS_REVOGADOS`,
+      # backend/main.py) e dá 401 mesmo que alguém o ponha aqui por engano.
       - key: API_ACCESS_TOKEN
         sync: false
       - key: SUPABASE_URL
@@ -45,6 +49,11 @@ services:
         sync: false
       - key: AUTOMATON_BASE_URL
         sync: false
+      # CORS: o APK não é um browser e não precisa de CORS; quem precisa é o
+      # painel. Um `*` num serviço que aceita escritas é mais largo do que
+      # aquilo que serve. Vazio = o backend usa a lista de `settings`.
+      - key: CORS_ORIGINS
+        value: ""
       # Opcionais (free tier com chave). Sem chave, o cérebro usa os keyless.
       - key: GROQ_API_KEY
         sync: false

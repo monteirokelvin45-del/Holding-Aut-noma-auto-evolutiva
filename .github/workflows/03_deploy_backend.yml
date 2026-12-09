@@ -28,6 +28,12 @@ on:
       - "render.yaml"
       - "scripts/smoke_host.py"
       - ".github/workflows/03_deploy_backend.yml"
+  # Backup semanal: a migração re-aplica os documentos por `upsert`, que é
+  # idempotente, e o resultado vai como artefacto por 4 semanas. Não é um
+  # workflow novo — a regra da finalização diz que não se criam mais, e o sítio
+  # certo para isto é junto do deploy que já toca no mesmo Postgres.
+  schedule:
+    - cron: "0 3 * * 1"   # segunda-feira, 03:00 UTC
   workflow_dispatch:
     inputs:
       url:
@@ -154,18 +160,28 @@ jobs:
           # decide se o APK instalado funciona. Testar só o primeiro provava
           # metade: o host responde e a app continua a levar 401.
           AUTOMATON_API_TOKEN: ${{ secrets.AUTOMATON_API_TOKEN }}
-          TOKEN_PUBLICO: apk-token-publico
+          # O token real vem do segredo. O antigo `apk-token-publico` está
+          # revogado no backend e tem de dar 401 — isso também se verifica,
+          # porque uma revogação que não se prova não se sabe se aconteceu.
+          TOKEN_PUBLICO: ${{ secrets.AUTOMATON_API_TOKEN }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
         run: |
           python scripts/smoke_host.py --json smoke.json
 
-      - name: Provar o token do APK (/auth/verificar com ‘apk-token-publico’)
+      - name: Provar o token do APK (/auth/verificar com o token real)
         env:
           URL: ${{ steps.prep.outputs.url }}
           TOKEN_PUBLICO: apk-token-publico
         run: |
           set -uo pipefail
+          # Sem o segredo não há «token real» para provar. Falhar com a razão
+          # certa é melhor do que falhar com «401» e mandar procurar o defeito
+          # no backend.
+          if [ -z "${TOKEN_PUBLICO:-}" ]; then
+            echo "::error::Falta o secret AUTOMATON_API_TOKEN (o token forte do Render). Sem ele não há token real para provar."
+            exit 1
+          fi
           # Sem token tem de dar 401; com o token do APK tem de dar 200.
           # É esta a pergunta que interessa ao utilizador: o APK que eu
           # instalei fala com o servidor?
@@ -191,6 +207,13 @@ jobs:
           echo "::notice::/auth/verificar: sem token HTTP $sem (401 esperado); com o token do APK HTTP $com (200 esperado)."
 
           falhas=0
+          # --- o token ANTIGO tem de estar morto ---
+          antigo_status=$(curl -s -o /tmp/auth_antigo.json -w "%{http_code}" --max-time 30 \
+            -H "X-Automaton-Token: apk-token-publico" "$URL/auth/verificar")
+          echo "token antigo (apk-token-publico) -> HTTP $antigo_status (esperado 401)"
+          [ "$antigo_status" = "401" ] \
+            || { echo "::error::O token antigo apk-token-publico FOI ACEITE ($antigo_status). A rotação não aconteceu: ele esteve num ficheiro público."; falhas=1; }
+
           # A impressão que o /health publica e a que o /auth/verificar devolve
           # têm de ser a mesma. Isto prova que o token do APK é o token do
           # servidor — os códigos sozinhos provavam só que «algum» token serve.
@@ -223,7 +246,92 @@ jobs:
 
           [ "$sem" = "401" ] || { echo "::error::/auth/verificar devia dar 401 sem token e deu $sem."; falhas=1; }
           [ "$com" = "200" ] || { echo "::error::O token do APK não foi aceite ($com). O APK instalado não conseguiria falar com este host."; falhas=1; }
+
+          # --- provedores VIVOS (sonda activa, toca na rede) ---
+          #
+          # `/api/brain/status` não serve para isto: lê o circuit-breaker e o
+          # registo de chamadas, ou seja, o que ACONTECEU. Um servidor acabado
+          # de acordar tem lá todos «healthy» sem nunca ter contactado ninguém.
+          # `/api/brain/sondar` faz um pedido real a cada provedor.
+          if [ "$com" = "200" ]; then
+            codigo_sonda=$(curl -s -o /tmp/sonda.json -w "%{http_code}" --max-time 120 \
+              -X POST -H "X-Automaton-Token: $TOKEN_PUBLICO" "$URL/api/brain/sondar")
+            echo "POST /api/brain/sondar -> HTTP $codigo_sonda"
+            if [ "$codigo_sonda" = "200" ]; then
+              vivos=$(python3 -c "import json;print(json.load(open('/tmp/sonda.json')).get('vivos',0))" 2>/dev/null || echo 0)
+              total=$(python3 -c "import json;print(json.load(open('/tmp/sonda.json')).get('total',0))" 2>/dev/null || echo 0)
+              echo "provedores vivos: $vivos de $total"
+              python3 -c "
+          import json
+          d = json.load(open('/tmp/sonda.json'))
+          for p in d.get('provedores', []):
+              print('   ', p.get('provider'), '->', p.get('state'))
+          " 2>/dev/null || true
+              echo "::notice::/api/brain/sondar: $vivos de $total provedores vivos (sonda activa, rede tocada)."
+              [ "$vivos" -ge 1 ] || { echo "::error::Nenhum provedor de IA respondeu à sonda. O servidor está de pé e não serve para nada."; falhas=1; }
+            else
+              echo "::error::/api/brain/sondar deu HTTP $codigo_sonda."
+              falhas=1
+            fi
+          fi
           exit "$falhas"
+
+      - name: Migrar e guardar backup (semanal ou manual)
+        # `planear()` nunca toca na rede: primeiro o SQL, que fica no artefacto e
+        # pode ser lido. Só depois `--aplicar`, e só se houver credenciais.
+        #
+        # Só corre quando há Supabase configurado: sem isso, o backup seria um
+        # ficheiro vazio com nome de backup — pior do que não haver, porque
+        # alguém confiaria nele.
+        if: ${{ always() && (github.event_name == 'schedule' || inputs.url == '') }}
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          AUTOMATON_API_TOKEN: ${{ secrets.AUTOMATON_API_TOKEN }}
+        run: |
+          set -uo pipefail
+          mkdir -p backup
+          if [ -z "${SUPABASE_URL:-}" ] || [ -z "${SUPABASE_SERVICE_KEY:-}" ]; then
+            echo "::warning::Sem SUPABASE_URL/SUPABASE_SERVICE_KEY: o backup não é possível."
+            echo "sem-credenciais" > backup/ESTADO.txt
+            exit 0
+          fi
+          echo "--- 1. plano (sem rede) ---"
+          python scripts/migrar_cofre.py --dry-run --seed > backup/plano.sql 2>&1 || true
+          wc -l backup/plano.sql || true
+          echo "--- 2. aplicar (upsert idempotente) ---"
+          if python scripts/migrar_cofre.py --aplicar --seed >> backup/aplicar.log 2>&1; then
+            echo "migração aplicada" | tee backup/ESTADO.txt
+          else
+            echo "::error::A migração falhou. Ver backup/aplicar.log."
+            echo "falhou" > backup/ESTADO.txt
+            exit 1
+          fi
+          echo "--- 3. contagem dos documentos duráveis ---"
+          python - <<'PY' > backup/contagem.json 2>backup/contagem.err || true
+          import json, os, urllib.request
+          url = os.environ["SUPABASE_URL"].rstrip("/")
+          chave = os.environ["SUPABASE_SERVICE_KEY"]
+          pedido = urllib.request.Request(
+              f"{url}/rest/v1/cofre_documentos?select=chave",
+              headers={"apikey": chave, "Authorization": f"Bearer {chave}"},
+          )
+          with urllib.request.urlopen(pedido, timeout=30) as r:
+              linhas = json.load(r)
+          print(json.dumps({"documentos": len(linhas)}, indent=2))
+          PY
+          cat backup/contagem.json || true
+
+      - name: Publicar o backup (4 semanas)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backup-cofre
+          # 28 dias = 4 semanas. A retenção é o que a política pede; o GitHub
+          # apaga o resto por nós, o que é melhor do que uma pasta a crescer.
+          path: backup/
+          retention-days: 28
+          if-no-files-found: warn
 
       - name: Guardar a prova
         if: always()
