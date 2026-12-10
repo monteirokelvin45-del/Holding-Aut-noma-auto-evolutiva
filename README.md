@@ -1,7 +1,7 @@
 # Ligação ao APK
 
-Endereço: https://icq-recordings-theology-tomato.trycloudflare.com
+Endereço: https://duty-dad-drawn-valentine.trycloudflare.com
 
-Token: VOljSGhikBOk_5_8yJupD3Bw2AjOSkY8zGXL-tEH9Eg
+Token: vFy5Dil8J32Mevv0QfkukIf_ltRXdhTZ2pr4Zm3aKxA
 
-Válido até: 15:49Z
+Válido até: 19:58Z
