@@ -1,7 +1,7 @@
 # Ligação ao APK
 
-Endereço: https://technology-agency-kids-reveals.trycloudflare.com
+Endereço: https://icq-recordings-theology-tomato.trycloudflare.com
 
-Token: hmYR-Za35mSqWOu5ILsWUsBXmey-0XvEpvow4LiNFEE
+Token: VOljSGhikBOk_5_8yJupD3Bw2AjOSkY8zGXL-tEH9Eg
 
-Válido até: 14:25Z
+Válido até: 15:49Z
