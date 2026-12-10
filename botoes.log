@@ -1,0 +1,50 @@
+[20:43:52] === botões do APK (fase: descartavel) ===
+[20:43:52] teclado virtual desligado durante o teste (com.android.inputmethod.latin/.LatinIME)
+Starting: Intent { cmp=com.automaton.holding.debug/com.automaton.holding.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.automaton.holding.debug/com.automaton.holding.MainActivity
+TotalTime: 929
+WaitTime: 931
+Complete
+[20:43:58] --- 1. ciclo a partir do telemóvel
+[20:44:04]     textos visíveis: ||||||PIPELINE|&#128269;|&#129514;|&#127981;|⚖️|✓|&#128184;|Caça|Validação|Produção|Qualidade|Aprovação|Pagamento||✨ Timeline||⌨ Terminal|Ciclo da holding|● em directo||↻||&#128269;|&#129514;|&#127981;|⚖️|✓|&#128184;|Caça|Validação|Produção|Qualidade|Aprovação|Pagamento||⏱️ 1 marcos||&#129689; 0||&#128178; 0.000|||✋|Nova aprovação pendente: Saque MPESA de $5.00|president_apk · 2026-12-10 20:29:45|
+[20:44:04]   [FALHA] botão Ciclo: não encontrei «Ciclo» no ecrã
+[20:44:04] --- 2. actualização manual
+[20:44:09]   [OK   ] botão «Actualizar» premido
+[20:44:10] --- 3. congelar o sistema (STOP)
+--- tocar em «STOP» @ 973 234 (botão vermelho (congelar))
+[20:44:16]   [OK   ] diálogo do kill switch abriu
+--- premir (area) «PARAR TUDO» @ 795 1457 (confirmar congelamento)
+[20:44:26]   [OK   ] sistema congelado pelo APK (topo mostra «SISTEMA CONGELADO»)
+[20:44:26] --- 4. descongelar (LIVRE)
+--- tocar em «LIVRE» @ 973 234 (botão vermelho (descongelar))
+[20:44:36]   [OK   ] sistema descongelado pelo APK
+[20:44:37] --- 5. diálogo de saque (Tesouro)
+--- tocar em «Tesouro» @ 541 2030 (aba Tesouro)
+[20:45:00]   [OK   ] botão «Pedir saque» visível no Tesouro (após rolar)
+[20:45:02]   [OK   ] botão «Pedir saque» visível no Tesouro
+--- tocar em «Pedir saque (requer aprovação)» @ 540 1349 (premir com campo vazio)
+[20:45:09]   [OK   ] botão desactivado com campo vazio não fez nada — correcto
+--- tocar em «Montante em USD» @ 540 722 (campo de montante)
+[20:45:18]   [OK   ] montante 5 escrito no campo
+--- tocar em «Pedir saque (requer aprovação)» @ 540 1384 (pedir saque com valor)
+[20:45:34]   [FALHA] cartão apareceu mas o backend não registou POST /treasury/payouts
+[20:45:34] --- 6. diálogo de aprovação
+--- tocar em «Aprovar» @ 320 2030 (aba Aprovar)
+--- tocar em «Aprovar» @ 304 967 (botão Aprovar de um item)
+[20:45:52]   [OK   ] diálogo de biometria abriu ao premir Aprovar
+--- tocar em «Cancelar» @ 812 1470 (cancelar decisão)
+[20:45:59]   [OK   ] «Cancelar» fechou o diálogo sem decidir
+[20:46:01] --- 8. diálogo «Ligar ao backend»
+[20:46:08]   [OK   ] ecrã de ligação ao servidor abriu
+[20:46:12] --- 9. cartão PayPal no Tesouro
+--- tocar em «Tesouro» @ 541 2030 (aba Tesouro (paypal))
+[20:46:30]   [OK   ] cartão PayPal presente no Tesouro
+[20:46:32]   [OK   ] cartão indica o estado real
+[20:46:33]   [OK   ] aviso de saque para Moçambique visível sem abrir nada
+--- tocar em «Nova cobrança» @ 266 934 (abrir formulário de cobrança)
+[20:46:42]   [OK   ] formulário de cobrança abriu com o campo de valor
+--- tocar em «Cancelar» @ 568 1330 (fechar formulário)
+[20:46:49]   [OK   ] formulário fechou e não criou nada
+[20:46:49] === resultado: 2 falha(s) ===

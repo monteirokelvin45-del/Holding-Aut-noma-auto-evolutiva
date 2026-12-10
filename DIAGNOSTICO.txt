@@ -1,0 +1,142 @@
+venv existe: sim
+Python 3.12.16
+Package           Version
+----------------- ----------
+annotated-types   0.8.0
+anyio             4.16.0
+certifi           2026.11.20
+click             8.5.1
+fastapi           0.115.6
+h11               0.16.0
+httpcore          1.0.9
+httpx             0.29.0
+idna              3.21
+pip               26.3.1
+pydantic          2.10.4
+pydantic_core     2.27.2
+PyYAML            6.0.4
+starlette         0.41.3
+typing_extensions 4.16.0
+uvicorn           0.34.0
+websockets        12.0
+--- backend.log ---
+2026-12-10 20:40:21,206 | INFO    | automaton.core.bus                 | [system_started/api] Backend da holding iniciado.
+2026-12-10 20:40:21,206 | INFO    | automaton.core.letreiro            | Letreiro UDP a anunciar http://10.1.0.152:8000 na porta 47823
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+INFO:     127.0.0.1:35702 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35710 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:48764 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41802 - "GET /api/timeline/fases HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50194 - "GET /api/timeline/fases HTTP/1.1" 200 OK
+2026-12-10 20:47:12,160 | ERROR   | automaton.core.vault               | Cofre ilegível em /tmp/cofre-ci/squad_metrics.json ([Errno 2] No such file or directory: '/tmp/cofre-ci/squad_metrics.json') — a usar esquema por omissão.
+2026-12-10 20:47:12,161 | INFO    | automaton.core.bus                 | [cycle_started/ceo_orchestrator] Ciclo iniciado (api).
+2026-12-10 20:47:12,794 | INFO    | automaton.core.security            | LLM Guard indisponível (No module named 'llm_guard'); heurística local activa.
+2026-12-10 20:47:13,791 | INFO    | automaton.squads.scout             | Scout: HTTP 403 em https://www.reddit.com/r/SideProject/hot.json
+2026-12-10 20:47:13,822 | INFO    | automaton.squads.scout             | Scout: HTTP 403 em https://www.reddit.com/r/Entrepreneur/hot.json
+2026-12-10 20:47:13,846 | INFO    | automaton.squads.scout             | Scout: HTTP 403 em https://www.reddit.com/r/PassiveIncome/hot.json
+2026-12-10 20:47:14,183 | INFO    | automaton.core.observability       | Langfuse desactivado: tracing fica em buffer local.
+2026-12-10 20:47:14,183 | INFO    | automaton.core.llm_router          | Provider pollinations no limite; a aguardar 60s pela janela (resposta real vale mais do que heurística imediata).
+2026-12-10 20:48:14,504 | INFO    | automaton.core.bus                 | [scout_scan_completed/scout_hunter] Scout encontrou 14 sinais, 2 passaram os portões de eliminação.
+2026-12-10 20:48:14,510 | INFO    | automaton.validation.demand        | Cemitério OK para 'Um fluxo de n8n que usa Claude Code para preparar e enviar s' (corpus=0).
+2026-12-10 20:48:14,510 | INFO    | automaton.core.llm_router          | Provider pollinations no limite; a aguardar 60s pela janela (resposta real vale mais do que heurística imediata).
+2026-12-10 20:49:14,892 | INFO    | automaton.core.bus                 | [smoke_test_created/demand_validator] Smoke test smk_6ee78322fa1d para 'Um fluxo de n8n que usa Claude Code para preparar e enviar semanalmente um resum' — meta: 25 cliques e 4% conversão em 3 dias.
+2026-12-10 20:49:14,892 | WARNING | automaton.validation.demand        | Smoke test criado smk_6ee78322fa1d (micro_saas_dev): meta 25 cliques / 4.0% em 3 dias
+2026-12-10 20:49:14,894 | INFO    | automaton.validation.demand        | Cemitério OK para 'Testar a procura por um agente que analisa pull requests e p' (corpus=0).
+2026-12-10 20:49:14,894 | INFO    | automaton.core.llm_router          | Provider pollinations no limite; a aguardar 60s pela janela (resposta real vale mais do que heurística imediata).
+2026-12-10 20:50:15,211 | INFO    | automaton.core.bus                 | [smoke_test_created/demand_validator] Smoke test smk_97892b4549cb para 'Testar a procura por um agente que analisa pull requests e publica um comentário' — meta: 25 cliques e 4% conversão em 3 dias.
+2026-12-10 20:50:15,211 | WARNING | automaton.validation.demand        | Smoke test criado smk_97892b4549cb (micro_saas_dev): meta 25 cliques / 4.0% em 3 dias
+2026-12-10 20:50:15,221 | INFO    | automaton.production.peca_diaria   | Peça diária: sem campanha validada — nada a produzir (não é falha)
+2026-12-10 20:50:15,289 | INFO    | automaton.core.bus                 | [cycle_completed/ceo_orchestrator] Ciclo cyc_20261210T204712 · 2 smoke test(s) novo(s) · 0 produção(ões) · 0 ordem(ns) de abate para aprovação · 1 aprovação(ões) pendente(s) ($12.00)
+INFO:     127.0.0.1:37246 - "GET /api/timeline/fases HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50924 - "GET /treasury HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57440 - "GET /api/artifact?path=artifacts/_ci_artefacto.pdf HTTP/1.1" 200 OK
+INFO:     127.0.0.1:57448 - "GET /api/artifact?path=../../etc/passwd HTTP/1.1" 403 Forbidden
+INFO:     127.0.0.1:34406 - "GET /agents HTTP/1.1" 200 OK
+INFO:     127.0.0.1:34416 - "GET /agents HTTP/1.1" 200 OK
+2026-12-10 20:50:57,720 | INFO    | automaton.core.llm_router          | Provider pollinations no limite; a aguardar 17s pela janela (resposta real vale mais do que heurística imediata).
+2026-12-10 20:51:14,721 | INFO    | automaton.core.llm_router          | Provider pollinations ignorado: rpm_excedido (aguardar 0s)
+2026-12-10 20:51:14,934 | WARNING | automaton.core.llm_router          | Provider llm7 falhou: HTTP 400 em https://api.llm7.io/v1/chat/completions: {"error":{"message":"Model 'gpt-4o-mini' is currently unavailable.","type":"invalid_request_error","param":null,"code":"model_unavailable"}}
+INFO:     127.0.0.1:34432 - "POST /llm/chat HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59908 - "GET /status HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:59910 - "GET /squads/scout/portoes HTTP/1.1" 200 OK
+--- saída do emulador ---
+total 1512
+drwxr-xr-x  2 runner runner   4096 Dec 10 20:43 .
+drwxr-xr-x 19 runner runner   4096 Dec 10 20:51 ..
+-rw-r--r--  1 runner runner 185538 Dec 10 20:43 02_aprovar.png
+-rw-r--r--  1 runner runner 264104 Dec 10 20:43 03_tesouro.png
+-rw-r--r--  1 runner runner 251783 Dec 10 20:43 04_diretoria.png
+-rw-r--r--  1 runner runner 132458 Dec 10 20:43 05_esquadroes.png
+-rw-r--r--  1 runner runner 216933 Dec 10 20:43 06_ao_vivo_de_volta.png
+-rw-r--r--  1 runner runner    243 Dec 10 20:43 RELATORIO.md
+-rw-r--r--  1 runner runner   1978 Dec 10 20:43 adb.log
+-rw-r--r--  1 runner runner   1357 Dec 10 20:43 backend.log
+-rw-r--r--  1 runner runner      1 Dec 10 20:43 endpoint_guardado.xml
+-rw-r--r--  1 runner runner 459866 Dec 10 20:43 logcat.txt
+total 1512
+drwxr-xr-x  2 runner runner   4096 Dec 10 20:43 .
+drwxr-xr-x 19 runner runner   4096 Dec 10 20:51 ..
+-rw-r--r--  1 runner runner 185538 Dec 10 20:43 02_aprovar.png
+-rw-r--r--  1 runner runner 264104 Dec 10 20:43 03_tesouro.png
+-rw-r--r--  1 runner runner 251783 Dec 10 20:43 04_diretoria.png
+-rw-r--r--  1 runner runner 132458 Dec 10 20:43 05_esquadroes.png
+-rw-r--r--  1 runner runner 216933 Dec 10 20:43 06_ao_vivo_de_volta.png
+-rw-r--r--  1 runner runner    243 Dec 10 20:43 RELATORIO.md
+-rw-r--r--  1 runner runner   1978 Dec 10 20:43 adb.log
+-rw-r--r--  1 runner runner   1357 Dec 10 20:43 backend.log
+-rw-r--r--  1 runner runner      1 Dec 10 20:43 endpoint_guardado.xml
+-rw-r--r--  1 runner runner 459866 Dec 10 20:43 logcat.txt
+[20:42:12] à espera do dispositivo
+[20:42:12] modelo: Android SDK built for x86_64 · Android 11
+[20:42:13] a instalar /tmp/apk/app-debug.apk
+Performing Streamed Install
+Success
+[20:42:13] OK   APK instalado
+[20:42:13] a arrancar com.automaton.holding.debug/com.automaton.holding.MainActivity
+Starting: Intent { cmp=com.automaton.holding.debug/com.automaton.holding.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.automaton.holding.debug/com.automaton.holding.MainActivity
+TotalTime: 2026
+WaitTime: 2028
+Complete
+[20:42:27] OK   processo vivo (pid 2154)
+[20:42:36] OK   vivo após +8s (pid 2154)
+[20:42:51] OK   vivo após +15s (pid 2154)
+[20:43:11] OK   vivo após +20s (pid 2154)
+[20:43:17] OK   diálogo do serviço fechado com «Sim, manter ligada»
+[20:43:24] OK   aba 'Aprovar' aberta (título "MESA DE APROVAÇÕES" visível)
+[20:43:24] OK   screenshot 02_aprovar.png (185538 bytes)
+[20:43:31] OK   aba 'Tesouro' aberta (título "COFRES" visível)
+[20:43:31] OK   screenshot 03_tesouro.png (264104 bytes)
+[20:43:37] OK   aba 'Diretoria' aberta (título "DIRETORIA" visível)
+[20:43:38] OK   screenshot 04_diretoria.png (251783 bytes)
+[20:43:44] OK   aba 'Esquadrões' aberta (título "ABATIDOS" visível)
+[20:43:44] OK   screenshot 05_esquadroes.png (132458 bytes)
+[20:43:51] OK   aba 'Ao Vivo' aberta (título "TERMINAL DE OPERAÇÕES\|✨ Timeline" visível)
+[20:43:51] OK   screenshot 06_ao_vivo_de_volta.png (216933 bytes)
+[20:43:51] a copiar o logcat
+[20:43:51] OK   sem FATAL EXCEPTION
+[20:43:51] OK   WebSocket ligado ao backend
+[20:43:51] OK   a app não está apontada a um alias de emulador
+[20:43:51] OK   o endereço do APK responde em HTTPS: /health 200 (status=ok)
+[20:43:51] OK   a app contactou swing-flex-grounds-railroad.trycloudflare.com (endereço público, visível no logcat)
+[20:43:52] OK   backend recebeu 2 pedidos GET da app
+[20:43:52] OK   WebSocket ligado ao servidor remoto (o log local não o pode ver)
+[20:43:52] fim: 0 falha(s)
+--- estado do AVD ---
+List of devices attached
+
+total 16
+drwxr-xr-x 3 runner runner 4096 Dec 10 20:41 .
+drwxr-xr-x 3 runner runner 4096 Dec 10 20:41 ..
+drwxr-xr-x 4 runner runner 4096 Dec 10 20:52 test.avd
+-rw-r--r-- 1 runner runner   81 Dec 10 20:41 test.ini
+crw-rw-rw- 1 root kvm 10, 232 Dec 10 20:52 /dev/kvm
+4
+               total        used        free      shared  buff/cache   available
+Mem:           15983        1155        7015          50        8207       14827
+Swap:           3071           0        3071
+--- emulador: processos e erros ---
+runner      4581  0.8  0.0  35032 15476 ?        S    20:52   0:00 /usr/local/lib/android/sdk/emulator/emulator -kill 2764 -sleep 20

@@ -1,0 +1,1233 @@
+Settings:
+  min_ready_non_active_jobs_count=5 
+  max_non_active_job_batch_delay_ms=1860000 
+  heavy_use_factor=0.9 
+  moderate_use_factor=0.5 
+  max_job_total_on_normal=8
+  max_job_max_bg_on_normal=6
+  max_job_min_bg_on_normal=2
+  max_job_total_on_moderate=8
+  max_job_max_bg_on_moderate=4
+  max_job_min_bg_on_moderate=2
+  max_job_total_on_low=5
+  max_job_max_bg_on_low=1
+  max_job_min_bg_on_low=1
+  max_job_total_on_critical=5
+  max_job_max_bg_on_critical=1
+  max_job_min_bg_on_critical=1
+  max_job_total_off_normal=10
+  max_job_max_bg_off_normal=6
+  max_job_min_bg_off_normal=2
+  max_job_total_off_moderate=10
+  max_job_max_bg_off_moderate=4
+  max_job_min_bg_off_moderate=2
+  max_job_total_off_low=5
+  max_job_max_bg_off_low=1
+  max_job_min_bg_off_low=1
+  max_job_total_off_critical=5
+  max_job_max_bg_off_critical=1
+  max_job_min_bg_off_critical=1
+  screen_off_job_concurrency_increase_delay_ms=30000
+  min_linear_backoff_time=10000 
+  min_exp_backoff_time=10000 
+  conn_congestion_delay_frac=0.5 
+  conn_prefetch_relax_frac=0.5 
+  enable_api_quotas=true 
+  aq_schedule_count=250 
+  aq_schedule_window_ms=60000 
+  aq_schedule_throw_exception=true 
+  aq_schedule_return_failure=false 
+  
+  TimeController:
+    use_non_wakeup_delay_alarm=true 
+  
+  QuotaController:
+    allowed_time_per_period_ms=600000 
+    in_quota_buffer_ms=30000 
+    window_size_active_ms=600000 
+    window_size_working_ms=7200000 
+    window_size_frequent_ms=28800000 
+    window_size_rare_ms=86400000 
+    window_size_restricted_ms=86400000 
+    max_execution_time_ms=14400000 
+    max_job_count_active=75 
+    max_job_count_working=120 
+    max_job_count_frequent=200 
+    max_job_count_rare=48 
+    max_job_count_restricted=10 
+    rate_limiting_window_ms=60000 
+    max_job_count_per_rate_limiting_window=20 
+    max_session_count_active=75 
+    max_session_count_working=10 
+    max_session_count_frequent=8 
+    max_session_count_rare=3 
+    max_session_count_restricted=1 
+    max_session_count_per_rate_limiting_window=20 
+    timing_session_coalescing_duration_ms=5000 
+    min_quota_check_delay_ms=60000 
+
+    In thermal throttling?: false
+
+CountQuotaTracker:
+  Is enabled: true
+  Is global quota free: false
+  Current elapsed time: 588535
+  
+  
+  In quota alarms:
+    NOT WAITING
+  
+  Per-app free quota:
+  
+  Instantaneous events:
+    <0>android::.schedulePersisted():
+      20531
+    <0>com.android.providers.settings::.schedulePersisted():
+      17954
+    <0>com.android.settings::.schedulePersisted():
+      24620, 24625
+  
+  Cached execution stats:
+    <0>android::.schedulePersisted():
+      expirationTime=80531, windowSizeMs=60000, countLimit=250, countInWindow=1, inQuotaTime=0
+    <0>com.android.providers.settings::.schedulePersisted():
+      expirationTime=77954, windowSizeMs=60000, countLimit=250, countInWindow=1, inQuotaTime=0
+    <0>com.android.settings::.schedulePersisted():
+      expirationTime=84620, windowSizeMs=60000, countLimit=250, countInWindow=2, inQuotaTime=0
+  
+  Limits:
+    Category{.schedulePersisted()}: 250 events in +1m0s0ms
+    Category{.schedulePersisted out-of-quota logged}: 1 events in +1m0s0ms
+
+Started users: [0]
+Registered 24 jobs:
+  JOB #1000/1: dbf698b com.android.providers.settings/.WriteFallbackSettingsFilesJobService
+    1000 tag=*job*/com.android.providers.settings/.WriteFallbackSettingsFilesJobService
+    Source: uid=1000 user=0 pkg=com.android.providers.settings
+    JobInfo:
+      Service: com.android.providers.settings/.WriteFallbackSettingsFilesJobService
+      PERIODIC: interval=+1d0h0m0s0ms flex=+1d0h0m0s0ms
+      PERSISTED
+      Requires: charging=true batteryNotLow=false deviceIdle=false
+      Extras: {config=/data/system/users/0/settings_config.xml, global=/data/system/users/0/settings_global.xml, secure=/data/system/users/0/settings_secure.xml, system=/data/system/users/0/settings_system.xml, ssaid=/data/system/users/0/settings_ssaid.xml}
+      Backoff: policy=1 initial=+30s0ms
+      Has early constraint
+      Has late constraint
+    Required constraints: CHARGING TIMING_DELAY DEADLINE [0xc0000001]
+    Dynamic constraints:
+    Satisfied constraints: CHARGING BATTERY_NOT_LOW TIMING_DELAY DEVICE_NOT_DOZING BACKGROUND_NOT_RESTRICTED WITHIN_QUOTA [0x83400003]
+    Unsatisfied constraints: DEADLINE [0x40000000]
+    Uid: active
+    Tracking: BATTERY TIME QUOTA
+    Implicit constraints:
+      readyNotDozing: true
+      readyNotRestrictedInBg: true
+      readyDynamicSatisfied: false
+    Standby bucket: ACTIVE
+    Enqueue time: -9m30s580ms
+    Run time: earliest=-9m30s580ms, latest=+23h50m29s420ms, original latest=+23h50m29s420ms
+    Restricted due to: none.
+    Ready: false (job=true user=true !restricted=true !pending=true !active=false !backingup=true comp=true)
+  JOB #1000/800: 74a910b android/com.android.server.pm.BackgroundDexOptService
+    1000 tag=*job*/android/com.android.server.pm.BackgroundDexOptService
+    Source: uid=1000 user=0 pkg=android
+    JobInfo:
+      Service: android/com.android.server.pm.BackgroundDexOptService
+      PERIODIC: interval=+1d0h0m0s0ms flex=+1d0h0m0s0ms
+      Requires: charging=true batteryNotLow=false deviceIdle=true
+      Backoff: policy=1 initial=+30s0ms
+      Has early constraint
+      Has late constraint
+    Required constraints: CHARGING TIMING_DELAY DEADLINE IDLE [0xc0000005]
+    Dynamic constraints:
+    Satisfied constraints: CHARGING BATTERY_NOT_LOW TIMING_DELAY DEVICE_NOT_DOZING BACKGROUND_NOT_RESTRICTED WITHIN_QUOTA [0x83400003]
+    Unsatisfied constraints: DEADLINE IDLE [0x40000004]
+    Uid: active
+    Tracking: BATTERY IDLE TIME QUOTA
+    Implicit constraints:
+      readyNotDozing: true
+      readyNotRestrictedInBg: true
+      readyDynamicSatisfied: false
+    Standby bucket: ACTIVE
+    Enqueue time: -9m31s681ms
+    Run time: earliest=-9m31s681ms, latest=+23h50m28s319ms, original latest=+23h50m28s319ms
+    Restricted due to: none.
+    Ready: false (job=false user=true !restricted=true !pending=true !active=true !backingup=true comp=true)
+  JOB #1000/808: 16820cc android/com.android.server.MountServiceIdler
+    1000 tag=*job*/android/com.android.server.MountServiceIdler
+    Source: uid=1000 user=0 pkg=android
+    JobInfo:
+      Service: android/com.android.server.MountServiceIdler
+      Requires: charging=false batteryNotLow=true deviceIdle=true
+      Minimum latency: +6h17m53s290ms
+      Backoff: policy=1 initial=+30s0ms
+      Has early constraint
+    Required constraints: BATTERY_NOT_LOW TIMING_DELAY IDLE [0x80000006]
+    Dynamic constraints:
+    Satisfied constraints: CHARGING BATTERY_NOT_LOW DEVICE_NOT_DOZING BACKGROUND_NOT_RESTRICTED WITHIN_QUOTA [0x3400003]
+    Unsatisfied constraints: TIMING_DELAY IDLE [0x80000004]
+    Uid: active
+    Tracking: BATTERY IDLE TIME QUOTA
+    Implicit constraints:
+      readyNotDozing: true
+      readyNotRestrictedInBg: true
+      readyDynamicSatisfied: false
+    Standby bucket: ACTIVE
+    Enqueue time: -9m31s521ms
+    Run time: earliest=+6h8m21s769ms, latest=none, original latest=none
+    Restricted due to: none.
+    Ready: false (job=false user=true !restricted=true !pending=true !active=true !backingup=true comp=true)
+  JOB #1000/765123: 39fc8a6 android/com.android.server.PruneInstantAppsJobService
+    1000 tag=*job*/android/com.android.server.PruneInstantAppsJobService
+    Source: uid=1000 user=0 pkg=android
+    JobInfo:
+      Service: android/com.android.server.PruneInstantAppsJobService
+      PERIODIC: interval=+1d0h0m0s0ms flex=+1d0h0m0s0ms
+      Requires: charging=false batteryNotLow=false deviceIdle=true
+      Backoff: policy=1 initial=+30s0ms
+      Has early constraint
+      Has late constraint
+    Required constraints: TIMING_DELAY DEADLINE IDLE [0xc0000004]
+    Dynamic constraints:
+    Satisfied constraints: TIMING_DELAY DEVICE_NOT_DOZING BACKGROUND_NOT_RESTRICTED WITHIN_QUOTA [0x83400000]
+    Unsatisfied constraints: DEADLINE IDLE [0x40000004]
+    Uid: active
+    Tracking: IDLE TIME QUOTA
+    Implicit constraints:
+      readyNotDozing: true
+      readyNotRestrictedInBg: true
+      readyDynamicSatisfied: false
+    Standby bucket: ACTIVE
+    Enqueue time: -9m31s680ms
+    Run time: earliest=-9m31s680ms, latest=+23h50m28s320ms, original latest=+23h50m28s320ms
+    Restricted due to: none.
+    Ready: false (job=false user=true !restricted=true !pending=true !active=true !backingup=true comp=true)
+  JOB #1000/882313: 322d2ed android/com.android.server.net.watchlist.ReportWatchlistJobService
+    1000 tag=*job*/android/com.android.server.net.watchlist.ReportWatchlistJobService
+    Source: uid=1000 user=0 pkg=android
+    JobInfo:
+      Service: android/com.android.server.net.watchlist.ReportWatchlistJobService
+      PERIODIC: interval=+12h0m0s0ms flex=+12h0m0s0ms
+      Requires: charging=false batteryNotLow=true deviceIdle=true
+      Backoff: policy=1 initial=+30s0ms
+      Has early constraint
+      Has late constraint
+    Required constraints: BATTERY_NOT_LOW TIMING_DELAY DEADLINE IDLE [0xc0000006]
+    Dynamic constraints:
+    Satisfied constraints: CHARGING BATTERY_NOT_LOW TIMING_DELAY DEVICE_NOT_DOZING BACKGROUND_NOT_RESTRICTED WITHIN_QUOTA [0x83400003]
+    Unsatisfied constraints: DEADLINE IDLE [0x40000004]
+    Uid: active
+    Tracking: BATTERY IDLE TIME QUOTA
+    Implicit constraints:
+      readyNotDozing: true
+      readyNotRestrictedInBg: true
+      readyDynamicSatisfied: false
+    Standby bucket: ACTIVE
+    Enqueue time: -9m31s530ms
+    Run time: earliest=-9m31s530ms, latest=+11h50m28s470ms, original latest=+11h50m28s470ms
+    Restricted due to: none.
+    Ready: false (job=false user=true !restricted=true !pending=true !active=true !backingup=true comp=true)
+  JOB #1000/2030028: c734be8 android/com.android.server.pm.DynamicCodeLoggingService
+    1000 tag=*job*/android/com.android.server.pm.DynamicCodeLoggingService
+    Source: uid=1000 user=0 pkg=android
+    JobInfo:
+      Service: android/com.android.server.pm.DynamicCodeLoggingService
+      PERIODIC: interval=+1d0h0m0s0ms flex=+1d0h0m0s0ms
+      Requires: charging=true batteryNotLow=false deviceIdle=true
+      Backoff: policy=1 initial=+30s0ms
+      Has early constraint
+      Has late constraint
+    Required constraints: CHARGING TIMING_DELAY DEADLINE IDLE [0xc0000005]
+    Dynamic constraints:
+    Satisfied constraints: CHARGING BATTERY_NOT_LOW TIMING_DELAY DEVICE_NOT_DOZING BACKGROUND_NOT_RESTRICTED WITHIN_QUOTA [0x83400003]
+    Unsatisfied constraints: DEADLINE IDLE [0x40000004]
+    Uid: active
+    Tracking: BATTERY IDLE TIME QUOTA
+    Implicit constraints:
+      readyNotDozing: true
+      readyNotRestrictedInBg: true
+      readyDynamicSatisfied: false
+    Standby bucket: ACTIVE
+    Enqueue time: -9m31s681ms
+    Run time: earliest=-9m31s681ms, latest=+23h50m28s319ms, original latest=+23h50m28s319ms
+    Restricted due to: none.
+    Ready: false (job=false user=true !restricted=true !pending=true !active=true !backingup=true comp=true)
+  JOB #1000/13254266: e6b96f4 android/com.android.server.camera.CameraStatsJobService
+    1000 tag=*job*/android/com.android.server.camera.CameraStatsJobService
+    Source: uid=1000 user=0 pkg=android
+    JobInfo:
+      Service: android/com.android.server.camera.CameraStatsJobService
+      Requires: charging=false batteryNotLow=false deviceIdle=true
+      Minimum latency: +1d0h0m0s0ms
+      Backoff: policy=1 initial=+30s0ms
+      Has early constraint
+    Required constraints: TIMING_DELAY IDLE [0x80000004]
+    Dynamic constraints:
+    Satisfied constraints: DEVICE_NOT_DOZING BACKGROUND_NOT_RESTRICTED WITHIN_QUOTA [0x3400000]
+    Unsatisfied constraints: TIMING_DELAY IDLE [0x80000004]
+    Uid: active
+    Tracking: IDLE TIME QUOTA
+    Implicit constraints:
+      readyNotDozing: true
+      readyNotRestrictedInBg: true
+      readyDynamicSatisfied: false
+    Standby bucket: ACTIVE
+    Enqueue time: -9m31s673ms
+    Run time: earliest=+23h50m28s327ms, latest=none, original latest=none
+    Restricted due to: none.
+    Ready: false (job=false user=true !restricted=true !pending=true !active=true !backingup=true comp=true)
+  JOB #1000/52417896: 5650ebf android/com.android.server.backup.KeyValueBackupJob
+    1000 tag=*job*/android/com.android.server.backup.KeyValueBackupJob
+    Source: uid=1000 user=0 pkg=android
+    JobInfo:
+      Service: android/com.android.server.backup.KeyValueBackupJob
+      Requires: charging=true batteryNotLow=false deviceIdle=false
+      Transient extras: {userId=0}
+      Network type: NetworkRequest [ NONE id=0, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED Uid: 1000 AdministratorUids: [] RequestorUid: -1 RequestorPackageName: null] ]
+      Minimum latency: +4h2m35s135ms
+      Max execution delay: +1d0h0m0s0ms
+      Backoff: policy=1 initial=+30s0ms
+      Has early constraint
+      Has late constraint
+    Required constraints: CHARGING TIMING_DELAY DEADLINE CONNECTIVITY [0xd0000001]
+    Dynamic constraints:
+    Satisfied constraints: CHARGING BATTERY_NOT_LOW CONNECTIVITY DEVICE_NOT_DOZING BACKGROUND_NOT_RESTRICTED WITHIN_QUOTA [0x13400003]
+    Unsatisfied constraints: TIMING_DELAY DEADLINE [0xc0000000]
+    Uid: active
+    Tracking: BATTERY CONNECTIVITY TIME QUOTA
+    Implicit constraints:
+      readyNotDozing: true
+      readyNotRestrictedInBg: true
+      readyDeadlineSatisfied: false
+      readyDynamicSatisfied: false
+    Network: 101
+    Standby bucket: ACTIVE
+    Enqueue time: -9m27s448ms
+    Run time: earliest=+3h53m7s687ms, latest=+23h50m32s552ms, original latest=+23h50m32s552ms
+    Restricted due to: none.
+    Ready: false (job=false user=true !restricted=true !pending=true !active=true !backingup=true comp=true)
+  JOB #1000/191934935: c1850a8 android/com.android.server.blob.BlobStoreIdleJobService
+    1000 tag=*job*/android/com.android.server.blob.BlobStoreIdleJobService
+    Source: uid=1000 user=0 pkg=android
+    JobInfo:
+      Service: android/com.android.server.blob.BlobStoreIdleJobService
+      PERIODIC: interval=+1d0h0m0s0ms flex=+1d0h0m0s0ms
+      Requires: charging=true batteryNotLow=false deviceIdle=true
+      Backoff: policy=1 initial=+30s0ms
+      Has early constraint
+      Has late constraint
+    Required constraints: CHARGING TIMING_DELAY DEADLINE IDLE [0xc0000005]
+    Dynamic constraints:
+    Satisfied constraints: CHARGING BATTERY_NOT_LOW TIMING_DELAY DEVICE_NOT_DOZING BACKGROUND_NOT_RESTRICTED WITHIN_QUOTA [0x83400003]
+    Unsatisfied constraints: DEADLINE IDLE [0x40000004]
+    Uid: active
+    Tracking: BATTERY IDLE TIME QUOTA
+    Implicit constraints:
+      readyNotDozing: true
+      readyNotRestrictedInBg: true
+      readyDynamicSatisfied: false
+    Standby bucket: ACTIVE
+    Enqueue time: -9m28s883ms
+    Run time: earliest=-9m28s883ms, latest=+23h50m31s117ms, original latest=+23h50m31s117ms
+    Restricted due to: none.
+    Ready: false (job=false user=true !restricted=true !pending=true !active=true !backingup=true comp=true)
+  JOB #1000/203142925: ba83201 android/com.android.server.pm.DynamicCodeLoggingService
+    1000 tag=*job*/android/com.android.server.pm.DynamicCodeLoggingService
+    Source: uid=1000 user=0 pkg=android
+    JobInfo:
+      Service: android/com.android.server.pm.DynamicCodeLoggingService
+      PERIODIC: interval=+2h0m0s0ms flex=+2h0m0s0ms
+      Requires: charging=false batteryNotLow=true deviceIdle=true
+      Backoff: policy=1 initial=+30s0ms
+      Has early constraint
+      Has late constraint
+    Required constraints: BATTERY_NOT_LOW TIMING_DELAY DEADLINE IDLE [0xc0000006]
+    Dynamic constraints:
+    Satisfied constraints: CHARGING BATTERY_NOT_LOW TIMING_DELAY DEVICE_NOT_DOZING BACKGROUND_NOT_RESTRICTED WITHIN_QUOTA [0x83400003]
+    Unsatisfied constraints: DEADLINE IDLE [0x40000004]
+    Uid: active
+    Tracking: BATTERY IDLE TIME QUOTA
+    Implicit constraints:
+      readyNotDozing: true
+      readyNotRestrictedInBg: true
+      readyDynamicSatisfied: false
+    Standby bucket: ACTIVE
+    Enqueue time: -9m31s681ms
+    Run time: earliest=-9m31s681ms, latest=+1h50m28s319ms, original latest=+1h50m28s319ms
+    Restricted due to: none.
+    Ready: false (job=false user=true !restricted=true !pending=true !active=true !backingup=true comp=true)
+  JOB #1000/204561367: 60b4743 android/com.android.server.people.data.DataMaintenanceService
+    1000 tag=*job*/android/com.android.server.people.data.DataMaintenanceService
+    Source: uid=1000 user=0 pkg=android
+    JobInfo:
+      Service: android/com.android.server.people.data.DataMaintenanceService
+      PERIODIC: interval=+1d0h0m0s0ms flex=+1d0h0m0s0ms
+      Requires: charging=false batteryNotLow=false deviceIdle=true
+      Backoff: policy=1 initial=+30s0ms
+      Has early constraint
+      Has late constraint
+    Required constraints: TIMING_DELAY DEADLINE IDLE [0xc0000004]
+    Dynamic constraints:
+    Satisfied constraints: TIMING_DELAY DEVICE_NOT_DOZING BACKGROUND_NOT_RESTRICTED WITHIN_QUOTA [0x83400000]
+    Unsatisfied constraints: DEADLINE IDLE [0x40000004]
+    Uid: active
+    Tracking: IDLE TIME QUOTA
+    Implicit constraints:
+      readyNotDozing: true
+      readyNotRestrictedInBg: true
+      readyDynamicSatisfied: false
+    Standby bucket: ACTIVE
+    Enqueue time: -9m25s568ms
+    Run time: earliest=-9m25s568ms, latest=+23h50m34s432ms, original latest=+23h50m34s432ms
+    Restricted due to: none.
+    Ready: false (job=false user=true !restricted=true !pending=true !active=true !backingup=true comp=true)
+  JOB #1000/283673059: 31d87ea android/com.google.android.startop.iorap.IorapForwardingService$IorapdJobServiceProxy
+    1000 tag=*job*/android/com.google.android.startop.iorap.IorapForwardingService$IorapdJobServiceProxy
+    Source: uid=1000 user=0 pkg=android
+    JobInfo:
+      Service: android/com.google.android.startop.iorap.IorapForwardingService$IorapdJobServiceProxy
+      PERIODIC: interval=+1d0h0m0s0ms flex=+1d0h0m0s0ms
+      Flags: 4
+      Requires: charging=true batteryNotLow=false deviceIdle=true
+      Backoff: policy=1 initial=+30s0ms
+      Has early constraint
+      Has late constraint
+    Required constraints: CHARGING STORAGE_NOT_LOW TIMING_DELAY DEADLINE IDLE [0xc000000d]
+    Dynamic constraints:
+    Satisfied constraints: CHARGING BATTERY_NOT_LOW STORAGE_NOT_LOW TIMING_DELAY DEVICE_NOT_DOZING BACKGROUND_NOT_RESTRICTED WITHIN_QUOTA [0x8340000b]
+    Unsatisfied constraints: DEADLINE IDLE [0x40000004]
+    Uid: active
+    Tracking: BATTERY IDLE STORAGE TIME QUOTA
+    Implicit constraints:
+      readyNotDozing: true
+      readyNotRestrictedInBg: true
+      readyDynamicSatisfied: false
+    Standby bucket: ACTIVE
+    Enqueue time: -9m28s890ms
+    Run time: earliest=-9m28s890ms, latest=+23h50m31s110ms, original latest=+23h50m31s110ms
+    Restricted due to: none.
+    Ready: false (job=false user=true !restricted=true !pending=true !active=true !backingup=true comp=true)
+  JOB #1000/546378950: 5bcc4cf android/com.android.server.usage.UsageStatsIdleService
+    1000 tag=*job*/android/com.android.server.usage.UsageStatsIdleService
+    Source: uid=1000 user=0 pkg=android
+    JobInfo:
+      Service: android/com.android.server.usage.UsageStatsIdleService
+      PERSISTED
+      Requires: charging=false batteryNotLow=false deviceIdle=false
+      Minimum latency: +1d0h0m0s0ms
+      Max execution delay: +2d0h0m0s0ms
+      Backoff: policy=1 initial=+30s0ms
+      Has early constraint
+      Has late constraint
+    Required constraints: TIMING_DELAY DEADLINE [0xc0000000]
+    Dynamic constraints:
+    Satisfied constraints: DEVICE_NOT_DOZING BACKGROUND_NOT_RESTRICTED WITHIN_QUOTA [0x3400000]
+    Unsatisfied constraints: TIMING_DELAY DEADLINE [0xc0000000]
+    Uid: active
+    Tracking: TIME QUOTA
+    Implicit constraints:
+      readyNotDozing: true
+      readyNotRestrictedInBg: true
+      readyDeadlineSatisfied: false
+      readyDynamicSatisfied: false
+    Standby bucket: ACTIVE
+    Enqueue time: -9m28s3ms
+    Run time: earliest=+23h50m31s997ms, latest=+1d23h50m31s997ms, original latest=+1d23h50m31s997ms
+    Restricted due to: none.
+    Ready: false (job=false user=true !restricted=true !pending=true !active=true !backingup=true comp=true)
+  JOB #1000/1145656139: d44d36c android/com.android.server.storage.DiskStatsLoggingService
+    1000 tag=*job*/android/com.android.server.storage.DiskStatsLoggingService
+    Source: uid=1000 user=0 pkg=android
+    JobInfo:
+      Service: android/com.android.server.storage.DiskStatsLoggingService
+      PERIODIC: interval=+1d0h0m0s0ms flex=+1d0h0m0s0ms
+      Requires: charging=true batteryNotLow=false deviceIdle=true
+      Backoff: policy=1 initial=+30s0ms
+      Has early constraint
+      Has late constraint
+    Required constraints: CHARGING TIMING_DELAY DEADLINE IDLE [0xc0000005]
+    Dynamic constraints:
+    Satisfied constraints: CHARGING BATTERY_NOT_LOW TIMING_DELAY DEVICE_NOT_DOZING BACKGROUND_NOT_RESTRICTED WITHIN_QUOTA [0x83400003]
+    Unsatisfied constraints: DEADLINE IDLE [0x40000004]
+    Uid: active
+    Tracking: BATTERY IDLE TIME QUOTA
+    Implicit constraints:
+      readyNotDozing: true
+      readyNotRestrictedInBg: true
+      readyDynamicSatisfied: false
+    Standby bucket: ACTIVE
+    Enqueue time: -9m31s687ms
+    Run time: earliest=-9m31s687ms, latest=+23h50m28s313ms, original latest=+23h50m28s313ms
+    Restricted due to: none.
+    Ready: false (job=false user=true !restricted=true !pending=true !active=true !backingup=true comp=true)
+  JOB #1000/2131427341: 5e427e7 com.android.settings/.fuelgauge.batterytip.AnomalyCleanupJobService
+    1000 tag=*job*/com.android.settings/.fuelgauge.batterytip.AnomalyCleanupJobService
+    Source: uid=1000 user=0 pkg=com.android.settings
+    JobInfo:
+      Service: com.android.settings/.fuelgauge.batterytip.AnomalyCleanupJobService
+      PERIODIC: interval=+1d0h0m0s0ms flex=+1d0h0m0s0ms
+      PERSISTED
+      Requires: charging=true batteryNotLow=false deviceIdle=true
+      Backoff: policy=1 initial=+30s0ms
+      Has early constraint
+      Has late constraint
+    Required constraints: CHARGING TIMING_DELAY DEADLINE IDLE [0xc0000005]
+    Dynamic constraints:
+    Satisfied constraints: CHARGING BATTERY_NOT_LOW TIMING_DELAY DEVICE_NOT_DOZING BACKGROUND_NOT_RESTRICTED WITHIN_QUOTA [0x83400003]
+    Unsatisfied constraints: DEADLINE IDLE [0x40000004]
+    Uid: active
+    Tracking: BATTERY IDLE TIME QUOTA
+    Implicit constraints:
+      readyNotDozing: true
+      readyNotRestrictedInBg: true
+      readyDynamicSatisfied: false
+    Standby bucket: ACTIVE
+    Enqueue time: -9m23s909ms
+    Run time: earliest=-9m23s909ms, latest=+23h50m36s91ms, original latest=+23h50m36s91ms
+    Restricted due to: none.
+    Ready: false (job=false user=true !restricted=true !pending=true !active=true !backingup=true comp=true)
+  JOB #1000/2131427342: 80b71a6 com.android.settings/.fuelgauge.batterytip.AnomalyConfigJobService
+    1000 tag=*job*/com.android.settings/.fuelgauge.batterytip.AnomalyConfigJobService
+    Source: uid=1000 user=0 pkg=com.android.settings
+    JobInfo:
+      Service: com.android.settings/.fuelgauge.batterytip.AnomalyConfigJobService
+      PERIODIC: interval=+1d0h0m0s0ms flex=+1d0h0m0s0ms
+      PERSISTED
+      Requires: charging=true batteryNotLow=false deviceIdle=true
+      Backoff: policy=1 initial=+30s0ms
+      Has early constraint
+      Has late constraint
+    Required constraints: CHARGING TIMING_DELAY DEADLINE IDLE [0xc0000005]
+    Dynamic constraints:
+    Satisfied constraints: CHARGING BATTERY_NOT_LOW TIMING_DELAY DEVICE_NOT_DOZING BACKGROUND_NOT_RESTRICTED WITHIN_QUOTA [0x83400003]
+    Unsatisfied constraints: DEADLINE IDLE [0x40000004]
+    Uid: active
+    Tracking: BATTERY IDLE TIME QUOTA
+    Implicit constraints:
+      readyNotDozing: true
+      readyNotRestrictedInBg: true
+      readyDynamicSatisfied: false
+    Standby bucket: ACTIVE
+    Enqueue time: -9m23s914ms
+    Run time: earliest=-9m23s914ms, latest=+23h50m36s86ms, original latest=+23h50m36s86ms
+    Restricted due to: none.
+    Ready: false (job=false user=true !restricted=true !pending=true !active=true !backingup=true comp=true)
+  JOB #1073/3345678: 3740ed6 com.android.networkstack/com.android.server.connectivity.ipmemorystore.RegularMaintenanceJobService
+    1073 tag=*job*/com.android.networkstack/com.android.server.connectivity.ipmemorystore.RegularMaintenanceJobService
+    Source: uid=1073 user=0 pkg=com.android.networkstack
+    JobInfo:
+      Service: com.android.networkstack/com.android.server.connectivity.ipmemorystore.RegularMaintenanceJobService
+      PERIODIC: interval=+1d0h0m0s0ms flex=+1d0h0m0s0ms
+      Requires: charging=true batteryNotLow=true deviceIdle=true
+      Backoff: policy=1 initial=+30s0ms
+      Has early constraint
+      Has late constraint
+    Required constraints: CHARGING BATTERY_NOT_LOW TIMING_DELAY DEADLINE IDLE [0xc0000007]
+    Dynamic constraints:
+    Satisfied constraints: CHARGING BATTERY_NOT_LOW TIMING_DELAY DEVICE_NOT_DOZING BACKGROUND_NOT_RESTRICTED WITHIN_QUOTA [0x83400003]
+    Unsatisfied constraints: DEADLINE IDLE [0x40000004]
+    Uid: active
+    Tracking: BATTERY IDLE TIME QUOTA
+    Implicit constraints:
+      readyNotDozing: true
+      readyNotRestrictedInBg: true
+      readyDynamicSatisfied: false
+    Standby bucket: ACTIVE
+    Enqueue time: -9m31s44ms
+    Run time: earliest=-9m31s44ms, latest=+23h50m28s956ms, original latest=+23h50m28s956ms
+    Restricted due to: none.
+    Ready: false (job=false user=true !restricted=true !pending=true !active=true !backingup=true comp=true)
+  JOB #u0a66/-101: 839bb0 com.android.providers.downloads/.MediaScanTriggerJob
+    u0a66 tag=*job*/com.android.providers.downloads/.MediaScanTriggerJob
+    Source: uid=u0a66 user=0 pkg=com.android.providers.downloads
+    JobInfo:
+      Service: com.android.providers.downloads/.MediaScanTriggerJob
+      Internal flags: 1 HAS_FOREGROUND_EXEMPTION
+      Requires: charging=true batteryNotLow=false deviceIdle=true
+      Backoff: policy=1 initial=+30s0ms
+    Required constraints: CHARGING IDLE [0x5]
+    Dynamic constraints:
+    Satisfied constraints: CHARGING BATTERY_NOT_LOW DEVICE_NOT_DOZING BACKGROUND_NOT_RESTRICTED WITHIN_QUOTA [0x3400003]
+    Unsatisfied constraints: IDLE [0x4]
+    Tracking: BATTERY IDLE QUOTA
+    Implicit constraints:
+      readyNotDozing: true
+      readyNotRestrictedInBg: true
+      readyDynamicSatisfied: false
+    Standby bucket: ACTIVE
+    Enqueue time: -9m27s295ms
+    Run time: earliest=none, latest=none, original latest=none
+    Restricted due to: none.
+    Ready: false (job=false user=true !restricted=true !pending=true !active=true !backingup=true comp=true)
+  JOB #u0a66/-100: 9678808 com.android.providers.downloads/.DownloadIdleService
+    u0a66 tag=*job*/com.android.providers.downloads/.DownloadIdleService
+    Source: uid=u0a66 user=0 pkg=com.android.providers.downloads
+    JobInfo:
+      Service: com.android.providers.downloads/.DownloadIdleService
+      PERIODIC: interval=+12h0m0s0ms flex=+12h0m0s0ms
+      Requires: charging=true batteryNotLow=false deviceIdle=true
+      Backoff: policy=1 initial=+30s0ms
+      Has early constraint
+      Has late constraint
+    Required constraints: CHARGING TIMING_DELAY DEADLINE IDLE [0xc0000005]
+    Dynamic constraints:
+    Satisfied constraints: CHARGING BATTERY_NOT_LOW TIMING_DELAY DEVICE_NOT_DOZING BACKGROUND_NOT_RESTRICTED WITHIN_QUOTA [0x83400003]
+    Unsatisfied constraints: DEADLINE IDLE [0x40000004]
+    Tracking: BATTERY IDLE TIME QUOTA
+    Implicit constraints:
+      readyNotDozing: true
+      readyNotRestrictedInBg: true
+      readyDynamicSatisfied: false
+    Standby bucket: ACTIVE
+    Enqueue time: -9m25s552ms
+    Run time: earliest=-9m25s552ms, latest=+11h50m34s448ms, original latest=+11h50m34s448ms
+    Restricted due to: none.
+    Ready: false (job=false user=true !restricted=true !pending=true !active=true !backingup=true comp=true)
+  JOB #u0a99/201: cf0dc3d com.android.dialer/com.android.voicemail.impl.StatusCheckJobService
+    u0a99 tag=*job*/com.android.dialer/com.android.voicemail.impl.StatusCheckJobService
+    Source: uid=u0a99 user=0 pkg=com.android.dialer
+    JobInfo:
+      Service: com.android.dialer/com.android.voicemail.impl.StatusCheckJobService
+      PERIODIC: interval=+1d0h0m0s0ms flex=+1d0h0m0s0ms
+      Requires: charging=true batteryNotLow=false deviceIdle=false
+      Network type: NetworkRequest [ NONE id=0, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED Uid: 10099 AdministratorUids: [] RequestorUid: -1 RequestorPackageName: null] ]
+      Backoff: policy=1 initial=+30s0ms
+      Has early constraint
+      Has late constraint
+    Required constraints: CHARGING TIMING_DELAY DEADLINE CONNECTIVITY [0xd0000001]
+    Dynamic constraints:
+    Satisfied constraints: CHARGING BATTERY_NOT_LOW CONNECTIVITY DEVICE_NOT_DOZING BACKGROUND_NOT_RESTRICTED WITHIN_QUOTA [0x13400003]
+    Unsatisfied constraints: TIMING_DELAY DEADLINE [0xc0000000]
+    Tracking: BATTERY CONNECTIVITY TIME QUOTA
+    Implicit constraints:
+      readyNotDozing: true
+      readyNotRestrictedInBg: true
+      readyDynamicSatisfied: false
+    Network: 101
+    Standby bucket: ACTIVE
+    Enqueue time: -9m24s908ms
+    Run time: earliest=+23h50m35s81ms, latest=+1d23h50m35s81ms, original latest=+1d23h50m35s81ms
+    Last successful run: 2026-12-10 20:42:13
+    Restricted due to: none.
+    Ready: false (job=false user=true !restricted=true !pending=true !active=true !backingup=true comp=true)
+  JOB #u0a122/-200: f44df01 com.android.providers.media.module/com.android.providers.media.IdleService
+    u0a122 tag=*job*/com.android.providers.media.module/com.android.providers.media.IdleService
+    Source: uid=u0a122 user=0 pkg=com.android.providers.media.module
+    JobInfo:
+      Service: com.android.providers.media.module/com.android.providers.media.IdleService
+      PERIODIC: interval=+1d0h0m0s0ms flex=+1d0h0m0s0ms
+      Requires: charging=true batteryNotLow=false deviceIdle=true
+      Backoff: policy=1 initial=+30s0ms
+      Has early constraint
+      Has late constraint
+    Required constraints: CHARGING TIMING_DELAY DEADLINE IDLE [0xc0000005]
+    Dynamic constraints:
+    Satisfied constraints: CHARGING BATTERY_NOT_LOW TIMING_DELAY DEVICE_NOT_DOZING BACKGROUND_NOT_RESTRICTED WITHIN_QUOTA [0x83400003]
+    Unsatisfied constraints: DEADLINE IDLE [0x40000004]
+    Uid: active
+    Tracking: BATTERY IDLE TIME QUOTA
+    Implicit constraints:
+      readyNotDozing: true
+      readyNotRestrictedInBg: true
+      readyDynamicSatisfied: false
+    Standby bucket: ACTIVE
+    Enqueue time: -9m23s916ms
+    Run time: earliest=-9m23s916ms, latest=+23h50m36s84ms, original latest=+23h50m36s84ms
+    Restricted due to: none.
+    Ready: false (job=false user=true !restricted=true !pending=true !active=true !backingup=true comp=true)
+  JOB #u0a125/0: 109101b com.android.permissioncontroller/.permission.service.LocationAccessCheck$LocationAccessCheckJobService
+    u0a125 tag=*job*/com.android.permissioncontroller/.permission.service.LocationAccessCheck$LocationAccessCheckJobService
+    Source: uid=u0a125 user=0 pkg=com.android.permissioncontroller
+    JobInfo:
+      Service: com.android.permissioncontroller/.permission.service.LocationAccessCheck$LocationAccessCheckJobService
+      PERIODIC: interval=+1d0h0m0s0ms flex=+2h24m0s0ms
+      Requires: charging=false batteryNotLow=false deviceIdle=false
+      Backoff: policy=1 initial=+30s0ms
+      Has early constraint
+      Has late constraint
+    Required constraints: TIMING_DELAY DEADLINE [0xc0000000]
+    Dynamic constraints:
+    Satisfied constraints: DEVICE_NOT_DOZING BACKGROUND_NOT_RESTRICTED WITHIN_QUOTA [0x3400000]
+    Unsatisfied constraints: TIMING_DELAY DEADLINE [0xc0000000]
+    Tracking: TIME QUOTA
+    Implicit constraints:
+      readyNotDozing: true
+      readyNotRestrictedInBg: true
+      readyDynamicSatisfied: false
+    Standby bucket: ACTIVE
+    Enqueue time: -9m23s977ms
+    Run time: earliest=+21h26m36s23ms, latest=+23h50m36s23ms, original latest=+23h50m36s23ms
+    Restricted due to: none.
+    Ready: false (job=false user=true !restricted=true !pending=true !active=true !backingup=true comp=true)
+  JOB #u0a125/2: a8f56ce com.android.permissioncontroller/.permission.service.AutoRevokeService
+    u0a125 tag=*job*/com.android.permissioncontroller/.permission.service.AutoRevokeService
+    Source: uid=u0a125 user=0 pkg=com.android.permissioncontroller
+    JobInfo:
+      Service: com.android.permissioncontroller/.permission.service.AutoRevokeService
+      PERIODIC: interval=+15d0h0m0s0ms flex=+15d0h0m0s0ms
+      Requires: charging=false batteryNotLow=false deviceIdle=false
+      Backoff: policy=1 initial=+30s0ms
+      Has early constraint
+      Has late constraint
+    Required constraints: TIMING_DELAY DEADLINE [0xc0000000]
+    Dynamic constraints:
+    Satisfied constraints: DEVICE_NOT_DOZING BACKGROUND_NOT_RESTRICTED WITHIN_QUOTA [0x3400000]
+    Unsatisfied constraints: TIMING_DELAY DEADLINE [0xc0000000]
+    Tracking: TIME QUOTA
+    Implicit constraints:
+      readyNotDozing: true
+      readyNotRestrictedInBg: true
+      readyDynamicSatisfied: false
+    Standby bucket: ACTIVE
+    Enqueue time: -9m23s951ms
+    Run time: earliest=+14d23h50m36s47ms, latest=+29d23h50m36s47ms, original latest=+29d23h50m36s47ms
+    Last successful run: 2026-12-10 20:42:14
+    Restricted due to: none.
+    Ready: false (job=false user=true !restricted=true !pending=true !active=true !backingup=true comp=true)
+  JOB #u0a130/1: b6728bd com.automaton.holding.debug/androidx.work.impl.background.systemjob.SystemJobService
+    u0a130 tag=*job*/com.automaton.holding.debug/androidx.work.impl.background.systemjob.SystemJobService
+    Source: uid=u0a130 user=0 pkg=com.automaton.holding.debug
+    JobInfo:
+      Service: com.automaton.holding.debug/androidx.work.impl.background.systemjob.SystemJobService
+      Requires: charging=false batteryNotLow=false deviceIdle=false
+      Extras: mParcelledData.dataSize=248
+      Network type: NetworkRequest [ NONE id=0, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED Uid: 10130 AdministratorUids: [] RequestorUid: -1 RequestorPackageName: null] ]
+      Minimum latency: +14m59s928ms
+      Backoff: policy=1 initial=+30s0ms
+      Has early constraint
+    Required constraints: TIMING_DELAY CONNECTIVITY [0x90000000]
+    Dynamic constraints:
+    Satisfied constraints: CONNECTIVITY DEVICE_NOT_DOZING BACKGROUND_NOT_RESTRICTED WITHIN_QUOTA [0x13400000]
+    Unsatisfied constraints: TIMING_DELAY [0x80000000]
+    Uid: active
+    Tracking: CONNECTIVITY TIME QUOTA
+    Implicit constraints:
+      readyNotDozing: true
+      readyNotRestrictedInBg: true
+      readyDynamicSatisfied: false
+    Network: 101
+    Standby bucket: ACTIVE
+    Enqueue time: -13s125ms
+    Run time: earliest=+14m46s803ms, latest=none, original latest=none
+    Restricted due to: none.
+    Ready: false (job=false user=true !restricted=true !pending=true !active=true !backingup=true comp=true)
+
+ConnectivityController:
+  Available networks:
+    101
+  #1000/52417896 from 1000: NetworkRequest [ NONE id=0, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED Uid: 1000 AdministratorUids: [] RequestorUid: -1 RequestorPackageName: null] ]
+  #u0a99/201 from u0a99: NetworkRequest [ NONE id=0, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED Uid: 10099 AdministratorUids: [] RequestorUid: -1 RequestorPackageName: null] ]
+  #u0a130/1 from u0a130: NetworkRequest [ NONE id=0, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED Uid: 10130 AdministratorUids: [] RequestorUid: -1 RequestorPackageName: null] ]
+
+TimeController:
+  Elapsed clock: 588537
+  Next delay alarm in +14m46s800ms
+  Next deadline alarm in +1h50m28s316ms
+  
+  #1000/203142925 from 1000: Delay=-9m31s684ms, Deadline=+1h50m28s316ms
+  #1000/882313 from 1000: Delay=-9m31s533ms, Deadline=+11h50m28s467ms
+  #u0a66/-100 from u0a66: Delay=-9m25s555ms, Deadline=+11h50m34s445ms
+  #1000/1145656139 from 1000: Delay=-9m31s690ms, Deadline=+23h50m28s310ms
+  #1000/800 from 1000: Delay=-9m31s684ms, Deadline=+23h50m28s316ms
+  #1000/2030028 from 1000: Delay=-9m31s684ms, Deadline=+23h50m28s316ms
+  #1000/765123 from 1000: Delay=-9m31s683ms, Deadline=+23h50m28s317ms
+  #1073/3345678 from 1073: Delay=-9m31s47ms, Deadline=+23h50m28s953ms
+  #1000/1 from 1000: Delay=-9m30s583ms, Deadline=+23h50m29s417ms
+  #1000/283673059 from 1000: Delay=-9m28s893ms, Deadline=+23h50m31s107ms
+  #1000/191934935 from 1000: Delay=-9m28s886ms, Deadline=+23h50m31s114ms
+  #1000/52417896 from 1000: Delay=+3h53m7s684ms, Deadline=+23h50m32s549ms
+  #1000/204561367 from 1000: Delay=-9m25s571ms, Deadline=+23h50m34s429ms
+  #u0a125/0 from u0a125: Delay=+21h26m36s20ms, Deadline=+23h50m36s20ms
+  #u0a122/-200 from u0a122: Delay=-9m23s919ms, Deadline=+23h50m36s81ms
+  #1000/2131427342 from 1000: Delay=-9m23s917ms, Deadline=+23h50m36s83ms
+  #1000/2131427341 from 1000: Delay=-9m23s912ms, Deadline=+23h50m36s88ms
+  #1000/546378950 from 1000: Delay=+23h50m31s994ms, Deadline=+1d23h50m31s994ms
+  #u0a99/201 from u0a99: Delay=+23h50m35s78ms, Deadline=+1d23h50m35s78ms
+  #u0a125/2 from u0a125: Delay=+14d23h50m36s44ms, Deadline=+29d23h50m36s44ms
+  #u0a130/1 from u0a130: Delay=+14m46s800ms, Deadline=N/A
+  #1000/808 from 1000: Delay=+6h8m21s766ms, Deadline=N/A
+  #1000/13254266 from 1000: Delay=+23h50m28s324ms, Deadline=N/A
+
+IdleController:
+  Currently idle: false
+  Idleness tracker:
+    mIdle: false
+    mScreenOn: true
+    mDockIdle: false
+    mInCarMode: false
+  
+  #u0a66/-101 from u0a66
+  #1000/808 from 1000
+  #1000/283673059 from 1000
+  #1000/882313 from 1000
+  #1073/3345678 from 1073
+  #1000/765123 from 1000
+  #1000/2131427341 from 1000
+  #1000/204561367 from 1000
+  #1000/800 from 1000
+  #1000/2131427342 from 1000
+  #u0a66/-100 from u0a66
+  #1000/203142925 from 1000
+  #1000/191934935 from 1000
+  #1000/2030028 from 1000
+  #1000/1145656139 from 1000
+  #1000/13254266 from 1000
+  #u0a122/-200 from u0a122
+
+BatteryController:
+  Stable power: true
+  Not low: true
+  
+  #u0a66/-101 from u0a66
+  #1000/808 from 1000
+  #1000/283673059 from 1000
+  #1000/882313 from 1000
+  #1073/3345678 from 1073
+  #1000/52417896 from 1000
+  #1000/2131427341 from 1000
+  #1000/800 from 1000
+  #1000/2131427342 from 1000
+  #u0a66/-100 from u0a66
+  #1000/203142925 from 1000
+  #1000/191934935 from 1000
+  #1000/2030028 from 1000
+  #u0a99/201 from u0a99
+  #1000/1145656139 from 1000
+  #1000/1 from 1000
+  #u0a122/-200 from u0a122
+
+StorageController:
+  Not low: true
+  Sequence: -1
+  
+  #1000/283673059 from 1000
+
+BackgroundJobsController:
+  Forced App Standby Feature enabled: true
+  Force all apps standby: false
+  Small Battery Device: false
+  Force all apps standby for small battery device: false
+  Plugged In: true
+  Active uids: [u0a104 u0a115 u0a121 u0a122 u0a124 u0a130]
+  Foreground uids: [u0a115 u0a121 u0a122 u0a124 u0a130]
+  Except-idle + user whitelist appids: [2000, 10063, 10065, 10066, 10067, 10070, 10123]
+  User whitelist appids: []
+  Temp whitelist appids: []
+  Exempted packages:
+    User 0
+      com.android.internal.display.cutout.emulation.corner
+      com.android.internal.display.cutout.emulation.double
+      com.android.providers.telephony
+      com.android.theme.icon.pebble
+      com.android.providers.media
+      com.android.internal.systemui.navbar.gestural_wide_back
+      com.android.theme.icon.vessel
+      com.android.theme.color.cinnamon
+      com.android.theme.icon_pack.rounded.systemui
+      com.android.theme.icon.taperedrect
+      com.android.systemui.emulation.pixel_2_xl
+      com.android.systemui.emulation.pixel_3_xl
+      com.android.systemui.emulation.pixel_4_xl
+      com.android.externalstorage
+      com.android.mms.service
+      com.android.providers.downloads
+      com.android.messaging
+      com.android.systemui.auto_generated_rro_product__
+      com.android.theme.icon_pack.rounded.android
+      com.android.networkstack.tethering.emulator
+      com.android.theme.icon_pack.circular.themepicker
+      com.android.internal.emulation.pixel_4a
+      com.android.timezone.updater
+      com.android.pacprocessor
+      com.android.networkstack
+      com.android.internal.display.cutout.emulation.hole
+      com.android.internal.display.cutout.emulation.tall
+      com.android.modulemetadata
+      com.android.theme.color.black
+      com.android.carrierconfig
+      com.android.theme.color.green
+      com.android.theme.color.ocean
+      com.android.theme.color.space
+      com.android.internal.systemui.navbar.threebutton
+      android
+      com.android.camera2
+      com.android.theme.icon_pack.rounded.launcher
+      com.android.nfc
+      com.android.ons
+      com.android.stk
+      com.android.internal.systemui.navbar.twobutton
+      com.android.provision
+      com.android.statementservice
+      com.android.calendar
+      com.android.internal.systemui.navbar.gestural_extra_wide_back
+      com.android.systemui.emulation.pixel_3
+      com.android.systemui.emulation.pixel_4
+      com.android.systemui.emulation.pixel_5
+      com.android.emulator.radio.config
+      com.android.providers.settings
+      com.android.sharedstoragebackup
+      com.android.theme.icon_pack.filled.settings
+      com.android.dreams.basic
+      com.android.providers.settings.auto_generated_rro_product__
+      com.android.se
+      com.android.inputdevices
+      com.android.internal.emulation.pixel_4
+      com.android.internal.emulation.pixel_5
+      com.android.theme.icon_pack.circular.settings
+      com.android.sdksetup
+      com.android.internal.display.cutout.emulation.emu01
+      com.android.cellbroadcastreceiver
+      com.android.theme.icon.teardrop
+      android.ext.shared
+      com.android.onetimeinitializer
+      com.android.cellbroadcastservice
+      com.android.theme.icon_pack.rounded.themepicker
+      com.android.service.ims
+      com.android.printservice.recommendation
+      com.android.gallery3d
+      com.android.theme.icon_pack.filled.systemui
+      com.android.calllogbackup
+      com.android.localtransport
+      com.android.theme.font.notoserifsource
+      com.android.theme.icon_pack.filled.android
+      com.android.proxyhandler
+      com.android.internal.display.cutout.emulation.waterfall
+      com.android.theme.icon_pack.circular.systemui
+      com.android.inputmethod.latin
+      com.android.networkstack.tethering
+      com.android.systemui.emulation.pixel_3a_xl
+      com.android.carrierconfig.auto_generated_rro_product__
+      com.android.emulator.multidisplay
+      com.android.providers.partnerbookmarks
+      com.android.service.ims.presence
+      com.android.cellbroadcastreceiver.module
+      com.android.theme.icon.squircle
+      com.android.internal.emulation.pixel_2_xl
+      com.android.internal.emulation.pixel_3_xl
+      com.android.internal.emulation.pixel_4_xl
+      com.android.bookmarkprovider
+      com.android.settings
+      com.android.theme.icon_pack.filled.launcher
+      com.android.systemui.emulation.pixel_3a
+      com.android.systemui.emulation.pixel_4a
+      com.android.networkstack.permissionconfig
+      com.android.theme.icon_pack.circular.launcher
+      com.android.theme.icon_pack.filled.themepicker
+      com.android.wallpaperbackup
+      com.android.providers.blockednumber
+      com.android.providers.userdictionary
+      com.android.internal.systemui.navbar.gestural
+      com.android.location.fused
+      com.android.theme.color.orchid
+      com.android.systemui
+      com.android.theme.color.purple
+      com.android.bluetoothmidiservice
+      com.automaton.holding.debug
+      com.android.permissioncontroller
+      com.android.traceur
+      android.auto_generated_rro_product__
+      com.android.theme.icon.roundedrect
+      com.android.internal.systemui.navbar.gestural_narrow_back
+      com.android.theme.icon_pack.rounded.settings
+      com.android.theme.icon_pack.circular.android
+  
+  Restricted packages:
+  Stats:
+    UID_FG_STATE_CHANGED: count=39, total=0.1ms, avg=0.003ms, max calls/s=23 max dur/s=0.0ms max time=0.0ms
+    UID_ACTIVE_STATE_CHANGED: count=36, total=1.3ms, avg=0.036ms, max calls/s=11 max dur/s=0.8ms max time=0.8ms
+    RUN_ANY_CHANGED: count=0, total=0.0ms, avg=0.000ms, max calls/s=0 max dur/s=0.0ms max time=0.0ms
+    ALL_UNWHITELISTED: count=0, total=0.0ms, avg=0.000ms, max calls/s=0 max dur/s=0.0ms max time=0.0ms
+    ALL_WHITELIST_CHANGED: count=0, total=0.0ms, avg=0.000ms, max calls/s=0 max dur/s=0.0ms max time=0.0ms
+    TEMP_WHITELIST_CHANGED: count=4, total=0.1ms, avg=0.017ms, max calls/s=2 max dur/s=0.0ms max time=0.0ms
+    EXEMPT_CHANGED: count=12, total=0.2ms, avg=0.014ms, max calls/s=7 max dur/s=0.1ms max time=0.0ms
+    FORCE_ALL_CHANGED: count=0, total=0.0ms, avg=0.000ms, max calls/s=0 max dur/s=0.0ms max time=0.0ms
+    FORCE_APP_STANDBY_FEATURE_FLAG_CHANGED: count=0, total=0.0ms, avg=0.000ms, max calls/s=0 max dur/s=0.0ms max time=0.0ms
+    IS_UID_ACTIVE_CACHED: count=0, total=0.0ms, avg=0.000ms, max calls/s=0 max dur/s=0.0ms max time=0.0ms
+    IS_UID_ACTIVE_RAW: count=0, total=0.0ms, avg=0.000ms, max calls/s=0 max dur/s=0.0ms max time=0.0ms
+  
+  #u0a130/1 from u0a130 active: com.automaton.holding.debug [RUN_ANY_IN_BACKGROUND allowed] RUNNABLE
+  #u0a125/2 from u0a125 idle: com.android.permissioncontroller [RUN_ANY_IN_BACKGROUND allowed] RUNNABLE
+  #u0a125/0 from u0a125 idle: com.android.permissioncontroller [RUN_ANY_IN_BACKGROUND allowed] RUNNABLE
+  #u0a122/-200 from u0a122 active: com.android.providers.media.module [RUN_ANY_IN_BACKGROUND allowed] RUNNABLE
+  #u0a99/201 from u0a99 idle: com.android.dialer [RUN_ANY_IN_BACKGROUND allowed] RUNNABLE
+  #u0a66/-100 from u0a66 idle, whitelisted: com.android.providers.downloads [RUN_ANY_IN_BACKGROUND allowed] RUNNABLE
+  #u0a66/-101 from u0a66 idle, whitelisted: com.android.providers.downloads [RUN_ANY_IN_BACKGROUND allowed] RUNNABLE
+  #1073/3345678 from 1073 active: com.android.networkstack [RUN_ANY_IN_BACKGROUND allowed] RUNNABLE
+  #1000/13254266 from 1000 active: android [RUN_ANY_IN_BACKGROUND allowed] RUNNABLE
+  #1000/1 from 1000 active: com.android.providers.settings [RUN_ANY_IN_BACKGROUND allowed] RUNNABLE
+  #1000/1145656139 from 1000 active: android [RUN_ANY_IN_BACKGROUND allowed] RUNNABLE
+  #1000/2030028 from 1000 active: android [RUN_ANY_IN_BACKGROUND allowed] RUNNABLE
+  #1000/191934935 from 1000 active: android [RUN_ANY_IN_BACKGROUND allowed] RUNNABLE
+  #1000/203142925 from 1000 active: android [RUN_ANY_IN_BACKGROUND allowed] RUNNABLE
+  #1000/2131427342 from 1000 active: com.android.settings [RUN_ANY_IN_BACKGROUND allowed] RUNNABLE
+  #1000/800 from 1000 active: android [RUN_ANY_IN_BACKGROUND allowed] RUNNABLE
+  #1000/204561367 from 1000 active: android [RUN_ANY_IN_BACKGROUND allowed] RUNNABLE
+  #1000/2131427341 from 1000 active: com.android.settings [RUN_ANY_IN_BACKGROUND allowed] RUNNABLE
+  #1000/546378950 from 1000 active: android [RUN_ANY_IN_BACKGROUND allowed] RUNNABLE
+  #1000/52417896 from 1000 active: android [RUN_ANY_IN_BACKGROUND allowed] RUNNABLE
+  #1000/765123 from 1000 active: android [RUN_ANY_IN_BACKGROUND allowed] RUNNABLE
+  #1000/882313 from 1000 active: android [RUN_ANY_IN_BACKGROUND allowed] RUNNABLE
+  #1000/283673059 from 1000 active: android [RUN_ANY_IN_BACKGROUND allowed] RUNNABLE
+  #1000/808 from 1000 active: android [RUN_ANY_IN_BACKGROUND allowed] RUNNABLE
+
+ContentObserverController:
+  
+
+DeviceIdleJobsController:
+  Idle mode: false
+  
+  #u0a130/1 from u0a130: com.automaton.holding.debug RUNNABLE
+  #u0a125/2 from u0a125: com.android.permissioncontroller RUNNABLE
+  #u0a125/0 from u0a125: com.android.permissioncontroller RUNNABLE
+  #u0a122/-200 from u0a122: com.android.providers.media.module RUNNABLE
+  #u0a99/201 from u0a99: com.android.dialer RUNNABLE
+  #u0a66/-100 from u0a66: com.android.providers.downloads RUNNABLE
+  #u0a66/-101 from u0a66: com.android.providers.downloads RUNNABLE
+  #1073/3345678 from 1073: com.android.networkstack RUNNABLE
+  #1000/13254266 from 1000: android RUNNABLE
+  #1000/1 from 1000: com.android.providers.settings RUNNABLE
+  #1000/1145656139 from 1000: android RUNNABLE
+  #1000/2030028 from 1000: android RUNNABLE
+  #1000/191934935 from 1000: android RUNNABLE
+  #1000/203142925 from 1000: android RUNNABLE
+  #1000/2131427342 from 1000: com.android.settings RUNNABLE
+  #1000/800 from 1000: android RUNNABLE
+  #1000/204561367 from 1000: android RUNNABLE
+  #1000/2131427341 from 1000: com.android.settings RUNNABLE
+  #1000/546378950 from 1000: android RUNNABLE
+  #1000/52417896 from 1000: android RUNNABLE
+  #1000/765123 from 1000: android RUNNABLE
+  #1000/882313 from 1000: android RUNNABLE
+  #1000/283673059 from 1000: android RUNNABLE
+  #1000/808 from 1000: android RUNNABLE
+
+QuotaController:
+  Is charging: true
+  Current elapsed time: 588537
+  
+  Foreground UIDs: {1000=true, 1001=true, 1002=true, 1037=true, 1068=true, 1073=true, 10114=true, 10121=true, 10122=true, 10130=true}
+  
+  Cached UID->package map:
+    1000: {com.android.dynsystem, android, com.android.providers.settings, com.android.inputdevices, com.android.server.telecom, com.android.keychain, com.android.localtransport, com.android.emulator.multidisplay, com.android.settings, com.android.wallpaperbackup, com.android.location.fused}
+    1027: {com.android.nfc}
+    2000: {com.android.shell}
+    10067: {com.android.providers.calendar}
+    10068: {com.android.externalstorage}
+    10069: {com.android.packageinstaller}
+    10073: {com.android.managedprovisioning}
+    10077: {com.android.documentsui}
+    10093: {com.android.traceur}
+    10096: {com.android.onetimeinitializer}
+    10098: {com.android.contacts}
+    10103: {com.android.quicksearchbox}
+    10107: {com.android.calendar}
+    10109: {com.android.gallery3d}
+    10112: {com.android.camera2}
+    10115: {com.android.launcher3}
+    10118: {com.android.provision}
+    10123: {com.android.cellbroadcastreceiver.module}
+    10130: {com.automaton.holding.debug}
+  
+  #u0a125/0 from u0a125
+    ACTIVE, within quota, 600000ms remaining in quota
+  #u0a125/2 from u0a125
+    ACTIVE, within quota, 600000ms remaining in quota
+  #u0a130/1 from u0a130
+    ACTIVE, within quota, 600000ms remaining in quota
+  #u0a122/-200 from u0a122
+    ACTIVE, within quota, 600000ms remaining in quota
+  #1000/2131427341 from 1000
+    ACTIVE, within quota, 600000ms remaining in quota
+  #1000/2131427342 from 1000
+    ACTIVE, within quota, 600000ms remaining in quota
+  #u0a99/201 from u0a99
+    ACTIVE, within quota, 600000ms remaining in quota
+  #1000/1 from 1000 (TOP)
+    ACTIVE, within quota, 600000ms remaining in quota
+  #1000/808 from 1000
+    ACTIVE, within quota, 600000ms remaining in quota
+  #1000/283673059 from 1000
+    ACTIVE, within quota, 600000ms remaining in quota
+  #1000/882313 from 1000
+    ACTIVE, within quota, 600000ms remaining in quota
+  #1000/765123 from 1000
+    ACTIVE, within quota, 600000ms remaining in quota
+  #1000/52417896 from 1000
+    ACTIVE, within quota, 600000ms remaining in quota
+  #1000/546378950 from 1000
+    ACTIVE, within quota, 600000ms remaining in quota
+  #1000/204561367 from 1000
+    ACTIVE, within quota, 600000ms remaining in quota
+  #1000/800 from 1000
+    ACTIVE, within quota, 600000ms remaining in quota
+  #1000/203142925 from 1000
+    ACTIVE, within quota, 600000ms remaining in quota
+  #1000/191934935 from 1000
+    ACTIVE, within quota, 600000ms remaining in quota
+  #1000/2030028 from 1000
+    ACTIVE, within quota, 600000ms remaining in quota
+  #1000/1145656139 from 1000
+    ACTIVE, within quota, 600000ms remaining in quota
+  #1000/13254266 from 1000
+    ACTIVE, within quota, 600000ms remaining in quota
+  #1073/3345678 from 1073
+    ACTIVE, within quota, 600000ms remaining in quota
+  #u0a66/-101 from u0a66
+    ACTIVE, within quota, 600000ms remaining in quota
+  #u0a66/-100 from u0a66
+    ACTIVE, within quota, 600000ms remaining in quota
+  
+  Timer{<0>com.android.messaging} NOT active, 0 running bg jobs
+  
+  Timer{<0>com.android.dialer} NOT active, 0 running bg jobs
+  
+  Timer{<0>com.android.gallery3d} NOT active, 0 running bg jobs
+  
+  Timer{<0>com.android.permissioncontroller} NOT active, 0 running bg jobs
+  
+  Cached execution stats:
+    <0>com.android.providers.downloads
+      ACTIVE: expirationTime=86988538, windowSizeMs=600000, jobCountLimit=75, sessionCountLimit=75, executionTimeInWindow=0, bgJobCountInWindow=0, executionTimeInMaxPeriod=0, bgJobCountInMaxPeriod=0, sessionCountInWindow=0, inQuotaTime=0, rateLimitJobCountExpirationTime=0, rateLimitJobCountWindow=0, rateLimitSessionCountExpirationTime=0, rateLimitSessionCountWindow=0
+    <0>com.android.networkstack
+      ACTIVE: expirationTime=86988538, windowSizeMs=600000, jobCountLimit=75, sessionCountLimit=75, executionTimeInWindow=0, bgJobCountInWindow=0, executionTimeInMaxPeriod=0, bgJobCountInMaxPeriod=0, sessionCountInWindow=0, inQuotaTime=0, rateLimitJobCountExpirationTime=0, rateLimitJobCountWindow=0, rateLimitSessionCountExpirationTime=0, rateLimitSessionCountWindow=0
+    <0>android
+      ACTIVE: expirationTime=86988538, windowSizeMs=600000, jobCountLimit=75, sessionCountLimit=75, executionTimeInWindow=0, bgJobCountInWindow=0, executionTimeInMaxPeriod=0, bgJobCountInMaxPeriod=0, sessionCountInWindow=0, inQuotaTime=0, rateLimitJobCountExpirationTime=0, rateLimitJobCountWindow=0, rateLimitSessionCountExpirationTime=0, rateLimitSessionCountWindow=0
+    <0>com.android.providers.settings
+      ACTIVE: expirationTime=86988538, windowSizeMs=600000, jobCountLimit=75, sessionCountLimit=75, executionTimeInWindow=0, bgJobCountInWindow=0, executionTimeInMaxPeriod=0, bgJobCountInMaxPeriod=0, sessionCountInWindow=0, inQuotaTime=0, rateLimitJobCountExpirationTime=0, rateLimitJobCountWindow=0, rateLimitSessionCountExpirationTime=0, rateLimitSessionCountWindow=0
+    <0>com.android.dialer
+      ACTIVE: expirationTime=86988538, windowSizeMs=600000, jobCountLimit=75, sessionCountLimit=75, executionTimeInWindow=0, bgJobCountInWindow=0, executionTimeInMaxPeriod=0, bgJobCountInMaxPeriod=0, sessionCountInWindow=0, inQuotaTime=0, rateLimitJobCountExpirationTime=0, rateLimitJobCountWindow=0, rateLimitSessionCountExpirationTime=0, rateLimitSessionCountWindow=0
+    <0>com.android.settings
+      ACTIVE: expirationTime=86988538, windowSizeMs=600000, jobCountLimit=75, sessionCountLimit=75, executionTimeInWindow=0, bgJobCountInWindow=0, executionTimeInMaxPeriod=0, bgJobCountInMaxPeriod=0, sessionCountInWindow=0, inQuotaTime=0, rateLimitJobCountExpirationTime=0, rateLimitJobCountWindow=0, rateLimitSessionCountExpirationTime=0, rateLimitSessionCountWindow=0
+    <0>com.android.providers.media.module
+      ACTIVE: expirationTime=86988538, windowSizeMs=600000, jobCountLimit=75, sessionCountLimit=75, executionTimeInWindow=0, bgJobCountInWindow=0, executionTimeInMaxPeriod=0, bgJobCountInMaxPeriod=0, sessionCountInWindow=0, inQuotaTime=0, rateLimitJobCountExpirationTime=0, rateLimitJobCountWindow=0, rateLimitSessionCountExpirationTime=0, rateLimitSessionCountWindow=0
+    <0>com.automaton.holding.debug
+      ACTIVE: expirationTime=86988538, windowSizeMs=600000, jobCountLimit=75, sessionCountLimit=75, executionTimeInWindow=0, bgJobCountInWindow=0, executionTimeInMaxPeriod=0, bgJobCountInMaxPeriod=0, sessionCountInWindow=0, inQuotaTime=0, rateLimitJobCountExpirationTime=0, rateLimitJobCountWindow=0, rateLimitSessionCountExpirationTime=0, rateLimitSessionCountWindow=0
+    <0>com.android.permissioncontroller
+      ACTIVE: expirationTime=86988538, windowSizeMs=600000, jobCountLimit=75, sessionCountLimit=75, executionTimeInWindow=0, bgJobCountInWindow=0, executionTimeInMaxPeriod=0, bgJobCountInMaxPeriod=0, sessionCountInWindow=0, inQuotaTime=0, rateLimitJobCountExpirationTime=0, rateLimitJobCountWindow=0, rateLimitSessionCountExpirationTime=0, rateLimitSessionCountWindow=0
+  
+  In quota alarms:
+    NOT WAITING
+
+Uid priority overrides:
+  1000: 35
+  1001: 35
+  1002: 35
+  1068: 35
+  1073: 35
+  u0a115: 30
+  u0a121: 35
+  u0a122: 35
+  u0a124: 30
+  u0a130: 40
+
+Current stats at 2026-12-10-20-42-06 (-9m31s701ms) over +9m31s701ms:
+  1000 / android:
+    1x pending 1x active
+    1x canceled
+  1000 / com.android.providers.settings:
+    1x pending 100% 1x active (active)
+  u0a99 / com.android.dialer:
+    2x pending 57% 1x active
+    2x canceled
+  u0a101 / com.android.messaging:
+    4x pending 2x active
+    4x canceled
+  u0a109 / com.android.gallery3d:
+    2x pending 2x active
+    2x canceled
+  u0a122 / com.android.providers.media.module:
+    2x pending 1% 2x active
+    2x canceled
+  u0a125 / com.android.permissioncontroller:
+    1x pending 1x active
+    1x canceled
+  u0a130 / com.automaton.holding.debug:
+    2x pending 1% 2x active-top
+    2x canceled
+  Max concurrency: 4 total, 1 foreground
+
+  Job history:
+        -9m30s583ms START-P: #1000/1 com.android.providers.settings/.WriteFallbackSettingsFilesJobService
+        -9m26s703ms   START: #u0a101/1000 com.android.messaging/.datamodel.action.ActionServiceImpl
+        -9m26s209ms   START: #u0a101/1001 com.android.messaging/.datamodel.action.BackgroundWorkerService
+        -9m26s193ms   START: #u0a99/200 com.android.dialer/com.android.voicemail.impl.scheduling.TaskSchedulerJobService
+        -9m26s181ms  STOP-P: #u0a101/1000 com.android.messaging/.datamodel.action.ActionServiceImpl last work dequeued
+        -9m25s566ms   START: #u0a101/1000 com.android.messaging/.datamodel.action.ActionServiceImpl
+        -9m25s564ms  STOP-P: #u0a101/1001 com.android.messaging/.datamodel.action.BackgroundWorkerService last work dequeued
+        -9m25s550ms   START: #u0a122/-300 com.android.providers.media.module/com.android.providers.media.MediaService
+        -9m25s489ms  STOP-P: #u0a101/1000 com.android.messaging/.datamodel.action.ActionServiceImpl last work dequeued
+        -9m24s922ms START-P: #u0a99/201 com.android.dialer/com.android.voicemail.impl.StatusCheckJobService
+        -9m24s912ms    STOP: #u0a99/201 com.android.dialer/com.android.voicemail.impl.StatusCheckJobService onStartJob returned false
+        -9m24s609ms   START: #u0a101/1000 com.android.messaging/.datamodel.action.ActionServiceImpl
+        -9m24s594ms  STOP-P: #u0a101/1000 com.android.messaging/.datamodel.action.ActionServiceImpl last work dequeued
+        -9m23s956ms START-P: #u0a125/2 com.android.permissioncontroller/.permission.service.AutoRevokeService
+        -9m23s955ms    STOP: #u0a125/2 com.android.permissioncontroller/.permission.service.AutoRevokeService app called jobFinished
+        -9m23s537ms   START: #u0a109/1 com.android.gallery3d/.app.PackagesMonitor$AsyncService
+        -9m23s503ms  STOP-P: #u0a109/1 com.android.gallery3d/.app.PackagesMonitor$AsyncService last work dequeued
+        -9m23s293ms   START: #u0a130/0 com.automaton.holding.debug/androidx.work.impl.background.systemjob.SystemJobService
+        -9m21s177ms  STOP-P: #u0a130/0 com.automaton.holding.debug/androidx.work.impl.background.systemjob.SystemJobService app called jobFinished
+        -9m20s802ms  STOP-P: #u0a122/-300 com.android.providers.media.module/com.android.providers.media.MediaService last work dequeued
+        -9m19s232ms   START: #u0a109/1 com.android.gallery3d/.app.PackagesMonitor$AsyncService
+        -9m18s642ms  STOP-P: #u0a109/1 com.android.gallery3d/.app.PackagesMonitor$AsyncService last work dequeued
+        -8m31s684ms   START: #1000/801 android/com.android.server.pm.BackgroundDexOptService
+        -8m30s288ms  STOP-P: #1000/801 android/com.android.server.pm.BackgroundDexOptService app called jobFinished
+        -4m00s743ms  STOP-P: #u0a99/200 com.android.dialer/com.android.voicemail.impl.scheduling.TaskSchedulerJobService app called jobFinished
+          -14s243ms   START: #u0a122/-300 com.android.providers.media.module/com.android.providers.media.MediaService
+          -14s129ms  STOP-P: #u0a122/-300 com.android.providers.media.module/com.android.providers.media.MediaService last work dequeued
+          -14s056ms   START: #u0a130/0 com.automaton.holding.debug/androidx.work.impl.background.systemjob.SystemJobService
+          -13s151ms  STOP-P: #u0a130/0 com.automaton.holding.debug/androidx.work.impl.background.systemjob.SystemJobService app called jobFinished
+
+Pending queue:
+
+Active jobs:
+  Slot #0: dbf698b #1000/1 com.android.providers.settings/.WriteFallbackSettingsFilesJobService
+    Running for: +9m30s579ms, timeout at: +29s824ms
+    1000 tag=*job*/com.android.providers.settings/.WriteFallbackSettingsFilesJobService
+    Source: uid=1000 user=0 pkg=com.android.providers.settings
+    Required constraints: CHARGING TIMING_DELAY DEADLINE [0xc0000001]
+    Dynamic constraints:
+    Tracking: BATTERY TIME QUOTA
+    Implicit constraints:
+      readyNotDozing: true
+      readyNotRestrictedInBg: true
+      readyDynamicSatisfied: false
+    Standby bucket: ACTIVE
+    Enqueue time: -9m30s580ms
+    Run time: earliest=-9m30s580ms, latest=+23h50m29s420ms, original latest=+23h50m29s420ms
+    Evaluated priority: -45 [UNKNOWN]
+    Active at -9m30s579ms, pending for +1ms
+  Slot #1: inactive since -13s147ms, stopped because: app called jobFinished
+  Slot #2: inactive since -9m20s798ms, stopped because: last work dequeued
+  Slot #3: inactive since -4m0s739ms, stopped because: app called jobFinished
+  Slot #4: inactive
+  Slot #5: inactive
+  Slot #6: inactive
+  Slot #7: inactive
+  Slot #8: inactive
+  Slot #9: inactive
+  Slot #10: inactive
+  Slot #11: inactive
+  Slot #12: inactive
+  Slot #13: inactive
+  Slot #14: inactive
+  Slot #15: inactive
+
+mReadyToRock=true
+mReportedActive=false
+
+Concurrency:
+  Screen state: current ON  effective ON
+  Last screen ON: 2026-12-10 20:42:06.604 (-9m31s627ms)
+  Last screen OFF: 2026-12-10 20:41:49.697 (-9m48s534ms)
+  
+  Current max jobs:
+    
+  Config={tot=8 bg min/max=2/6} Running[FG/BG (total)]: 0 / 1 (1) Pending: 0 / 0 (0) Actual max: 0 / 1 (1) Res BG: 1 Starting: 0 / 0 (0) Total: 0 / 1 (1)
+  
+  mLastMemoryTrimLevel: 0
+  Stats:
+    assignJobsToContexts: count=386, total=48.3ms, avg=0.125ms, max calls/s=0 max dur/s=0.0ms max time=14.5ms
+    refreshSystemState: count=42, total=0.3ms, avg=0.007ms, max calls/s=1 max dur/s=0.1ms max time=0.1ms
+
+PersistStats: FirstLoad: 0/0/0 LastSave: 4/4/0
+

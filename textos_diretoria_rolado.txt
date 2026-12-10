@@ -1,0 +1,42 @@
+0
+0
+0
+Nota média: —/100
+Limiar obrigatório: 85/100. Abaixo disto, refazer.
+Cérebro (failover)
+SAUDÁVEIS
+4
+PROVADOS
+0
+EM BAIXO
+5
+Disponíveis: ovhcloud, ai_horde, llm7, pollinations
+Motor de IA
+ESTADO
+ONLINE
+MOTOR
+LLM7
+MODELOS
+3
+Provedores activos: llm7, pollinations, local
+CrewAI ausente (caminho nativo) · orquestração declarativa em agents.yaml
+PORTÕES DE ELIMINAÇÃO
+Aprovadas 0 de 8 — o limiar é 8/12. Nada é produzido sem sinal de que alguém pague.
+❌ 4/12  wrong-nebula/sculta: A 1.2 MB pure-Rust 3D mod
+❌ 6/12  larpcity/larp: Mirror (read-only). LarpCity de
+❌ 2/12  nvdriver/nvdriver: repositório em alta
+«Popularidade não é pagamento»: uma pontuação de 100/100 num repositório não diz que alguém paga.
+AGENTES DE IA (17)
+Todos correm no motor local (llm7): zero chave, zero custo.
+Automaton Holding
+Fase 1 · 1 pendentes
+vv190560d-8-g32a522f-3-g8d751b9-21-ge1ca320-42-g1848780 debug
+Ligação ao backend: https://swing-flex-grounds-railroad.trycloudflare.com
+Actualizar
+Kill switch
+STOP
+Ao Vivo
+Aprovar
+Tesouro
+Diretoria
+Esquadrões

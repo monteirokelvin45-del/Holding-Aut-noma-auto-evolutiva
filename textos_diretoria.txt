@@ -1,0 +1,53 @@
+DIRETORIA
+RH de IA
+AGENTES
+17
+A REVER
+0
+accountant auditor
+v1
+—
+analista feedback
+v1
+—
+arquivista memoria
+v1
+—
+ceo orchestrator
+v1
+—
+cfo treasury
+v1
+—
+demand validator
+v1
+—
+Contabilidade &amp; Impostos
+RECEITA 30D
+$0.00
+IMPOSTOS
+$0.00
+FASE
+1
+Regra de abate: 7 dias sem tracção ou 21 dias sem o primeiro dólar =&gt; proposta de abate ao Presidente.
+Juiz Eval (qualidade)
+AVALIAÇÕES
+0
+APROVADAS
+0
+REPROVADAS
+0
+Nota média: —/100
+Limiar obrigatório: 85/100. Abaixo disto, refazer.
+Automaton Holding
+Fase 1 · 1 pendentes
+vv190560d-8-g32a522f-3-g8d751b9-21-ge1ca320-42-g1848780 debug
+Ligação ao backend: https://swing-flex-grounds-railroad.trycloudflare.com
+Actualizar
+Kill switch
+STOP
+Ao Vivo
+Aprovar
+Tesouro
+Diretoria
+Esquadrões

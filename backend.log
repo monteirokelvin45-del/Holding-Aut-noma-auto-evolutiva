@@ -1,0 +1,14 @@
+2026-12-10 20:40:20,990 | INFO    | automaton.core.crew                | Registo de agentes carregado: 17 agentes, 21 tarefas.
+/home/runner/work/Holding-Aut-noma-auto-evolutiva/Holding-Aut-noma-auto-evolutiva/backend/finance/paypal_cobranca.py:43: SyntaxWarning: invalid escape sequence '\*'
+  \*entrada\* de dinheiro, mas continua a ser uma operação da holding e
+2026-12-10 20:40:21,186 | INFO    | automaton.api                      | Automaton Cloud montada: 5 subsistemas em /api/v1/cloud.
+INFO:     Started server process [2278]
+INFO:     Waiting for application startup.
+2026-12-10 20:40:21,206 | INFO    | automaton.api                      | Observabilidade instalada: {'tracer': True, 'telegram_hook': True}
+2026-12-10 20:40:21,206 | WARNING | automaton.api                      | Automaton Holding API online | env=production | cap diário=$0.00 | kill=False
+2026-12-10 20:40:21,206 | INFO    | automaton.core.bus                 | [system_started/api] Backend da holding iniciado.
+2026-12-10 20:40:21,206 | INFO    | automaton.core.letreiro            | Letreiro UDP a anunciar http://10.1.0.152:8000 na porta 47823
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+INFO:     127.0.0.1:35702 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:35710 - "GET /health HTTP/1.1" 200 OK

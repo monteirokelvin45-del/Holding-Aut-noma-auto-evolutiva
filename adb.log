@@ -1,0 +1,38 @@
+[20:42:12] à espera do dispositivo
+[20:42:12] modelo: Android SDK built for x86_64 · Android 11
+[20:42:13] a instalar /tmp/apk/app-debug.apk
+Performing Streamed Install
+Success
+[20:42:13] OK   APK instalado
+[20:42:13] a arrancar com.automaton.holding.debug/com.automaton.holding.MainActivity
+Starting: Intent { cmp=com.automaton.holding.debug/com.automaton.holding.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.automaton.holding.debug/com.automaton.holding.MainActivity
+TotalTime: 2026
+WaitTime: 2028
+Complete
+[20:42:27] OK   processo vivo (pid 2154)
+[20:42:36] OK   vivo após +8s (pid 2154)
+[20:42:51] OK   vivo após +15s (pid 2154)
+[20:43:11] OK   vivo após +20s (pid 2154)
+[20:43:17] OK   diálogo do serviço fechado com «Sim, manter ligada»
+[20:43:24] OK   aba 'Aprovar' aberta (título "MESA DE APROVAÇÕES" visível)
+[20:43:24] OK   screenshot 02_aprovar.png (185538 bytes)
+[20:43:31] OK   aba 'Tesouro' aberta (título "COFRES" visível)
+[20:43:31] OK   screenshot 03_tesouro.png (264104 bytes)
+[20:43:37] OK   aba 'Diretoria' aberta (título "DIRETORIA" visível)
+[20:43:38] OK   screenshot 04_diretoria.png (251783 bytes)
+[20:43:44] OK   aba 'Esquadrões' aberta (título "ABATIDOS" visível)
+[20:43:44] OK   screenshot 05_esquadroes.png (132458 bytes)
+[20:43:51] OK   aba 'Ao Vivo' aberta (título "TERMINAL DE OPERAÇÕES\|✨ Timeline" visível)
+[20:43:51] OK   screenshot 06_ao_vivo_de_volta.png (216933 bytes)
+[20:43:51] a copiar o logcat
+[20:43:51] OK   sem FATAL EXCEPTION
+[20:43:51] OK   WebSocket ligado ao backend
+[20:43:51] OK   a app não está apontada a um alias de emulador
+[20:43:51] OK   o endereço do APK responde em HTTPS: /health 200 (status=ok)
+[20:43:51] OK   a app contactou swing-flex-grounds-railroad.trycloudflare.com (endereço público, visível no logcat)
+[20:43:52] OK   backend recebeu 2 pedidos GET da app
+[20:43:52] OK   WebSocket ligado ao servidor remoto (o log local não o pode ver)
+[20:43:52] fim: 0 falha(s)
