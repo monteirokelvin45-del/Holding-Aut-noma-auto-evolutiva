@@ -633,6 +633,29 @@ print(len(a))
     CONTAGEM=""
   fi
   if [ -z "${CONTAGEM:-}" ]; then
+    # Antes de acusar a app, verificar se o cartão chegou a ser lido. O ecrã
+    # da Diretoria tem 7 cartões; o dos agentes é o último, e o dump apanha
+    # só o que está visível. «Não li» e «não mostra» são coisas diferentes —
+    # no run 48639103019 o teste reprovou a app sem ter visto o cartão.
+    adb shell input swipe 540 1600 540 700 300 >/dev/null 2>&1
+    sleep 1
+    adb shell input swipe 540 1600 540 700 300 >/dev/null 2>&1
+    sleep 1
+    adb shell uiautomator dump --compressed /sdcard/comp3.xml >/dev/null 2>&1
+    adb pull /sdcard/comp3.xml /tmp/comp3.xml >/dev/null 2>&1
+    if [ -s /tmp/comp3.xml ]; then
+      DEPOIS2=$(tr '<' '\n' < /tmp/comp3.xml \
+        | grep -oE '(text|content-desc)="[^"]+"' | sed 's/^[a-z-]*="//; s/"$//' | tr '\n' '|')
+      ECRA="$ECRA|$DEPOIS2"
+      if echo "$ECRA" | grep -qE "AGENTES DE IA (\(|&#40;)[0-9]+"; then
+        CONTAGEM=$(echo "$ECRA" | grep -oE "AGENTES DE IA (\(|&#40;)[0-9]+" | grep -oE "[0-9]+$" | head -1)
+      elif echo "$ECRA" | grep -qE "AGENTES[|][0-9]+"; then
+        CONTAGEM=$(echo "$ECRA" | grep -oE "AGENTES[|][0-9]+" | grep -oE "[0-9]+$" | head -1)
+      fi
+      registar "  (SONDA) contagem depois de rolar: '${CONTAGEM:-}' (API: ${N_AG:-?})"
+    fi
+  fi
+  if [ -z "${CONTAGEM:-}" ]; then
     falhou "a app não mostra a contagem de agentes"
   elif [ -n "$N_AG" ] && [ "$CONTAGEM" = "$N_AG" ]; then
     passou "a app mostra $CONTAGEM agentes, igual à API"
