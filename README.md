@@ -1,7 +1,7 @@
 # Ligação ao APK
 
-Endereço: https://compatibility-cookbook-coral-asp.trycloudflare.com
+Endereço: https://technology-agency-kids-reveals.trycloudflare.com
 
-Token: XUvDwSqRfCDKZDqVn0i-elLB1nbWa8bCA6P4HoxEKf8
+Token: hmYR-Za35mSqWOu5ILsWUsBXmey-0XvEpvow4LiNFEE
 
-Válido até: 22:45Z
+Válido até: 14:25Z
