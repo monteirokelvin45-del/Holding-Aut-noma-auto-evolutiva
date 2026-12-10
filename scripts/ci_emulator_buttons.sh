@@ -403,6 +403,23 @@ fi
 
 # ------------------------------------------------------- 1. botão «Ciclo»
 registar "--- 1. ciclo a partir do telemóvel"
+# O «Ciclo» só existe dentro da sub-aba Timeline (LiveOpsScreen.kt:251). O
+# teste procurava-o no ecrã inicial, não o encontrava, e a falha lia-se como
+# «o botão não existe». Existe — está um toque mais fundo. Abre-se a Timeline
+# primeiro, e só se ela não aparecer é que a falha é verdadeira.
+if ! tem_texto_no_ecra "Ciclo"; then
+  # Tentativa silenciosa: se a sub-aba não aparecer, quem reporta é a falha
+  # seguinte («botão Ciclo»), que é a que interessa. Usar `tocar` aqui
+  # contava DUAS falhas para um só problema — o teste a queixar-se de si
+  # próprio (run 48639103019: «sub-aba Timeline» + «botão Ciclo», a mesma
+  # causa, o mesmo ecrã).
+  xy_tl="$(coords_de "Timeline" 2>/dev/null || true)"
+  if [ -n "$xy_tl" ]; then
+    # shellcheck disable=SC2086
+    adb shell input tap $xy_tl >/dev/null 2>&1 || true
+    sleep 1
+  fi
+fi
 if tocar "Ciclo" "botão Ciclo"; then
   if esperar "A correr" 6 || tem_texto_no_ecra "ciclo" || tem_texto_no_ecra "Ciclo"; then
     ok "botão «Ciclo» respondeu"
@@ -660,10 +677,25 @@ if [ -n "$XY_WIFI" ]; then
   # shellcheck disable=SC2086
   adb shell input tap $XY_WIFI
   sleep 2
-  if tem_texto_no_ecra "Ligar ao backend"; then
-    ok "diálogo de endpoint abriu"
+  # A UI mudou: o que antes era um diálogo «Ligar ao backend» é hoje o ecrã
+  # «Configurações» com o cartão «LIGAÇÃO AO SERVIDOR» sempre visível. O teste
+  # continuava a exigir o texto antigo e acusava «o diálogo não abriu» quando o
+  # toque tinha funcionado — os textos do ecrã no dump eram de Configurações.
+  # Aceitam-se as três formas reais; exigir uma só é o que produziu a falha.
+  if tem_texto_no_ecra "Ligar ao backend" \
+     || tem_texto_no_ecra "LIGAÇÃO AO SERVIDOR" \
+     || tem_texto_no_ecra "Procurar servidor agora"; then
+    ok "ecrã de ligação ao servidor abriu"
     ecra "B9_endpoint"
-    tocar_area_texto "Cancelar" "fechar diálogo de endpoint" >/dev/null
+    # O cartão «LIGAÇÃO AO SERVIDOR» está sempre visível no ecrã de
+    # Configurações — não é um diálogo, portanto não tem «Cancelar». Fechar
+    # é voltar atrás. Antes procurava-se um «Cancelar» que nunca existiu e
+    # contava-se uma falha por isso (run 48639103019).
+    if tem_texto_no_ecra "Cancelar"; then
+      tocar_area_texto "Cancelar" "fechar cartão de endpoint" >/dev/null 2>&1 || true
+    else
+      adb shell input keyevent 4 >/dev/null 2>&1 || true
+    fi
   else
     nok "diálogo de endpoint não abriu"
   fi
@@ -682,6 +714,14 @@ fi
 # posição do scroll, não por o cartão faltar.
 garantir_app || nok "app não está à frente no passo 9"
 registar "--- 9. cartão PayPal no Tesouro"
+# Se o passo anterior deixou a app em Configurações (ecrã sem barra de abas),
+# «Tesouro» não está no ecrã e a falha seguinte («não encontrei Tesouro»)
+# descreve o sintoma, não a causa. Volta-se atrás até a barra reaparecer.
+for _voltar in 1 2 3; do
+  tem_texto_no_ecra "Tesouro" && break
+  adb shell input keyevent 4 >/dev/null 2>&1
+  sleep 1
+done
 if tocar "Tesouro" "aba Tesouro (paypal)"; then
   sleep 2
   # 4 swipes para cima (subir no ecrã) para garantir o topo.
