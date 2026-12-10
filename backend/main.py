@@ -564,6 +564,15 @@ def health() -> Dict[str, Any]:
         "token_exigido": impressao_do_token(),
         "started_at": STARTED_AT,
         "now": utcnow_iso(),
+        # Qual COMMIT está a correr. Sem isto, provar que uma correcção
+        # chegou a produção obrigava a inferi-la do horário do deploy — e um
+        # servidor que já estava no ar continua a servir o código antigo sem
+        # nada o dizer. Já aconteceu nesta sessão: li `/governance/hr` de um
+        # processo arrancado antes do commit e quase tomei o valor velho por
+        # prova de que a correcção falhou.
+        #
+        # Vem do ambiente do CI (`GITHUB_SHA`); vazio quando corre local.
+        "commit": os.environ.get("GITHUB_SHA", "")[:12],
         "kill_switch": kill_switch.status(),
         "vault": vault.health(),
         "integrations": settings.configured_secrets(),
