@@ -575,7 +575,9 @@ jobs:
           # próprio servidor já publica: a cadeia abaixo já o lê de
           # `ligacao.json`; a variável só encurta o caminho.
           AUTOMATON_API_TOKEN_VAR: ${{ vars.AUTOMATON_API_TOKEN }}
-          TOKEN_EMULADOR: ${{ github.event_name == 'workflow_dispatch' && inputs.emulador && 'token-do-emulador' || '' }}
+          # O modo emulador, como booleano. O TOKEN do emulador NÃO entra
+          # aqui: ver a explicação no passo do token.
+          EMULADOR: ${{ (github.event_name == 'workflow_dispatch' && inputs.emulador) && '1' || '0' }}
         run: |
           set -euo pipefail
           # Quando o build se destina ao emulador do CI, o token e conhecido:
@@ -595,7 +597,25 @@ jobs:
           # no servidor local (servir_publico.sh), nem aqui (a guarda abaixo
           # falha em vez de o injectar). A saída é o token novo, e ele vem do
           # segredo ou da publicação.
-          TOKEN="${AUTOMATON_API_TOKEN:-${AUTOMATON_API_TOKEN_VAR:-${TOKEN_EMULADOR:-}}}"
+          # `token-do-emulador` é o marcador que o backend LOCAL do job do
+          # emulador aceita (ver `API_ACCESS_TOKEN=token-do-emulador` abaixo).
+          # Não é o token de nenhum servidor remoto.
+          #
+          # Até agora entrava aqui com prioridade sobre o publicado, quando o
+          # modo emulador estava ligado — mesmo com `url_publica` a apontar a um
+          # servidor remoto. O APK ia para o telefone com um token que só o
+          # backend local conhece, ligava-se ao remoto e levava 401 em TODAS as
+          # escritas. Medido no logcat dos runs 48629458198 e 48632308794:
+          # /kill-switch/engage e /treasury/payouts/reserve → 401. O botão
+          # «STOP» abria o diálogo e não congelava nada; o saque não saía.
+          #
+          # E a app não dava por isso: a ligação era provada num endereço e o
+          # token vinha de outro, portanto o «ligado» do ecrã era verdade sobre
+          # a rede e falso sobre as escritas.
+          #
+          # O marcador deixa de existir. Restam as duas fontes reais: o segredo
+          # do servidor (quando houver) e o que o servidor publica.
+          TOKEN="${AUTOMATON_API_TOKEN:-${AUTOMATON_API_TOKEN_VAR:-}}"
           if [ -z "$TOKEN" ]; then
             # O recuo faz um pedido à API pública do GitHub. SEM credencial o
             # limite é de 60 pedidos/hora POR ENDEREÇO IP e os runners partilham
@@ -638,7 +658,7 @@ jobs:
             # sacar, abrir diálogos). Um APK sem token cumpre tudo menos isso,
             # e o teste falharia em seis sítios a descrever sintomas. Falhar
             # aqui, com a causa, poupa a caça.
-            if [ -n "${TOKEN_EMULADOR:-}" ]; then
+            if [ "${EMULADOR:-0}" = "1" ]; then
               echo "::error::modo emulador e o APK saiu sem token: as escritas vão todas dar 401. O build não prova nada assim."
               exit 1
             fi
