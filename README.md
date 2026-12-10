@@ -1,7 +1,7 @@
 # Ligação ao APK
 
-Endereço: https://duty-dad-drawn-valentine.trycloudflare.com
+Endereço: https://swing-flex-grounds-railroad.trycloudflare.com
 
-Token: vFy5Dil8J32Mevv0QfkukIf_ltRXdhTZ2pr4Zm3aKxA
+Token: paDMF5bX3T26BBJ--WL1ibZeV3hktLRX-ExjgyEt5-I
 
-Válido até: 19:58Z
+Válido até: 21:03Z
