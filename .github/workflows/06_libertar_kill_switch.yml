@@ -57,6 +57,7 @@ jobs:
         run: |
           set -uo pipefail
           LIG=$(curl -sf --max-time 20 -H "Accept: application/vnd.github.raw+json" \
+            -H "Authorization: Bearer ${{ github.token }}" \
             "https://api.github.com/repos/${REPO}/contents/ligacao.json?ref=estado-servidor" || true)
           URL=$(printf '%s' "$LIG" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("url",""))' 2>/dev/null || true)
           TOKEN=$(printf '%s' "$LIG" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("token_publico",""))' 2>/dev/null || true)
