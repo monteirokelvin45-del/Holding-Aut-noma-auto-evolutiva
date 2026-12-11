@@ -238,8 +238,21 @@ jobs:
           # Sem o segredo não há «token real» para provar. Falhar com a razão
           # certa é melhor do que falhar com «401» e mandar procurar o defeito
           # no backend.
+          # Qual das duas coisas falta? São opostas e exigem acções opostas:
+          #   (a) falta o token DO MEU LADO  -> criar o secret
+          #   (b) o SERVIDOR não tem token    -> o servidor está aberto a
+          #       escritas sem credencial, que é um problema de segurança
+          #       muito mais grave do que um teste que não corre.
+          # Ler «HTTP 200 sem token» como prova de que o token funciona é o
+          # erro que o 5a do servir_publico.sh existe para impedir.
+          SERVIDOR_EXIGE=$(curl -s --max-time 30 "$URL/health" \
+            | python3 -c "import json,sys;print(json.load(sys.stdin).get('token_exigido','') or '')" 2>/dev/null || echo '')
           if [ -z "${TOKEN_PUBLICO:-}" ]; then
-            echo "::error::Falta o secret AUTOMATON_API_TOKEN (o token forte do Render). Sem ele não há token real para provar."
+            if [ -z "$SERVIDOR_EXIGE" ]; then
+              echo "::error::O SERVIDOR NÃO TEM TOKEN CONFIGURADO (token_exigido vazio em /health): as escritas estão abertas a quem souber o URL. Preencher API_ACCESS_TOKEN no Render (Environment) com um token de 256 bits, e pôr o mesmo em AUTOMATON_API_TOKEN aqui."
+            else
+              echo "::error::Falta o secret AUTOMATON_API_TOKEN. O servidor EXIGE um token (impressão $SERVIDOR_EXIGE) mas eu não tenho nenhum para experimentar."
+            fi
             exit 1
           fi
           # Sem token tem de dar 401; com o token do APK tem de dar 200.
