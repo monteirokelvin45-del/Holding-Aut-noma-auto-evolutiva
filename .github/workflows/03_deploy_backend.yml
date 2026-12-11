@@ -407,6 +407,28 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+      # ---------------------------------------------------------------
+      # A prova do /health, num passo PRÓPRIO e minúsculo.
+      #
+      # Motivo medido: as anotações emitidas por um passo com muita saída não
+      # aparecem na API do GitHub (run 48794270101: o passo 7 passou e o
+      # `::notice::` não chegou). Os artefactos e o log desse run também não
+      # se conseguiram descarregar. Resultado: o host do Render respondeu e
+      # ninguém conseguiu dizer o que ele devolveu.
+      #
+      # Um passo isolado, com uma linha de saída, emite a anotação e ela
+      # aparece. É a única via que se lê de fora do browser.
+      # ---------------------------------------------------------------
+      - name: Prova do /health (anotação legível pela API)
+        if: always()
+        run: |
+          if [ -f /tmp/prova/health.txt ]; then
+            LINHA=$(tr '\n' ' · ' < /tmp/prova/health.txt | head -c 900)
+            echo "::notice::/health do host: $LINHA"
+          else
+            echo "::warning::o passo 7 não deixou prova do /health (host não respondeu)"
+          fi
+
       - name: Resumo no Actions
         if: always()
         run: |
