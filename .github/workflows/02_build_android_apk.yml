@@ -409,6 +409,7 @@ jobs:
           if [ -z "$BASE_URL" ]; then
             PUBLICADO=$(curl -sf --max-time 15 \
               -H "Accept: application/vnd.github.raw+json" \
+              -H "Authorization: Bearer ${{ github.token }}" \
               "https://api.github.com/repos/${REPO}/contents/ligacao.json?ref=estado-servidor" \
               2>/dev/null | python3 -c                 "import json,sys; print(json.load(sys.stdin).get('url',''))" 2>/dev/null || true)
             if [ -n "${PUBLICADO:-}" ]; then
@@ -461,8 +462,16 @@ jobs:
             # caminho relativo, falhava, e o passo dizia «nunca houve endereço
             # nenhum publicado» com o `ligacao.json` a existir e a responder
             # 200 — medido no run 48037752334, que falhou o APK por causa disto.
-            URL=$(curl -sf --max-time 10 \
+            # `GH_TOKEN`: sem credencial o limite da API pública do GitHub é
+            # 60 pedidos/hora POR ENDEREÇO IP, e os runners partilham IPs. Um
+            # 403 aqui não se distingue de «ninguém publicou endereço», e o
+            # passo acaba a dizer «nunca houve endereço nenhum publicado» —
+            # culpando a publicação por uma falha de quota. Medido hoje: o
+            # build do APK morreu neste passo (run 48796112825) com o
+            # `ligacao.json` a existir.
+            URL=$(curl -s --max-time 10 \
               -H "Accept: application/vnd.github.raw+json" \
+              -H "Authorization: Bearer ${{ github.token }}" \
               "https://api.github.com/repos/${REPO}/contents/ligacao.json?ref=estado-servidor" \
               | python3 -c 'import json,sys;print(json.load(sys.stdin).get("url",""))')
             if [ -n "${URL:-}" ]; then
@@ -487,6 +496,7 @@ jobs:
             # arranques, e nada foi entregue.
             URL=$(curl -sf --max-time 10 \
               -H "Accept: application/vnd.github.raw+json" \
+              -H "Authorization: Bearer ${{ github.token }}" \
               "https://api.github.com/repos/${REPO}/contents/expirada.json?ref=estado-servidor" \
               | python3 -c 'import json,sys;print(json.load(sys.stdin).get("url_que_morreu",""))' 2>/dev/null || true)
             if [ -n "${URL:-}" ]; then
@@ -535,6 +545,7 @@ jobs:
             # publicação porque o passo anterior só via o segredo e o input.
             PUBLICADO_LIG=$(curl -sf --max-time 20 \
               -H "Accept: application/vnd.github.raw+json" \
+              -H "Authorization: Bearer ${{ github.token }}" \
               "https://api.github.com/repos/${REPO:-$GITHUB_REPOSITORY}/contents/ligacao.json?ref=estado-servidor" \
               | python3 -c 'import json,sys;print(json.load(sys.stdin).get("url",""))' 2>/dev/null || true)
             if [ -n "${PUBLICADO_LIG:-}" ]; then
@@ -2101,6 +2112,7 @@ jobs:
           # túnel, portanto tem de ser lido no momento, não guardado.
           BACKEND_URL=$(curl -sf --max-time 20 \
             -H "Accept: application/vnd.github.raw+json" \
+            -H "Authorization: Bearer ${{ github.token }}" \
             "https://api.github.com/repos/${REPO}/contents/ligacao.json?ref=estado-servidor" \
             2>/dev/null | python3 -c "import json,sys; print(json.load(sys.stdin).get('url',''))" 2>/dev/null || true)
           echo "backend publicado: ${BACKEND_URL:-nenhum}"
