@@ -134,6 +134,17 @@ jobs:
               # token que o APK usa é o MESMO que o servidor exige, e não
               # apenas que houve um 200.
               exigido=$(python3 -c "import json;print(json.load(open('/tmp/health.json')).get('token_exigido',''))" 2>/dev/null || echo '')
+              ws=$(python3 -c "import json;print(json.load(open('/tmp/health.json')).get('websocket_disponivel','?'))" 2>/dev/null || echo '?')
+              commit=$(python3 -c "import json;print(json.load(open('/tmp/health.json')).get('commit','') or 'local')" 2>/dev/null || echo 'local')
+              # O campo é `url` (backend/core/endereco_publico.py:95, `estado()`),
+              # não `url_publica`. Ler o nome errado dava `url=` vazio e fazia
+              # parecer que o servidor não anuncia endereço — quando anuncia.
+              local=$(python3 -c "import json;print(json.load(open('/tmp/health.json')).get('url','') or '')" 2>/dev/null || echo '')
+              # Uma linha, não o JSON: o resumo (abaixo) já tem o corpo inteiro,
+              # mas o resumo só se lê no browser. Esta anotação lê-se pela API,
+              # e foi o que faltou quando o log do run ficou indisponível e o
+              # `/health` do Render não chegou a ser visto por ninguém.
+              echo "::notice::/health HTTP 200 · status=$estado · versao=$versao · websocket=$ws · token_exigido=${exigido:-<vazio>} · commit=$commit · url=$local"
               {
                 echo "### /health contra \`$URL\`"
                 echo
