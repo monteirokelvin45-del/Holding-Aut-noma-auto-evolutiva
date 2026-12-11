@@ -1,7 +1,7 @@
 # Ligação ao APK
 
-Endereço: https://swing-flex-grounds-railroad.trycloudflare.com
+Endereço: https://cherry-accessing-salem-beads.trycloudflare.com
 
-Token: paDMF5bX3T26BBJ--WL1ibZeV3hktLRX-ExjgyEt5-I
+Token: cC_i-RWJN9bOxsBkHdr2C6jRPhOKXz8qObokv1zqLSU
 
-Válido até: 21:03Z
+Válido até: 08:43Z
