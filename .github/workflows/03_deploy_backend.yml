@@ -134,6 +134,17 @@ jobs:
               # token que o APK usa é o MESMO que o servidor exige, e não
               # apenas que houve um 200.
               exigido=$(python3 -c "import json;print(json.load(open('/tmp/health.json')).get('token_exigido',''))" 2>/dev/null || echo '')
+              ws=$(python3 -c "import json;print(json.load(open('/tmp/health.json')).get('websocket_disponivel','?'))" 2>/dev/null || echo '?')
+              commit=$(python3 -c "import json;print(json.load(open('/tmp/health.json')).get('commit','') or 'local')" 2>/dev/null || echo 'local')
+              # O campo é `url` (backend/core/endereco_publico.py:95, `estado()`),
+              # não `url_publica`. Ler o nome errado dava `url=` vazio e fazia
+              # parecer que o servidor não anuncia endereço — quando anuncia.
+              local=$(python3 -c "import json;print(json.load(open('/tmp/health.json')).get('url','') or '')" 2>/dev/null || echo '')
+              # Uma linha, não o JSON: o resumo (abaixo) já tem o corpo inteiro,
+              # mas o resumo só se lê no browser. Esta anotação lê-se pela API,
+              # e foi o que faltou quando o log do run ficou indisponível e o
+              # `/health` do Render não chegou a ser visto por ninguém.
+              echo "::notice::/health HTTP 200 · status=$estado · versao=$versao · websocket=$ws · token_exigido=${exigido:-<vazio>} · commit=$commit · url=$local"
               {
                 echo "### /health contra \`$URL\`"
                 echo
@@ -144,6 +155,21 @@ jobs:
                 echo
                 echo '\`\`\`'
               } >> "$GITHUB_STEP_SUMMARY"
+              # A anotação `::notice::` não chegou (o GitHub descarta
+              # anotações de passos com muita saída). Um ficheiro é mais
+              # fiável e lê-se pela API — que é o que serve quando o log do
+              # run não abre.
+              mkdir -p /tmp/prova
+              {
+                echo "HTTP 200"
+                echo "status=$estado"
+                echo "versao=$versao"
+                echo "websocket=$ws"
+                echo "token_exigido=$exigido"
+                echo "commit=$commit"
+                echo "url=$local"
+                echo "corpo=$(head -c 400 /tmp/health.json | tr -d '\n')"
+              } > /tmp/prova/health.txt
               exit 0
             fi
             echo "tentativa $i: ainda não responde (deploy/cold start)…"
@@ -212,8 +238,21 @@ jobs:
           # Sem o segredo não há «token real» para provar. Falhar com a razão
           # certa é melhor do que falhar com «401» e mandar procurar o defeito
           # no backend.
+          # Qual das duas coisas falta? São opostas e exigem acções opostas:
+          #   (a) falta o token DO MEU LADO  -> criar o secret
+          #   (b) o SERVIDOR não tem token    -> o servidor está aberto a
+          #       escritas sem credencial, que é um problema de segurança
+          #       muito mais grave do que um teste que não corre.
+          # Ler «HTTP 200 sem token» como prova de que o token funciona é o
+          # erro que o 5a do servir_publico.sh existe para impedir.
+          SERVIDOR_EXIGE=$(curl -s --max-time 30 "$URL/health" \
+            | python3 -c "import json,sys;print(json.load(sys.stdin).get('token_exigido','') or '')" 2>/dev/null || echo '')
           if [ -z "${TOKEN_PUBLICO:-}" ]; then
-            echo "::error::Falta o secret AUTOMATON_API_TOKEN (o token forte do Render). Sem ele não há token real para provar."
+            if [ -z "$SERVIDOR_EXIGE" ]; then
+              echo "::error::O SERVIDOR NÃO TEM TOKEN CONFIGURADO (token_exigido vazio em /health): as escritas estão abertas a quem souber o URL. Preencher API_ACCESS_TOKEN no Render (Environment) com um token de 256 bits, e pôr o mesmo em AUTOMATON_API_TOKEN aqui."
+            else
+              echo "::error::Falta o secret AUTOMATON_API_TOKEN. O servidor EXIGE um token (impressão $SERVIDOR_EXIGE) mas eu não tenho nenhum para experimentar."
+            fi
             exit 1
           fi
           # Sem token tem de dar 401; com o token do APK tem de dar 200.
@@ -372,9 +411,36 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: smoke-host
-          path: smoke.json
+          # `smoke.json` é o resultado do smoke; `prova/health.txt` é o que o
+          # /health devolveu. Sem o segundo, um host que responde mas cujo
+          # corpo ninguém lê é indistinguível de um host mudo.
+          path: |
+            smoke.json
+            /tmp/prova/health.txt
           if-no-files-found: warn
           retention-days: 30
+
+      # ---------------------------------------------------------------
+      # A prova do /health, num passo PRÓPRIO e minúsculo.
+      #
+      # Motivo medido: as anotações emitidas por um passo com muita saída não
+      # aparecem na API do GitHub (run 48794270101: o passo 7 passou e o
+      # `::notice::` não chegou). Os artefactos e o log desse run também não
+      # se conseguiram descarregar. Resultado: o host do Render respondeu e
+      # ninguém conseguiu dizer o que ele devolveu.
+      #
+      # Um passo isolado, com uma linha de saída, emite a anotação e ela
+      # aparece. É a única via que se lê de fora do browser.
+      # ---------------------------------------------------------------
+      - name: Prova do /health (anotação legível pela API)
+        if: always()
+        run: |
+          if [ -f /tmp/prova/health.txt ]; then
+            LINHA=$(tr '\n' ' · ' < /tmp/prova/health.txt | head -c 900)
+            echo "::notice::/health do host: $LINHA"
+          else
+            echo "::warning::o passo 7 não deixou prova do /health (host não respondeu)"
+          fi
 
       - name: Resumo no Actions
         if: always()
