@@ -314,11 +314,34 @@ def require_token(x_automaton_token: Optional[str] = Header(default=None)) -> No
     """Valida o token do APK quando configurado (fail-open só em dev)."""
     expected = settings.api_access_token
     if not expected:
-        if settings.is_production and settings.app_env != "development":
-            log.warning(
-                "API_ACCESS_TOKEN não configurado: rotas de escrita abertas. "
-                "Definir o token em produção."
+        # Em produção, «sem token» NÃO pode significar «tudo aberto».
+        #
+        # Era o que acontecia: sem API_ACCESS_TOKEN o `if` avisava no log e
+        # fazia `return`, ou seja, deixava passar todas as escritas. Um serviço
+        # do Render criado a partir do render.yaml sem preencher o segredo
+        # (ele vem com `sync: false`) ficava a aceitar POSTs de qualquer pessoa
+        # que soubesse o URL — e o único sinal era um `WARNING` num log que
+        # ninguém lê.
+        #
+        # Medido: https://holding-aut-noma-auto-evolutiva.onrender.com devolvia
+        # `/health` com `token_exigido: ""` e `/auth/verificar` com HTTP 200
+        # SEM token (runs 48795011958, 48795265297).
+        #
+        # Agora é 503: não é «proibido» (o token pode estar certo) nem «ok» (não
+        # está configurado). É «não configurado» — e o cliente sabe que tem de
+        # falar com quem administra, em vez de assumir que o token dele é que
+        # está mal.
+        if settings.is_production:
+            raise HTTPException(
+                status_code=503,
+                detail=(
+                    "Servidor sem API_ACCESS_TOKEN configurado: as rotas de "
+                    "escrita estão desligadas por segurança. Preencher a "
+                    "variável API_ACCESS_TOKEN no serviço."
+                ),
             )
+        # Fora de produção mantém-se aberto: um ambiente local sem token é
+        # deliberado, e obrigar a configurá-lo tornaria os testes uma dança.
         return
     # A revogação vem PRIMEIRO. Se viesse depois do `!= expected`, um token
     # revogado daria «inválido ou ausente» — verdadeiro mas inútil: manda
