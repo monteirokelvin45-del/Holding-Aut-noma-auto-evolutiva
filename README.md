@@ -1,7 +1,7 @@
 # Ligação ao APK
 
-Endereço: https://cherry-accessing-salem-beads.trycloudflare.com
+Endereço: https://reflections-sea-reviews-life.trycloudflare.com
 
-Token: cC_i-RWJN9bOxsBkHdr2C6jRPhOKXz8qObokv1zqLSU
+Token: EAyFUrOwM0usIpFBqGvjrqxATBXNIZwtYrnCvUKHen0
 
-Válido até: 08:43Z
+Válido até: 03:23Z
