@@ -155,6 +155,21 @@ jobs:
                 echo
                 echo '\`\`\`'
               } >> "$GITHUB_STEP_SUMMARY"
+              # A anotação `::notice::` não chegou (o GitHub descarta
+              # anotações de passos com muita saída). Um ficheiro é mais
+              # fiável e lê-se pela API — que é o que serve quando o log do
+              # run não abre.
+              mkdir -p /tmp/prova
+              {
+                echo "HTTP 200"
+                echo "status=$estado"
+                echo "versao=$versao"
+                echo "websocket=$ws"
+                echo "token_exigido=$exigido"
+                echo "commit=$commit"
+                echo "url=$local"
+                echo "corpo=$(head -c 400 /tmp/health.json | tr -d '\n')"
+              } > /tmp/prova/health.txt
               exit 0
             fi
             echo "tentativa $i: ainda não responde (deploy/cold start)…"
@@ -383,7 +398,12 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: smoke-host
-          path: smoke.json
+          # `smoke.json` é o resultado do smoke; `prova/health.txt` é o que o
+          # /health devolveu. Sem o segundo, um host que responde mas cujo
+          # corpo ninguém lê é indistinguível de um host mudo.
+          path: |
+            smoke.json
+            /tmp/prova/health.txt
           if-no-files-found: warn
           retention-days: 30
 
