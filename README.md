@@ -1,7 +1,7 @@
 # Ligação ao APK
 
-Endereço: https://reflections-sea-reviews-life.trycloudflare.com
+Endereço: https://bedroom-save-painting-from.trycloudflare.com
 
-Token: EAyFUrOwM0usIpFBqGvjrqxATBXNIZwtYrnCvUKHen0
+Token: 1XNGNKskQQBSVNzH6KR7a6uO2UVEhKHWQk6cx1TCHTo
 
-Válido até: 03:23Z
+Válido até: 19:30Z
