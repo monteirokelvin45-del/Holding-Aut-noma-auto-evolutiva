@@ -1,0 +1,155 @@
+{
+  "medido_em": "2026-12-12T03:25:27Z",
+  "resultados": [
+    {
+      "id": "llm7_gpt4omini",
+      "nota": "llm7.io — tier público, sem chave",
+      "modelo_pedido": "gpt-4o-mini",
+      "veredicto": "pedido_recusado",
+      "motivo": "400 às três — o nome do modelo ou o formato do pedido está errado para este serviço",
+      "respostas": [
+        {
+          "pergunta": "aritmetica",
+          "http": 400,
+          "texto": ""
+        },
+        {
+          "pergunta": "geografia",
+          "http": 400,
+          "texto": ""
+        },
+        {
+          "pergunta": "livre",
+          "http": 400,
+          "texto": ""
+        }
+      ]
+    },
+    {
+      "id": "llm7_default",
+      "nota": "llm7.io com outro nome de modelo",
+      "modelo_pedido": "gpt-4.1-nano",
+      "veredicto": "pedido_recusado",
+      "motivo": "400 às três — o nome do modelo ou o formato do pedido está errado para este serviço",
+      "respostas": [
+        {
+          "pergunta": "aritmetica",
+          "http": 400,
+          "texto": ""
+        },
+        {
+          "pergunta": "geografia",
+          "http": 400,
+          "texto": ""
+        },
+        {
+          "pergunta": "livre",
+          "http": 400,
+          "texto": ""
+        }
+      ]
+    },
+    {
+      "id": "llm7_sem_modelo",
+      "nota": "llm7.io sem campo model",
+      "modelo_pedido": "",
+      "veredicto": "pedido_recusado",
+      "motivo": "400 às três — o nome do modelo ou o formato do pedido está errado para este serviço",
+      "respostas": [
+        {
+          "pergunta": "aritmetica",
+          "http": 400,
+          "texto": ""
+        },
+        {
+          "pergunta": "geografia",
+          "http": 400,
+          "texto": ""
+        },
+        {
+          "pergunta": "livre",
+          "http": 400,
+          "texto": ""
+        }
+      ]
+    },
+    {
+      "id": "pollinations",
+      "nota": "pollinations.ai — sem chave, pede atribuição",
+      "modelo_pedido": "openai",
+      "veredicto": "modelo_real",
+      "motivo": "3/3 perguntas de controlo correctas",
+      "pontos": 3,
+      "respostas": [
+        {
+          "pergunta": "aritmetica",
+          "http": 200,
+          "texto": "4"
+        },
+        {
+          "pergunta": "geografia",
+          "http": 200,
+          "texto": "Maputo"
+        },
+        {
+          "pergunta": "livre",
+          "http": 200,
+          "texto": "A chuva cai sobre Maputo e refresca a cidade."
+        }
+      ]
+    },
+    {
+      "id": "pollinations_get",
+      "nota": "pollinations.ai por GET — via alternativa se o POST falhar",
+      "modelo_pedido": "openai",
+      "veredicto": "modelo_real",
+      "motivo": "3/3 perguntas de controlo correctas",
+      "pontos": 3,
+      "respostas": [
+        {
+          "pergunta": "aritmetica",
+          "http": 200,
+          "texto": "4"
+        },
+        {
+          "pergunta": "geografia",
+          "http": 200,
+          "texto": "Maputo"
+        },
+        {
+          "pergunta": "livre",
+          "http": 200,
+          "texto": "A chuva cai mansa sobre Maputo, refrescando as suas ruas."
+        }
+      ]
+    },
+    {
+      "id": "github_models",
+      "nota": "GitHub Models — precisa de GITHUB_TOKEN, que o CI tem de graça",
+      "modelo_pedido": "openai/gpt-4o-mini",
+      "veredicto": "proxy_sem_conteudo",
+      "motivo": "200 com corpo vazio às três perguntas — é um proxy de egress, não um modelo. É o mesmo padrão que já enganou esta holding com 200 text/plain \"OK\", só com outro sintoma.",
+      "respostas": [
+        {
+          "pergunta": "aritmetica",
+          "http": 200,
+          "texto": ""
+        },
+        {
+          "pergunta": "geografia",
+          "http": 200,
+          "texto": ""
+        },
+        {
+          "pergunta": "livre",
+          "http": 200,
+          "texto": ""
+        }
+      ]
+    }
+  ],
+  "modelos_reais": [
+    "pollinations",
+    "pollinations_get"
+  ]
+}
