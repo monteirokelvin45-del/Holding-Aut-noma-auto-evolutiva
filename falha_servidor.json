@@ -1,0 +1,8 @@
+{
+  "ok": false,
+  "motivo": "token publicado recusado pelo backend (X-Automaton-Token)",
+  "quando": "2026-12-19T16:56:04Z",
+  "run": "50513928004",
+  "python": "3.12.16",
+  "cloudflared": "/tmp/cloudflared"
+}
