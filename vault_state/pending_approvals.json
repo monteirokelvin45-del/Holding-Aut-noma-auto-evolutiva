@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-19T15:43:45+00:00",
+  "sequence": 3,
+  "items": [
+    {
+      "id": "apr_72b0e0982b11",
+      "title": "Publicar vídeo: Versão paga/prática de: [BOUNTY $200]…",
+      "kind": "publication",
+      "amount_usd": 0.0,
+      "priority": "normal",
+      "status": "expired",
+      "requested_by": "production:peca_diaria",
+      "reason": "Peça produzida do teste smk_cf8227782877 (kokoro:pf_dora:2.9s, 10.05s). Evidência: sem cliques: prazo esgotado sem a página ser vista.",
+      "metadata": {
+        "test_id": "smk_cf8227782877",
+        "output_dir": "output/peca_diaria/smk_cf8227782877",
+        "video": "output/peca_diaria/smk_cf8227782877/submarino.mp4",
+        "run_id": "48642206290",
+        "tts_engine": "kokoro:pf_dora:2.9s",
+        "duracao_s": 10.05,
+        "evidencia": "sem cliques: prazo esgotado sem a página ser vista",
+        "platform": [
+          "youtube_shorts",
+          "tiktok"
+        ]
+      },
+      "created_at": "2026-12-10T20:40:25+00:00",
+      "expires_at": "2026-12-13T20:40:25+00:00",
+      "decided_at": "2026-12-14T10:24:11+00:00",
+      "decided_by": "system",
+      "biometric_verified": false,
+      "decision_note": "TTL esgotado",
+      "batch_id": "",
+      "execution_result": {}
+    },
+    {
+      "id": "apr_f3ccdcf08f29",
+      "title": "Publicar vídeo: Versão paga/prática de: [BOUNTY $200]…",
+      "kind": "publication",
+      "amount_usd": 0.0,
+      "priority": "normal",
+      "status": "expired",
+      "requested_by": "production:peca_diaria",
+      "reason": "Peça produzida do teste smk_09ab8aa9d0fd (kokoro:pf_dora:2.9s, 10.07s). Evidência: sem cliques: prazo esgotado sem a página ser vista.",
+      "metadata": {
+        "test_id": "smk_09ab8aa9d0fd",
+        "output_dir": "output/peca_diaria/smk_09ab8aa9d0fd",
+        "video": "output/peca_diaria/smk_09ab8aa9d0fd/submarino.mp4",
+        "run_id": "49403521160",
+        "tts_engine": "kokoro:pf_dora:2.9s",
+        "duracao_s": 10.07,
+        "evidencia": "sem cliques: prazo esgotado sem a página ser vista",
+        "platform": [
+          "youtube_shorts",
+          "tiktok"
+        ]
+      },
+      "created_at": "2026-12-14T22:02:40+00:00",
+      "expires_at": "2026-12-17T22:02:40+00:00",
+      "decided_at": "2026-12-18T01:55:00+00:00",
+      "decided_by": "system",
+      "biometric_verified": false,
+      "decision_note": "TTL esgotado",
+      "batch_id": "",
+      "execution_result": {}
+    },
+    {
+      "id": "apr_03189ddf7546",
+      "title": "Publicar vídeo: Versão paga/prática de: [BOUNTY $200]…",
+      "kind": "publication",
+      "amount_usd": 0.0,
+      "priority": "normal",
+      "status": "pending",
+      "requested_by": "production:peca_diaria",
+      "reason": "Peça produzida do teste smk_13122947fd86 (kokoro:pf_dora:2.9s, 10.05s). Evidência: sem cliques: prazo esgotado sem a página ser vista.",
+      "metadata": {
+        "test_id": "smk_13122947fd86",
+        "output_dir": "output/peca_diaria/smk_13122947fd86",
+        "video": "output/peca_diaria/smk_13122947fd86/submarino.mp4",
+        "run_id": "50280851164",
+        "tts_engine": "kokoro:pf_dora:2.9s",
+        "duracao_s": 10.05,
+        "evidencia": "sem cliques: prazo esgotado sem a página ser vista",
+        "platform": [
+          "youtube_shorts",
+          "tiktok"
+        ]
+      },
+      "created_at": "2026-12-18T10:59:17+00:00",
+      "expires_at": "2026-12-21T10:59:17+00:00",
+      "decided_at": null,
+      "decided_by": null,
+      "biometric_verified": false,
+      "decision_note": "",
+      "batch_id": "",
+      "execution_result": {}
+    }
+  ]
+}
