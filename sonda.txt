@@ -1,0 +1,29 @@
+======================================================================
+  SONDA DE MODELOS DE IA GRATUITOS — com prova, não com um 200
+======================================================================
+? llm7_gpt4omini       pedido_recusado      400 às três — o nome do modelo ou o formato do pedido está errado para este serviço
+      aritmetica   [400] 
+      geografia    [400] 
+      livre        [400] 
+? llm7_default         pedido_recusado      400 às três — o nome do modelo ou o formato do pedido está errado para este serviço
+      aritmetica   [400] 
+      geografia    [400] 
+      livre        [400] 
+? llm7_sem_modelo      pedido_recusado      400 às três — o nome do modelo ou o formato do pedido está errado para este serviço
+      aritmetica   [400] 
+      geografia    [400] 
+      livre        [400] 
+✅ pollinations         modelo_real          3/3 perguntas de controlo correctas
+      aritmetica   [200] 4
+      geografia    [200] Maputo
+      livre        [200] A chuva cai sobre Maputo e refresca a cidade.
+✅ pollinations_get     modelo_real          3/3 perguntas de controlo correctas
+      aritmetica   [200] 4
+      geografia    [200] Maputo
+      livre        [200] A chuva cai mansa sobre Maputo, refrescando as suas ruas.
+? github_models        proxy_sem_conteudo   200 com corpo vazio às três perguntas — é um proxy de egress, não um modelo. É o mesmo padrão que já enganou esta holding com 200 text/plain "OK", só com outro sintoma.
+      aritmetica   [200] 
+      geografia    [200] 
+      livre        [200] 
+======================================================================
+modelos reais: ['pollinations', 'pollinations_get']
